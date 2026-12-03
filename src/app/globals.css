@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg-app: #f4f6fa;
+  --bg-card: #ffffff;
+  --bg-subtle: #eef2f7;
+  --bg-input: #f8fafc;
+  --bg-nav: rgba(255, 255, 255, 0.94);
+  --border-line: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-fg: #0f172a;
+  --text-fg-secondary: #334155;
+  --text-muted: #64748b;
+  --text-accent: #2563eb;
+  --bg-accent: #2563eb;
+  --bg-accent-soft: rgba(37, 99, 235, 0.12);
+  --bg-done: rgba(16, 185, 129, 0.14);
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-app: #0b0d12;
+  --bg-card: #131720;
+  --bg-subtle: #1a2130;
+  --bg-input: #0b0d12;
+  --bg-nav: rgba(14, 17, 24, 0.95);
+  --border-line: #1e2433;
+  --border-strong: #2b354b;
+  --text-fg: #f8fafc;
+  --text-fg-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-accent: #60a5fa;
+  --bg-accent: #3b82f6;
+  --bg-accent-soft: rgba(59, 130, 246, 0.15);
+  --bg-done: rgba(16, 185, 129, 0.15);
+}
+
+@theme inline {
+  --color-app: var(--bg-app);
+  --color-card: var(--bg-card);
+  --color-subtle: var(--bg-subtle);
+  --color-input: var(--bg-input);
+  --color-nav: var(--bg-nav);
+  --color-line: var(--border-line);
+  --color-strong: var(--border-strong);
+  --color-fg: var(--text-fg);
+  --color-fg-secondary: var(--text-fg-secondary);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--bg-accent);
+  --color-accent-text: var(--text-accent);
+  --color-accent-soft: var(--bg-accent-soft);
+  --color-done: var(--bg-done);
+}
+
+html,
+body {
+  background-color: var(--bg-app);
+  color: var(--text-fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+}

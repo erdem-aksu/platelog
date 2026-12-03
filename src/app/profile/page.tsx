@@ -1,0 +1,717 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronRight,
+  Disc,
+  Download,
+  Edit2,
+  HardDrive,
+  Moon,
+  RotateCcw,
+  Sparkles,
+  Plus,
+  Smartphone,
+  Sun,
+  TrendingUp,
+  Upload,
+  UserCheck,
+} from 'lucide-react';
+import { useProfile } from '@/components/ProfileProvider';
+import { useDialog } from '@/components/DialogProvider';
+import { PlateInventoryEditor } from '@/components/PlateInventoryEditor';
+import { ProfileStatsSection } from '@/components/ProfileStatsSection';
+import { PlateCalculatorModal } from '@/components/PlateCalculatorModal';
+import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
+import { ProfilePageSkeleton, Skeleton } from '@/components/Skeleton';
+import { apiFetch, IS_BROWSER_STORAGE } from '@/lib/api-client';
+import { getBrowserDbMeta, resetBrowserDbToClean, resetBrowserDbToDemo } from '@/lib/browser-db';
+import { formatKg } from '@/lib/labels';
+import type { AuditItem } from '@/lib/types';
+
+interface SystemInfo {
+  isLocal?: boolean;
+  port?: string;
+  dbPath?: string;
+  addresses?: Array<{ name: string; address: string; url: string }>;
+  counts: {
+    profiles: number;
+    exercises: number;
+    local_images: number;
+    local_videos: number;
+    routines: number;
+    workouts: number;
+  };
+}
+
+export default function ProfilePage() {
+  const { confirm, toast } = useDialog();
+  const {
+    profiles,
+    activeProfileId,
+    activeProfile,
+    setActiveProfileId,
+    refreshProfiles,
+    saveDraft,
+    loadingProfiles,
+    theme,
+    setProfileTheme,
+  } = useProfile();
+
+  const [auditItems, setAuditItems] = useState<AuditItem[]>([]);
+  const [loadedProfileId, setLoadedProfileId] = useState<string>('');
+  const [loadingProfileData, setLoadingProfileData] = useState(true);
+  const [sysInfo, setSysInfo] = useState<SystemInfo | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState('');
+  const [newProfileName, setNewProfileName] = useState('');
+  const [addingProfile, setAddingProfile] = useState(false);
+  const [plateCalcOpen, setPlateCalcOpen] = useState(false);
+  const [auditDetailExId, setAuditDetailExId] = useState<string | null>(null);
+  const [applyingAuditKey, setApplyingAuditKey] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [isDemoData, setIsDemoData] = useState(false);
+  const [resettingMode, setResettingMode] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (activeProfileId && activeProfileId !== loadedProfileId) {
+      setAuditItems([]);
+      setLoadingProfileData(true);
+    }
+  }, [activeProfileId, loadedProfileId]);
+
+  const loadData = useCallback(async (pid: string) => {
+    setLoadingProfileData(true);
+    try {
+      const [auditRes, infoRes] = await Promise.all([
+        apiFetch(`/api/audit?profileId=${encodeURIComponent(pid)}`, { cache: 'no-store' }),
+        apiFetch('/api/system/info', { cache: 'no-store' }),
+      ]);
+      const auditData = await auditRes.json();
+      const infoData = await infoRes.json();
+      setAuditItems(auditData.items || []);
+      setSysInfo(infoData);
+      setLoadedProfileId(pid);
+      if (IS_BROWSER_STORAGE) {
+        const meta = await getBrowserDbMeta();
+        setIsDemoData(meta.isDemoData);
+      }
+    } finally {
+      setLoadingProfileData(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeProfileId) {
+      loadData(activeProfileId);
+    }
+  }, [activeProfileId, loadData]);
+
+  async function handleRename() {
+    if (!activeProfile || !nameInput.trim()) return;
+    await apiFetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: nameInput.trim() }),
+    });
+    setEditingName(false);
+    refreshProfiles();
+  }
+
+  async function handleCreateProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newProfileName.trim()) return;
+    const res = await apiFetch('/api/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: newProfileName.trim(), theme }),
+    });
+    const data = await res.json();
+    setNewProfileName('');
+    setAddingProfile(false);
+    await refreshProfiles();
+    if (data.profile?.id) {
+      setActiveProfileId(data.profile.id);
+    }
+  }
+
+  async function handleApplyAuditWeight(item: AuditItem, targetWeight: number, key: string) {
+    const ok = await confirm({
+      title: 'Rutini Güncelle',
+      message: `"${item.routine_title}" rutinindeki "${item.exercise_title}" hareketinin çalışma setleri ${formatKg(item.routine_max_weight)} kg → ${formatKg(targetWeight)} kg olarak güncellensin mi?`,
+      confirmLabel: `${formatKg(targetWeight)} kg Uygula`,
+      tone: 'primary',
+    });
+    if (!ok) return;
+
+    setApplyingAuditKey(key);
+    try {
+      const res = await apiFetch('/api/audit/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          routine_id: item.routine_id,
+          exercise_template_id: item.exercise_template_id,
+          new_weight_kg: targetWeight,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Rutin güncellenemedi.', 'error');
+        return;
+      }
+      toast(
+        `"${item.exercise_title}" → ${formatKg(targetWeight)} kg olarak rutine uygulandı.`,
+        'success'
+      );
+      if (activeProfileId) {
+        await loadData(activeProfileId);
+      }
+    } catch {
+      toast('Rutin güncellenirken bir hata oluştu.', 'error');
+    } finally {
+      setApplyingAuditKey(null);
+    }
+  }
+
+  async function handleDownloadBackup() {
+    setDownloadingBackup(true);
+    try {
+      const res = await apiFetch('/api/backup', { cache: 'no-store' });
+      if (!res.ok) {
+        toast('Yedek oluşturulamadı.', 'error');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `platelog-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast('Yedek indirilirken bir hata oluştu.', 'error');
+    } finally {
+      setDownloadingBackup(false);
+    }
+  }
+
+  async function handleCleanStart() {
+    const ok = await confirm({
+      title: 'Temiz Başla',
+      message:
+        'Tüm örnek veya mevcut rutinler, antrenmanlar, kilo ve beslenme kayıtları silinip yalnızca standart egzersiz ve besin kütüphaneleri ile boş bir profil oluşturulacak. Devam edilsin mi?',
+      confirmLabel: 'Temiz Başla',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    setResettingMode(true);
+    try {
+      await resetBrowserDbToClean();
+      saveDraft(null);
+      setIsDemoData(false);
+      await refreshProfiles();
+      await loadData('sporcu-1');
+      toast('Temiz profil hazırlandı.', 'success');
+    } finally {
+      setResettingMode(false);
+    }
+  }
+
+  async function handleLoadDemo() {
+    const ok = await confirm({
+      title: 'Örnek Veriyi Yükle',
+      message:
+        'Mevcut tarayıcı verilerinin üzerine örnek rutinler, tamamlanmış antrenmanlar, kilo trendi ve beslenme kayıtları yüklensin mi?',
+      confirmLabel: 'Örnek Veriyi Yükle',
+      tone: 'primary',
+    });
+    if (!ok) return;
+
+    setResettingMode(true);
+    try {
+      await resetBrowserDbToDemo();
+      saveDraft(null);
+      setIsDemoData(true);
+      await refreshProfiles();
+      await loadData('sporcu-1');
+      toast('Örnek veriler yüklendi.', 'success');
+    } finally {
+      setResettingMode(false);
+    }
+  }
+
+  async function handleRestoreBackup(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const ok = await confirm({
+      title: 'JSON Yedeğini Geri Yükle',
+      message: `"${file.name}" yedeği geri yüklensin mi? Mevcut veritabanının otomatik bir güvenlik yedeği alındıktan sonra kayıtlar güncellenecektir.`,
+      confirmLabel: 'Geri Yükle',
+      tone: 'primary',
+    });
+    if (!ok) return;
+
+    setRestoring(true);
+    setRestoreMessage(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await apiFetch('/api/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Yedek geri yüklenemedi.', 'error');
+        return;
+      }
+      const s = data.summary;
+      const nutParts = [];
+      if (s.measurements) nutParts.push(`${s.measurements} tartı`);
+      if (s.nutritionLogs) nutParts.push(`${s.nutritionLogs} öğün`);
+      if (s.calorieBurnLogs) nutParts.push(`${s.calorieBurnLogs} aktivite`);
+      const extra = nutParts.length > 0 ? `, ${nutParts.join(', ')}` : '';
+      const msg = `Geri yüklendi: ${s.profiles} profil, ${s.routines} rutin, ${s.workouts} antrenman${extra}.`;
+      setRestoreMessage(msg);
+      toast(msg, 'success');
+      await refreshProfiles();
+      if (activeProfileId) {
+        await loadData(activeProfileId);
+      }
+    } catch {
+      toast('Seçilen dosya geçerli bir PlateLog JSON yedeği değil.', 'error');
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  if (loadingProfiles || !activeProfile) {
+    return <ProfilePageSkeleton />;
+  }
+
+  return (
+    <div className="px-4 pt-4 space-y-5">
+      <header>
+        <h1 className="text-xl font-extrabold text-fg">Profil & Sistem</h1>
+        <p className="text-xs text-muted">
+          {IS_BROWSER_STORAGE
+            ? 'Sporcu değiştir, tema seç, ilerleme analizi ve yerel veri yönetimi'
+            : 'Sporcu değiştir, tema seç, ilerleme analizi ve LAN bağlantısı'}
+        </p>
+      </header>
+
+      {/* Profiles Card */}
+      <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Profiller</h2>
+          <button
+            type="button"
+            onClick={() => setAddingProfile((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text"
+          >
+            <Plus className="h-3.5 w-3.5" /> Yeni Profil
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {profiles.map((p) => {
+            const active = p.id === activeProfileId;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setActiveProfileId(p.id)}
+                className={`flex items-center gap-2 rounded-xl border p-3 text-left transition-colors ${
+                  active
+                    ? 'border-accent bg-accent-soft text-fg'
+                    : 'border-line bg-subtle/60 text-fg-secondary'
+                }`}
+              >
+                <UserCheck className="h-4 w-4 shrink-0 text-accent-text" />
+                <span className="truncate text-sm font-bold">{p.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeProfile && (
+          <div className="border-t border-line pt-3">
+            {editingName ? (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-line bg-input px-3 py-2 text-xs text-fg"
+                />
+                <button
+                  type="button"
+                  onClick={handleRename}
+                  className="rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white"
+                >
+                  Kaydet
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setNameInput(activeProfile.name);
+                  setEditingName(true);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-fg"
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+                &quot;{activeProfile.name}&quot; adını değiştir
+              </button>
+            )}
+          </div>
+        )}
+
+        {addingProfile && (
+          <form onSubmit={handleCreateProfile} className="flex gap-2 pt-1">
+            <input
+              type="text"
+              value={newProfileName}
+              onChange={(e) => setNewProfileName(e.target.value)}
+              placeholder="Yeni profil adı..."
+              className="flex-1 rounded-xl border border-line bg-input px-3 py-2 text-xs text-fg"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-white"
+            >
+              Ekle
+            </button>
+          </form>
+        )}
+      </section>
+
+      {/* Theme Selector Card */}
+      <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
+            Görünüm Teması ({activeProfile?.name || 'Profil'})
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setProfileTheme('light')}
+            className={`flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-bold transition-colors ${
+              theme === 'light'
+                ? 'border-accent bg-accent-soft text-accent-text'
+                : 'border-line bg-subtle/60 text-fg-secondary'
+            }`}
+          >
+            <Sun className="h-4 w-4 text-amber-500" />
+            Açık (Beyaz)
+          </button>
+          <button
+            type="button"
+            onClick={() => setProfileTheme('dark')}
+            className={`flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-bold transition-colors ${
+              theme === 'dark'
+                ? 'border-accent bg-accent-soft text-accent-text'
+                : 'border-line bg-subtle/60 text-fg-secondary'
+            }`}
+          >
+            <Moon className="h-4 w-4 text-blue-400" />
+            Koyu (Dark)
+          </button>
+        </div>
+      </section>
+
+      <PlateInventoryEditor onOpenCalculator={() => setPlateCalcOpen(true)} />
+
+      <ProfileStatsSection profileId={activeProfileId} />
+
+      {/* Progressive Overload Audit */}
+      <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <TrendingUp className="h-4 w-4 text-emerald-500" />
+          <h2 className="text-xs font-bold uppercase tracking-wider text-fg-secondary">
+            Progresif Yüklenme Denetimi{' '}
+            {loadingProfileData || loadedProfileId !== activeProfileId
+              ? ''
+              : `(${auditItems.length})`}
+          </h2>
+        </div>
+
+        {loadingProfileData || loadedProfileId !== activeProfileId ? (
+          <div className="space-y-2">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        ) : auditItems.length === 0 ? (
+          <div className="flex items-center gap-2 rounded-xl bg-subtle p-3 text-xs text-muted">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+            Son antrenmanlar ile rutin hedefleri uyumlu görünüyor.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {auditItems.map((item, idx) => {
+              const itemKey = `${item.routine_id}-${item.exercise_template_id}-${idx}`;
+              const isApplying = applyingAuditKey === itemKey;
+              return (
+                <div
+                  key={itemKey}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setAuditDetailExId(item.exercise_template_id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setAuditDetailExId(item.exercise_template_id);
+                    }
+                  }}
+                  className="w-full cursor-pointer rounded-xl border border-line bg-subtle/50 p-3 text-left space-y-1 transition-colors hover:border-accent/60"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-bold text-fg">
+                      {item.exercise_title}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                          item.tag === 'KİLO ARTIR'
+                            ? 'bg-emerald-500/20 text-emerald-500'
+                            : item.tag === 'ARTIŞ'
+                              ? 'bg-accent-soft text-accent-text'
+                              : item.tag === 'DÜŞÜŞ'
+                                ? 'bg-amber-500/20 text-amber-500'
+                                : 'bg-subtle text-fg-secondary'
+                        }`}
+                      >
+                        {item.tag}
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 text-muted" />
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-muted">
+                    {item.routine_title} ({item.workout_date})
+                  </div>
+                  <div className="text-[11px] text-fg-secondary">Son: {item.workout_summary}</div>
+                  <div className="text-[11px] text-muted">Hedef: {item.routine_summary}</div>
+                  {item.note && <div className="text-[11px] text-emerald-500">{item.note}</div>}
+
+                  {item.tag === 'KİLO ARTIR' &&
+                    (item.recommended_weight_kg !== null &&
+                    item.recommended_weight_kg !== undefined ? (
+                      <div className="mt-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          <span>
+                            Öneri: {formatKg(item.workout_max_weight)} →{' '}
+                            {formatKg(item.recommended_weight_kg)} kg
+                          </span>
+                          {item.recommended_pct !== null && item.recommended_pct !== undefined && (
+                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px]">
+                              +%{item.recommended_pct}
+                            </span>
+                          )}
+                        </div>
+                        {item.recommended_plate_hint && (
+                          <div className="text-[10px] text-fg-secondary">
+                            {item.recommended_plate_hint}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isApplying}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleApplyAuditWeight(item, item.recommended_weight_kg!, itemKey);
+                          }}
+                          className="w-full rounded-lg bg-emerald-500 py-1.5 text-[11px] font-extrabold text-white transition-transform hover:bg-emerald-600 active:scale-[0.99] disabled:opacity-50"
+                        >
+                          {isApplying
+                            ? 'Güncelleniyor...'
+                            : `Rutine Uygula (${formatKg(item.recommended_weight_kg)} kg)`}
+                        </button>
+                      </div>
+                    ) : item.at_equipment_limit && item.recommended_plate_hint ? (
+                      <div className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                        {item.recommended_plate_hint}
+                      </div>
+                    ) : null)}
+
+                  {item.tag === 'ARTIŞ' && item.workout_max_weight > item.routine_max_weight && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        disabled={isApplying}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleApplyAuditWeight(item, item.workout_max_weight, itemKey);
+                        }}
+                        className="w-full rounded-lg bg-accent-soft py-1.5 text-[11px] font-bold text-accent-text transition-transform hover:opacity-90 active:scale-[0.99] disabled:opacity-50"
+                      >
+                        {isApplying
+                          ? 'Güncelleniyor...'
+                          : `Rutini ${formatKg(item.workout_max_weight)} kg Olarak Eşitle`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* System / Browser Mode & Backup */}
+      {sysInfo && (
+        <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {IS_BROWSER_STORAGE || !sysInfo.isLocal ? (
+                <HardDrive className="h-4 w-4 text-accent-text" />
+              ) : (
+                <Smartphone className="h-4 w-4 text-accent-text" />
+              )}
+              <h2 className="text-xs font-bold uppercase tracking-wider text-fg-secondary">
+                {IS_BROWSER_STORAGE
+                  ? 'Tarayıcı Modu & Veri Yönetimi'
+                  : sysInfo.isLocal
+                    ? 'Android / Yerel Ağ Erişimi'
+                    : 'Sistem & Veri Yönetimi'}
+              </h2>
+            </div>
+            {IS_BROWSER_STORAGE && isDemoData && (
+              <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent-text">
+                Örnek Veri
+              </span>
+            )}
+          </div>
+
+          {IS_BROWSER_STORAGE ? (
+            <p className="rounded-xl bg-subtle px-3 py-2.5 text-xs leading-relaxed text-fg-secondary">
+              Tüm kayıtların bu cihazın tarayıcısında (IndexedDB) saklanır. Telefonunun ana ekranına
+              ekleyerek tam ekran PWA olarak kullanabilir, istediğin zaman JSON yedek indirip kendi
+              Docker sunucuna taşıyabilirsin.
+            </p>
+          ) : sysInfo.isLocal ? (
+            <div className="space-y-1.5">
+              {!sysInfo.addresses || sysInfo.addresses.length === 0 ? (
+                <div className="text-xs text-muted">http://localhost:{sysInfo.port || '3000'}</div>
+              ) : (
+                sysInfo.addresses.map((a) => (
+                  <div
+                    key={a.address}
+                    className="flex items-center justify-between rounded-xl bg-subtle px-3 py-2 text-xs"
+                  >
+                    <span className="text-muted">{a.name}</span>
+                    <code className="font-mono font-bold text-accent-text">{a.url}</code>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[11px]">
+            <div className="rounded-xl bg-subtle p-2">
+              <div className="font-bold text-fg">{sysInfo.counts.exercises}</div>
+              <div className="text-muted">Hareket</div>
+            </div>
+            <div className="rounded-xl bg-subtle p-2">
+              <div className="font-bold text-fg">{sysInfo.counts.routines}</div>
+              <div className="text-muted">Rutin</div>
+            </div>
+            <div className="rounded-xl bg-subtle p-2">
+              <div className="font-bold text-fg">{sysInfo.counts.workouts}</div>
+              <div className="text-muted">Antrenman</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPlateCalcOpen(true)}
+              className="col-span-2 flex w-full items-center justify-center gap-2 rounded-xl bg-accent-soft py-2.5 text-xs font-bold text-accent-text hover:opacity-90"
+            >
+              <Disc className="h-4 w-4" />
+              Plaka Hesaplayıcı
+            </button>
+            <button
+              type="button"
+              disabled={downloadingBackup}
+              onClick={handleDownloadBackup}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-subtle py-2.5 text-xs font-bold text-fg hover:opacity-90 disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              {downloadingBackup ? 'İndiriliyor...' : 'JSON Yedeği İndir'}
+            </button>
+            <button
+              type="button"
+              disabled={restoring}
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-subtle py-2.5 text-xs font-bold text-fg hover:opacity-90 disabled:opacity-50"
+            >
+              <Upload className="h-4 w-4" />
+              {restoring ? 'Yükleniyor...' : 'JSON Geri Yükle'}
+            </button>
+            {IS_BROWSER_STORAGE && (
+              <>
+                <button
+                  type="button"
+                  disabled={resettingMode}
+                  onClick={handleCleanStart}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-card py-2.5 text-xs font-bold text-fg hover:bg-subtle disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Temiz Başla
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingMode}
+                  onClick={handleLoadDemo}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-card py-2.5 text-xs font-bold text-accent-text hover:bg-subtle disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Örnek Veriyi Yükle
+                </button>
+              </>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleRestoreBackup}
+              className="hidden"
+            />
+          </div>
+
+          {restoreMessage && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-500">
+              {restoreMessage}
+            </div>
+          )}
+        </section>
+      )}
+
+      <PlateCalculatorModal
+        open={plateCalcOpen}
+        onClose={() => setPlateCalcOpen(false)}
+      />
+
+      <ExerciseDetailModal
+        exerciseId={auditDetailExId}
+        profileId={activeProfileId}
+        initialTab="stats"
+        onClose={() => setAuditDetailExId(null)}
+      />
+    </div>
+  );
+}

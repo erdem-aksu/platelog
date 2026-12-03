@@ -1,0 +1,93 @@
+import { NextResponse } from 'next/server';
+import { backupDatabase } from '@/lib/db';
+import { exportNutritionBackupData } from '@/lib/nutrition-queries';
+import {
+  getProfiles,
+  importBackupData,
+  listExercises,
+  listRoutines,
+  listWorkouts,
+} from '@/lib/queries';
+import { errorResponse } from '@/lib/http';
+
+export async function GET() {
+  try {
+    const profiles = getProfiles();
+    const exercises = listExercises({ includeArchived: true });
+    const routines = listRoutines();
+    const workoutsByProfile: Record<string, unknown[]> = {};
+    for (const p of profiles) {
+      workoutsByProfile[p.id] = listWorkouts(p.id, 0, 0).workouts;
+    }
+    const nutritionData = exportNutritionBackupData(profiles.map((p) => p.id));
+
+    const payload = {
+      exported_at: new Date().toISOString(),
+      profiles,
+      exercises,
+      routines,
+      workoutsByProfile,
+      foods: nutritionData.foods,
+      recipeItems: nutritionData.recipeItems,
+      bodyMeasurementsByProfile: nutritionData.bodyMeasurementsByProfile,
+      nutritionLogsByProfile: nutritionData.nutritionLogsByProfile,
+      hydrationLogsByProfile: nutritionData.hydrationLogsByProfile,
+      calorieBurnLogsByProfile: nutritionData.calorieBurnLogsByProfile,
+    };
+
+    return new NextResponse(JSON.stringify(payload, null, 2), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="platelog-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+      },
+    });
+  } catch (err) {
+    return errorResponse(err, 500);
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Geçersiz yedek dosyası.' }, { status: 400 });
+    }
+    const hasKnownKey =
+      Array.isArray(body.profiles) ||
+      Array.isArray(body.exercises) ||
+      Array.isArray(body.routines) ||
+      Array.isArray(body.foods) ||
+      (body.workoutsByProfile && typeof body.workoutsByProfile === 'object') ||
+      (body.bodyMeasurementsByProfile && typeof body.bodyMeasurementsByProfile === 'object') ||
+      (body.nutritionLogsByProfile && typeof body.nutritionLogsByProfile === 'object') ||
+      (body.hydrationLogsByProfile && typeof body.hydrationLogsByProfile === 'object') ||
+      (body.calorieBurnLogsByProfile && typeof body.calorieBurnLogsByProfile === 'object');
+    if (!hasKnownKey) {
+      return NextResponse.json(
+        { error: 'Yedek dosyasında profil, hareket, rutin veya antrenman verisi bulunamadı.' },
+        { status: 400 }
+      );
+    }
+
+    // Take a safety SQLite snapshot before applying any JSON restore
+    backupDatabase({ force: true });
+
+    const summary = importBackupData({
+      profiles: body.profiles,
+      exercises: body.exercises,
+      routines: body.routines,
+      workoutsByProfile: body.workoutsByProfile,
+      foods: body.foods,
+      recipeItems: body.recipeItems,
+      bodyMeasurementsByProfile: body.bodyMeasurementsByProfile,
+      nutritionLogsByProfile: body.nutritionLogsByProfile,
+      hydrationLogsByProfile: body.hydrationLogsByProfile,
+      calorieBurnLogsByProfile: body.calorieBurnLogsByProfile,
+    });
+
+    return NextResponse.json({ ok: true, summary });
+  } catch (err) {
+    return errorResponse(err, 500);
+  }
+}

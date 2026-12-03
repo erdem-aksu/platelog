@@ -1,0 +1,23 @@
+services:
+  platelog:
+    image: platelog:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: platelog
+    restart: unless-stopped
+    ports:
+      - "${PLATELOG_PORT:-3000}:3000"
+    environment:
+      - TZ=${TZ:-Europe/Istanbul}
+      - GYM_DB_PATH=/app/data/gym.db
+      - GYM_BACKUP_RETENTION=${GYM_BACKUP_RETENTION:-30}
+      - PLATELOG_MCP_TOKEN=${PLATELOG_MCP_TOKEN:-}
+      - PLATELOG_BASIC_AUTH_USER=${PLATELOG_BASIC_AUTH_USER:-}
+      - PLATELOG_BASIC_AUTH_PASSWORD=${PLATELOG_BASIC_AUTH_PASSWORD:-}
+      - PLATELOG_UPLOADS_MAX_MB=${PLATELOG_UPLOADS_MAX_MB:-500}
+    volumes:
+      - ${PLATELOG_DATA_DIR:-./data}:/app/data
+
+# Reverse proxy (Traefik / Caddy / Nginx) kullanıyorsanız 'ports' bölümünü kaldırıp
+# mevcut proxy ağınızı ekleyebilirsiniz.

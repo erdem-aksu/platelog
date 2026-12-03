@@ -1,0 +1,53 @@
+import crypto from 'node:crypto';
+import { NextResponse, type NextRequest } from 'next/server';
+
+/**
+ * İsteğe bağlı uygulama içi HTTP Basic Auth.
+ * PLATELOG_BASIC_AUTH_USER ve PLATELOG_BASIC_AUTH_PASSWORD tanımlıysa tüm
+ * istekler (sayfalar + /api/*) kimlik doğrulaması ister. Tanımlı değilse
+ * hiçbir şey yapmaz (reverse proxy Basic Auth kullananlar için).
+ *
+ * /api/mcp, kendi Bearer token'ı (PLATELOG_MCP_TOKEN) tanımlıysa bu
+ * korumadan muaftır; böylece AI istemcileri Bearer ile bağlanabilir.
+ */
+function digest(value: string): Buffer {
+  return crypto.createHash('sha256').update(value, 'utf8').digest();
+}
+
+function safeEqual(a: string, b: string): boolean {
+  return crypto.timingSafeEqual(digest(a), digest(b));
+}
+
+export function proxy(req: NextRequest) {
+  const user = process.env.PLATELOG_BASIC_AUTH_USER ?? '';
+  const pass = process.env.PLATELOG_BASIC_AUTH_PASSWORD ?? '';
+  if (!user || !pass) return NextResponse.next();
+
+  if (req.nextUrl.pathname === '/api/mcp' && process.env.PLATELOG_MCP_TOKEN?.trim()) {
+    return NextResponse.next();
+  }
+
+  const header = req.headers.get('authorization') ?? '';
+  if (header.toLowerCase().startsWith('basic ')) {
+    try {
+      const decoded = Buffer.from(header.slice(6).trim(), 'base64').toString('utf8');
+      const idx = decoded.indexOf(':');
+      if (idx !== -1) {
+        const okUser = safeEqual(decoded.slice(0, idx), user);
+        const okPass = safeEqual(decoded.slice(idx + 1), pass);
+        if (okUser && okPass) return NextResponse.next();
+      }
+    } catch {
+      // geçersiz header -> 401
+    }
+  }
+
+  return new NextResponse('Authentication required', {
+    status: 401,
+    headers: { 'WWW-Authenticate': 'Basic realm="PlateLog", charset="UTF-8"' },
+  });
+}
+
+export const config = {
+  matcher: '/((?!_next/static|_next/image).*)',
+};

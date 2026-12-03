@@ -1,0 +1,31 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# temporary pages build backup
+/._tmp_api_backup/
+
+# local database & uploads
+/data/
+
+# env
+.env
+.env*.local
+
+# debug & misc
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+
+# ide
+.idea/
+.vscode/

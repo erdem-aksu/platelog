@@ -1,0 +1,21 @@
+import { NextResponse } from 'next/server';
+import { getExercisePRs, getPreviousSetsForExercises, resolveProfileId } from '@/lib/queries';
+import { errorResponse } from '@/lib/http';
+
+export async function GET(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const profileId = resolveProfileId(url.searchParams.get('profileId'));
+    const rawIds = url.searchParams.get('exerciseIds') || '';
+    const exerciseIds = rawIds
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const previousSets = getPreviousSetsForExercises(profileId, exerciseIds);
+    const prs = getExercisePRs(profileId, exerciseIds);
+    return NextResponse.json({ previousSets, prs });
+  } catch (err) {
+    return errorResponse(err, 500);
+  }
+}

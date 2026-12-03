@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "platelog": {
+      "url": "http://localhost:3000/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <PLATELOG_MCP_TOKEN>"
+      }
+    }
+  }
+}

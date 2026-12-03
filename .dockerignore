@@ -1,0 +1,16 @@
+.git
+.gitignore
+.next
+.vscode
+.idea
+.agents
+node_modules
+data
+scripts
+.env
+.env.*
+*.log
+tsconfig.tsbuildinfo
+mcp_config.example.json
+README.md
+AGENTS.md
