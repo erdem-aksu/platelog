@@ -375,6 +375,7 @@ export function createExercise(input: {
   instructions?: string[];
   thumbnail_url?: string | null;
   local_image?: string | null;
+  local_video?: string | null;
 }): ExerciseTemplate {
   const db = getDb();
   const id = input.id?.trim() || `custom-${crypto.randomUUID()}`;
@@ -382,7 +383,7 @@ export function createExercise(input: {
   db.prepare(
     `INSERT INTO exercise_templates
       (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, thumbnail_url, local_image, video_url, local_video, description, instructions, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, NULL, NULL, ?, ?, ?)`
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, NULL, ?, ?, ?, ?)`
   ).run(
     id,
     input.title.trim(),
@@ -392,6 +393,7 @@ export function createExercise(input: {
     input.equipment || 'other',
     input.thumbnail_url ?? null,
     input.local_image ?? null,
+    input.local_video ?? null,
     input.description ?? null,
     JSON.stringify(input.instructions ?? []),
     now
@@ -410,6 +412,7 @@ export function updateExercise(
     description?: string | null;
     instructions?: string[];
     local_image?: string | null;
+    local_video?: string | null;
     is_archived?: boolean;
   }
 ): ExerciseTemplate | null {
@@ -419,7 +422,7 @@ export function updateExercise(
 
   db.prepare(
     `UPDATE exercise_templates
-     SET title = ?, type = ?, primary_muscle_group = ?, secondary_muscle_groups = ?, equipment = ?, description = ?, instructions = ?, local_image = ?, is_archived = ?
+    SET title = ?, type = ?, primary_muscle_group = ?, secondary_muscle_groups = ?, equipment = ?, description = ?, instructions = ?, local_image = ?, local_video = ?, is_archived = ?
      WHERE id = ?`
   ).run(
     input.title !== undefined ? input.title.trim() : existing.title,
@@ -430,6 +433,7 @@ export function updateExercise(
     input.description !== undefined ? input.description : existing.description,
     JSON.stringify(input.instructions ?? existing.instructions),
     input.local_image !== undefined ? input.local_image : existing.local_image,
+    input.local_video !== undefined ? input.local_video : existing.local_video,
     input.is_archived !== undefined ? (input.is_archived ? 1 : 0) : (existing.is_archived ? 1 : 0),
     id
   );
@@ -455,9 +459,11 @@ export function deleteExercise(id: string): boolean {
     );
   }
   const res = db.prepare('DELETE FROM exercise_templates WHERE id = ?').run(id);
-  if (Number(res.changes) > 0 && existing.local_image?.startsWith('/api/uploads/')) {
-    const fname = existing.local_image.replace('/api/uploads/', '');
-    if (/^[a-zA-Z0-9._-]+$/.test(fname)) {
+  if (Number(res.changes) > 0) {
+    for (const mediaUrl of [existing.local_image, existing.local_video]) {
+      if (!mediaUrl?.startsWith('/api/uploads/')) continue;
+      const fname = mediaUrl.replace('/api/uploads/', '');
+      if (!/^[a-zA-Z0-9._-]+$/.test(fname)) continue;
       try {
         const fullPath = path.join(path.dirname(getDbPath()), 'uploads', fname);
         if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);

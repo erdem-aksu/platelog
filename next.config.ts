@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
     : process.env.NEXT_STANDALONE === '1'
       ? { output: 'standalone' as const }
       : {}),
+  experimental: {
+    proxyClientMaxBodySize: '55mb',
+  },
   serverExternalPackages: ['node:sqlite'],
   allowedDevOrigins: ['localhost', '127.0.0.1', '*.local', '*.ts.net'],
   images: {

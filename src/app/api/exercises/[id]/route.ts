@@ -49,6 +49,7 @@ export async function PATCH(
       description: body.description,
       instructions: body.instructions,
       local_image: body.local_image,
+      local_video: body.local_video,
       is_archived: typeof body.is_archived === 'boolean' ? body.is_archived : undefined,
     });
     if (!exercise) {

@@ -15,6 +15,7 @@ import {
   TrendingDown,
   TrendingUp,
   Trophy,
+  Video,
   X,
 } from 'lucide-react';
 import { useDialog } from '@/components/DialogProvider';
@@ -28,7 +29,7 @@ import {
   muscleLabel,
 } from '@/lib/labels';
 import type { ExerciseStats, ExerciseTemplate, WorkoutSet } from '@/lib/types';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, IS_BROWSER_STORAGE } from '@/lib/api-client';
 
 export type ExerciseDetailTab = 'guide' | 'history' | 'stats';
 
@@ -105,6 +106,7 @@ export function ExerciseDetailModal({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!exerciseId) return;
@@ -224,23 +226,25 @@ export function ExerciseDetailModal({
       const upRes = await apiFetch('/api/exercises/upload', { method: 'POST', body: fd });
       const upData = await upRes.json();
       if (!upRes.ok || !upData.url) {
-        toast(upData.error || 'Görsel yüklenemedi.', 'error');
+        toast(upData.error || 'Dosya yüklenemedi.', 'error');
         return;
       }
 
+      const isVideo = upData.kind === 'video';
       const patchRes = await apiFetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ local_image: upData.url }),
+        body: JSON.stringify(isVideo ? { local_video: upData.url } : { local_image: upData.url }),
       });
       const patchData = await patchRes.json();
       if (patchData.exercise) {
+        setVideoFailed(false);
         setExercise(patchData.exercise);
         onUpdated?.(patchData.exercise);
-        toast('Hareket görseli güncellendi.', 'success');
+        toast(isVideo ? 'Hareket videosu güncellendi.' : 'Hareket görseli güncellendi.', 'success');
       }
     } catch {
-      toast('Görsel yüklenirken bir hata oluştu.', 'error');
+      toast('Dosya yüklenirken bir hata oluştu.', 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -446,15 +450,25 @@ export function ExerciseDetailModal({
                 )}
 
                 {exercise.is_custom && (
-                  <>
+                  <div className="absolute bottom-2.5 right-2.5 flex gap-1.5">
                     <button
                       type="button"
                       disabled={uploadingImage}
                       onClick={() => imageInputRef.current?.click()}
-                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-xl bg-black/75 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-black/90 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-xl bg-black/75 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-black/90 disabled:opacity-50"
                     >
                       <ImagePlus className="h-3.5 w-3.5" />
                       {uploadingImage ? 'Yükleniyor...' : imgSrc ? 'Görsel Değiştir' : 'Görsel Ekle'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={uploadingImage}
+                      onClick={() => videoInputRef.current?.click()}
+                      title={`Video ekle (maks ${IS_BROWSER_STORAGE ? '8' : '50'} MB)`}
+                      className="inline-flex items-center gap-1 rounded-xl bg-black/75 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-black/90 disabled:opacity-50"
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                      {exercise.local_video ? 'Video Değiştir' : 'Video Ekle'}
                     </button>
                     <input
                       ref={imageInputRef}
@@ -463,7 +477,14 @@ export function ExerciseDetailModal({
                       onChange={handleUploadCustomImage}
                       className="hidden"
                     />
-                  </>
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/mp4,video/quicktime,video/webm"
+                      onChange={handleUploadCustomImage}
+                      className="hidden"
+                    />
+                  </div>
                 )}
               </div>
 

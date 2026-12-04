@@ -1108,6 +1108,10 @@ async function fileToCompressedDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('Görsel okunamadı.'));
     reader.onload = () => {
       const rawUrl = String(reader.result || '');
+      if (file.type.startsWith('video/')) {
+        resolve(rawUrl);
+        return;
+      }
       if (typeof document === 'undefined' || typeof Image === 'undefined') {
         resolve(rawUrl);
         return;
@@ -1299,10 +1303,19 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (init?.body instanceof FormData) {
         const file = init.body.get('file');
         if (!(file instanceof File)) {
-          return jsonResponse({ error: 'Görsel dosyası bulunamadı.' }, 400);
+          return jsonResponse({ error: 'Yüklenecek dosya bulunamadı.' }, 400);
+        }
+        const videoTypes = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
+        const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+        const isVideo = videoTypes.has(file.type);
+        if (!isVideo && !imageTypes.has(file.type)) {
+          return jsonResponse({ error: 'Desteklenmeyen dosya türü.' }, 400);
+        }
+        if (isVideo && file.size > 8 * 1024 * 1024) {
+          return jsonResponse({ error: 'Tarayıcı modunda video boyutu en fazla 8 MB olabilir.' }, 400);
         }
         const dataUrl = await fileToCompressedDataUrl(file);
-        return jsonResponse({ url: dataUrl }, 201);
+        return jsonResponse({ url: dataUrl, kind: isVideo ? 'video' : 'image' }, 201);
       }
       return jsonResponse({ error: 'Geçersiz yükleme isteği.' }, 400);
     }
@@ -1361,7 +1374,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           thumbnail_url: typeof body.thumbnail_url === 'string' ? body.thumbnail_url : null,
           local_image: typeof body.local_image === 'string' ? body.local_image : null,
           video_url: null,
-          local_video: null,
+          local_video: typeof body.local_video === 'string' ? body.local_video : null,
           description: typeof body.description === 'string' ? body.description : null,
           instructions: Array.isArray(body.instructions) ? body.instructions.map(String) : [],
           created_at: now,
@@ -1418,6 +1431,8 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           instructions: Array.isArray(body.instructions) ? body.instructions.map(String) : cur.instructions,
           local_image:
             body.local_image !== undefined ? (typeof body.local_image === 'string' ? body.local_image : null) : cur.local_image,
+          local_video:
+            body.local_video !== undefined ? (typeof body.local_video === 'string' ? body.local_video : null) : cur.local_video,
           is_archived: typeof body.is_archived === 'boolean' ? body.is_archived : cur.is_archived,
         };
         state.exercises[idx] = updated;

@@ -819,6 +819,7 @@ export function DailyNutritionTab({
                           {entry.food_name}
                         </div>
                         <div className="text-[11px] text-muted">
+                          {entry.brand ? `${entry.brand} · ` : ''}
                           {entry.serving_qty !== 1 ? `${entry.serving_qty} × ` : ''}
                           {entry.serving_label} ({entry.grams}g) · P {entry.protein_g}g · K{' '}
                           {entry.carbs_g}g · Y {entry.fat_g}g
@@ -863,6 +864,7 @@ export function DailyNutritionTab({
           <div className="w-full max-w-sm rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="truncate pr-2 text-sm font-semibold text-fg">
+                {editingEntry.brand ? `${editingEntry.brand} · ` : ''}
                 {editingEntry.food_name}
               </h3>
               <button

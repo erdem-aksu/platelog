@@ -44,6 +44,7 @@ export async function POST(req: Request) {
       description: body.description ?? null,
       instructions: Array.isArray(body.instructions) ? body.instructions : [],
       local_image: typeof body.local_image === 'string' && body.local_image ? body.local_image : null,
+      local_video: typeof body.local_video === 'string' && body.local_video ? body.local_video : null,
     });
     return NextResponse.json({ exercise }, { status: 201 });
   } catch (err) {

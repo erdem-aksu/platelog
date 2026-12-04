@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Dumbbell, ImagePlus, Plus, Search, X } from 'lucide-react';
+import { Archive, Dumbbell, ImagePlus, Plus, Search, Video, X } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
 import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
 import { ExerciseListSkeleton, Skeleton } from '@/components/Skeleton';
 import { EQUIPMENT_LABELS, MUSCLE_LABELS, equipmentLabel, muscleLabel } from '@/lib/labels';
 import type { ExerciseTemplate } from '@/lib/types';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, IS_BROWSER_STORAGE } from '@/lib/api-client';
 
 export default function ExercisesPage() {
   const { activeProfileId } = useProfile();
@@ -29,8 +29,11 @@ export default function ExercisesPage() {
   const [newDesc, setNewDesc] = useState('');
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
+  const [newVideoFile, setNewVideoFile] = useState<File | null>(null);
+  const [newVideoPreview, setNewVideoPreview] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadExercises = useCallback(async () => {
     setLoading(true);
@@ -90,22 +93,47 @@ export default function ExercisesPage() {
     setNewImagePreview(null);
   }
 
+  function handlePickVideo(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (newVideoPreview) URL.revokeObjectURL(newVideoPreview);
+    setNewVideoFile(file);
+    setNewVideoPreview(URL.createObjectURL(file));
+  }
+
+  function clearPickedVideo() {
+    if (newVideoPreview) URL.revokeObjectURL(newVideoPreview);
+    setNewVideoFile(null);
+    setNewVideoPreview(null);
+  }
+
+  async function uploadMedia(file: File): Promise<string | null> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await apiFetch('/api/exercises/upload', { method: 'POST', body: formData });
+    const data = await response.json();
+    if (!response.ok || !data.url) {
+      toast(data.error || 'Dosya yüklenemedi.', 'error');
+      return null;
+    }
+    return data.url as string;
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!newTitle.trim() || creating) return;
     setCreating(true);
     try {
       let localImageUrl: string | null = null;
+      let localVideoUrl: string | null = null;
       if (newImageFile) {
-        const fd = new FormData();
-        fd.append('file', newImageFile);
-        const upRes = await apiFetch('/api/exercises/upload', { method: 'POST', body: fd });
-        const upData = await upRes.json();
-        if (!upRes.ok) {
-          toast(upData.error || 'Görsel yüklenemedi.', 'error');
-          return;
-        }
-        localImageUrl = upData.url || null;
+        localImageUrl = await uploadMedia(newImageFile);
+        if (!localImageUrl) return;
+      }
+      if (newVideoFile) {
+        localVideoUrl = await uploadMedia(newVideoFile);
+        if (!localVideoUrl) return;
       }
 
       const res = await apiFetch('/api/exercises', {
@@ -118,6 +146,7 @@ export default function ExercisesPage() {
           type: newType,
           description: newDesc.trim() || null,
           local_image: localImageUrl,
+          local_video: localVideoUrl,
         }),
       });
       const data = await res.json();
@@ -131,6 +160,7 @@ export default function ExercisesPage() {
         setNewTitle('');
         setNewDesc('');
         clearPickedImage();
+        clearPickedVideo();
         toast('Özel hareket oluşturuldu.', 'success');
       }
     } finally {
@@ -228,6 +258,7 @@ export default function ExercisesPage() {
         <div className="space-y-2">
           {filtered.slice(0, 200).map((ex) => {
             const img = ex.local_image || ex.thumbnail_url;
+            const video = ex.local_video || ex.video_url;
             return (
               <button
                 key={ex.id}
@@ -238,6 +269,14 @@ export default function ExercisesPage() {
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-white flex items-center justify-center">
                   {img ? (
                     <img src={img} alt="" className="h-full w-full object-cover" />
+                  ) : video ? (
+                    <video
+                      src={`${video}#t=0.1`}
+                      preload="metadata"
+                      muted
+                      playsInline
+                      className="pointer-events-none h-full w-full object-cover"
+                    />
                   ) : (
                     <Dumbbell className="h-5 w-5 text-slate-400" />
                   )}
@@ -313,19 +352,27 @@ export default function ExercisesPage() {
               >
                 {newImagePreview ? (
                   <img src={newImagePreview} alt="" className="h-full w-full object-cover" />
+                ) : newVideoPreview ? (
+                  <video
+                    src={`${newVideoPreview}#t=0.1`}
+                    preload="metadata"
+                    muted
+                    playsInline
+                    className="pointer-events-none h-full w-full object-cover"
+                  />
                 ) : (
                   <ImagePlus className="h-5 w-5" />
                 )}
               </button>
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-xs font-semibold text-fg">Hareket Görseli (opsiyonel)</div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="text-xs font-semibold text-fg">Görsel ve Video (opsiyonel)</div>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
                     className="rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text"
                   >
-                    {newImagePreview ? 'Değiştir' : 'Görsel Seç'}
+                    {newImagePreview ? 'Görseli Değiştir' : 'Görsel Seç'}
                   </button>
                   {newImagePreview && (
                     <button
@@ -333,17 +380,46 @@ export default function ExercisesPage() {
                       onClick={clearPickedImage}
                       className="rounded-lg bg-subtle px-2.5 py-1 text-[11px] font-semibold text-red-500"
                     >
-                      Kaldır
+                      Görseli Kaldır
                     </button>
                   )}
                 </div>
-                <div className="text-[10px] text-muted">JPG, PNG, WebP veya GIF (maks 8 MB)</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => videoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text"
+                  >
+                    <Video className="h-3 w-3" />
+                    {newVideoPreview ? 'Videoyu Değiştir' : 'Video Seç'}
+                  </button>
+                  {newVideoPreview && (
+                    <button
+                      type="button"
+                      onClick={clearPickedVideo}
+                      className="rounded-lg bg-subtle px-2.5 py-1 text-[11px] font-semibold text-red-500"
+                    >
+                      Videoyu Kaldır
+                    </button>
+                  )}
+                </div>
+                <div className="text-[10px] text-muted">
+                  Görsel: JPG, PNG, WebP, GIF (maks 8 MB) · Video: MP4, MOV, WebM (maks{' '}
+                  {IS_BROWSER_STORAGE ? '8' : '50'} MB).
+                </div>
               </div>
               <input
                 ref={imageInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={handlePickImage}
+                className="hidden"
+              />
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/mp4,video/quicktime,video/webm"
+                onChange={handlePickVideo}
                 className="hidden"
               />
             </div>
