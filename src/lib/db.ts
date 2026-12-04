@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ensureSeedExercises } from './seed-exercises';
+import { runMigrations } from './migrations';
 
 // Minimal interface matching Node 24's built-in node:sqlite DatabaseSync
 export interface SqliteStatement {
@@ -297,6 +298,7 @@ export function initSchema(db: SqliteDatabase): void {
     insertProfile.run('sporcu-1', 'Sporcu 1', '#3b82f6', now);
   }
   ensureSeedExercises(db);
+  runMigrations(db);
 }
 
 function runDatabaseBackup(
