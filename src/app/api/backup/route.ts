@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { backupDatabase } from '@/lib/db';
 import { exportNutritionBackupData } from '@/lib/nutrition-queries';
 import {
+  exportRoutineVersionData,
   getProfiles,
   importBackupData,
   listExercises,
@@ -26,6 +27,7 @@ export async function GET() {
       profiles,
       exercises,
       routines,
+      routineVersions: exportRoutineVersionData(),
       workoutsByProfile,
       foods: nutritionData.foods,
       recipeItems: nutritionData.recipeItems,
@@ -77,6 +79,7 @@ export async function POST(req: Request) {
       profiles: body.profiles,
       exercises: body.exercises,
       routines: body.routines,
+      routineVersions: body.routineVersions,
       workoutsByProfile: body.workoutsByProfile,
       foods: body.foods,
       recipeItems: body.recipeItems,

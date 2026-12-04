@@ -64,9 +64,7 @@ export interface ExerciseTemplate {
   is_custom: boolean;
   is_archived?: boolean;
   thumbnail_url: string | null;
-  local_image: string | null;
   video_url: string | null;
-  local_video: string | null;
   description: string | null;
   instructions: string[];
   created_at: string;
@@ -98,9 +96,7 @@ export interface RoutineExercise {
   secondary_muscle_groups?: string[];
   equipment?: string;
   thumbnail_url?: string | null;
-  local_image?: string | null;
   video_url?: string | null;
-  local_video?: string | null;
   sets: RoutineSet[];
 }
 
@@ -140,9 +136,7 @@ export interface WorkoutExercise {
   secondary_muscle_groups?: string[];
   equipment?: string;
   thumbnail_url?: string | null;
-  local_image?: string | null;
   video_url?: string | null;
-  local_video?: string | null;
   sets: WorkoutSet[];
 }
 
@@ -196,7 +190,6 @@ export interface ActiveWorkoutDraft {
     primary_muscle_group: string;
     equipment: string;
     thumbnail_url: string | null;
-    local_image: string | null;
     notes: string;
     rest_seconds: number;
     superset_id: number | null;

@@ -163,7 +163,6 @@ export default function HomePage() {
             primary_muscle_group: ex.primary_muscle_group || 'other',
             equipment: ex.equipment || 'other',
             thumbnail_url: ex.thumbnail_url || null,
-            local_image: ex.local_image || null,
             notes: ex.notes || '',
             rest_seconds: ex.rest_seconds ?? 60,
             superset_id: ex.superset_id ?? null,

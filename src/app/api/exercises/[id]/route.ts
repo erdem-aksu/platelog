@@ -48,8 +48,8 @@ export async function PATCH(
       equipment: body.equipment,
       description: body.description,
       instructions: body.instructions,
-      local_image: body.local_image,
-      local_video: body.local_video,
+      thumbnail_url: body.thumbnail_url,
+      video_url: body.video_url,
       is_archived: typeof body.is_archived === 'boolean' ? body.is_archived : undefined,
     });
     if (!exercise) {

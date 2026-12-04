@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ChevronDown,
   Dumbbell,
+  History,
   Link2,
   Plus,
   Save,
@@ -21,6 +22,7 @@ import { RoutineHeatmapCard } from './RoutineHeatmapCard';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { ExercisePlateStrip } from './ExercisePlateStrip';
 import { PlateCalculatorModal } from './PlateCalculatorModal';
+import { RoutineVersionHistoryModal } from './RoutineVersionHistoryModal';
 import { getSetMetricsMode, getSupersetStyle, getWorkingSetNumbers } from '@/lib/labels';
 import type { ExerciseTemplate, Routine, SetType } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
@@ -45,7 +47,6 @@ interface EditableExercise {
   secondary_muscle_groups: string[];
   equipment: string;
   thumbnail_url: string | null;
-  local_image: string | null;
   notes: string;
   rest_seconds: number;
   superset_id: number | null;
@@ -58,6 +59,38 @@ const REST_OPTIONS = [0, 30, 45, 60, 75, 90, 120, 180];
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
+}
+
+function toEditableExercises(routine: Routine): EditableExercise[] {
+  return routine.exercises.map((exercise) => {
+    const hasRange = exercise.sets.some(
+      (set) => set.rep_range_start !== null || set.rep_range_end !== null
+    );
+    return {
+      key: uid(),
+      exercise_template_id: exercise.exercise_template_id,
+      title: exercise.title || 'Egzersiz',
+      type: exercise.type || 'weight_reps',
+      primary_muscle_group: exercise.primary_muscle_group || 'other',
+      secondary_muscle_groups: exercise.secondary_muscle_groups || [],
+      equipment: exercise.equipment || 'other',
+      thumbnail_url: exercise.thumbnail_url || null,
+      notes: exercise.notes || '',
+      rest_seconds: exercise.rest_seconds ?? 60,
+      superset_id: exercise.superset_id ?? null,
+      repMode: hasRange ? 'range' : 'reps',
+      sets: exercise.sets.map((set) => ({
+        key: uid(),
+        type: set.type || 'normal',
+        weight_kg: set.weight_kg !== null ? String(set.weight_kg) : '',
+        reps: set.reps !== null ? String(set.reps) : '',
+        rep_range_start: set.rep_range_start !== null ? String(set.rep_range_start) : '',
+        rep_range_end: set.rep_range_end !== null ? String(set.rep_range_end) : '',
+        duration_seconds: set.duration_seconds !== null ? String(set.duration_seconds) : '',
+        distance_meters: set.distance_meters !== null ? String(set.distance_meters) : '',
+      })),
+    };
+  });
 }
 
 export function RoutineEditor({ routineId }: { routineId?: string }) {
@@ -76,6 +109,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number>(40);
   const [plateCalcBarId, setPlateCalcBarId] = useState<string>('barbell');
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     if (!routineId) return;
@@ -87,38 +121,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
         const r = data.routine;
         setTitle(r.title);
         setNotes(r.notes || '');
-        setExercises(
-          r.exercises.map((ex) => {
-            const hasRange = ex.sets.some(
-              (s) => s.rep_range_start !== null || s.rep_range_end !== null
-            );
-            return {
-              key: uid(),
-              exercise_template_id: ex.exercise_template_id,
-              title: ex.title || 'Egzersiz',
-              type: ex.type || 'weight_reps',
-              primary_muscle_group: ex.primary_muscle_group || 'other',
-              secondary_muscle_groups: ex.secondary_muscle_groups || [],
-              equipment: ex.equipment || 'other',
-              thumbnail_url: ex.thumbnail_url || null,
-              local_image: ex.local_image || null,
-              notes: ex.notes || '',
-              rest_seconds: ex.rest_seconds ?? 60,
-              superset_id: ex.superset_id ?? null,
-              repMode: hasRange ? 'range' : 'reps',
-              sets: ex.sets.map((s) => ({
-                key: uid(),
-                type: s.type || 'normal',
-                weight_kg: s.weight_kg !== null ? String(s.weight_kg) : '',
-                reps: s.reps !== null ? String(s.reps) : '',
-                rep_range_start: s.rep_range_start !== null ? String(s.rep_range_start) : '',
-                rep_range_end: s.rep_range_end !== null ? String(s.rep_range_end) : '',
-                duration_seconds: s.duration_seconds !== null ? String(s.duration_seconds) : '',
-                distance_meters: s.distance_meters !== null ? String(s.distance_meters) : '',
-              })),
-            };
-          })
-        );
+        setExercises(toEditableExercises(r));
       })
       .finally(() => setLoading(false));
   }, [routineId]);
@@ -135,7 +138,6 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
         secondary_muscle_groups: ex.secondary_muscle_groups || [],
         equipment: ex.equipment || 'other',
         thumbnail_url: ex.thumbnail_url,
-        local_image: ex.local_image,
         notes: '',
         rest_seconds: 60,
         superset_id: null,
@@ -366,15 +368,29 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
         <h1 className="text-base font-bold text-fg">
           {routineId ? 'Rutini Düzenle' : 'Yeni Rutin'}
         </h1>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={handleSave}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
-        >
-          <Save className="h-4 w-4" />
-          {saving ? '...' : 'Kaydet'}
-        </button>
+        <div className="flex items-center gap-2">
+          {routineId && (
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              disabled={saving}
+              aria-label="Rutin sürüm geçmişi"
+              title="Sürüm geçmişi"
+              className="rounded-xl p-2 text-fg-secondary hover:bg-subtle disabled:opacity-50"
+            >
+              <History className="h-5 w-5" />
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSave}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? '...' : 'Kaydet'}
+          </button>
+        </div>
       </header>
 
       <div className="space-y-4 p-4">
@@ -399,7 +415,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
 
         {exercises.map((ex, exIdx) => {
           const mode = getSetMetricsMode(ex.type);
-          const img = ex.local_image || ex.thumbnail_url;
+          const img = ex.thumbnail_url;
           const showsRepsHeader = mode === 'weight_reps' || mode === 'reps_only';
           const ss = getSupersetStyle(ex.superset_id);
 
@@ -802,6 +818,18 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
         initialBarId={plateCalcBarId}
         onClose={() => setPlateCalcOpen(false)}
       />
+      {routineId && historyOpen && (
+        <RoutineVersionHistoryModal
+          routineId={routineId}
+          onClose={() => setHistoryOpen(false)}
+          onRestored={(routine) => {
+            setTitle(routine.title);
+            setNotes(routine.notes || '');
+            setExercises(toEditableExercises(routine));
+            setHistoryOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

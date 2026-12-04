@@ -158,8 +158,8 @@ export function ExercisePickerModal({
           primary_muscle_group: newMuscle,
           equipment: newEquipment,
           type: newType,
-          local_image: localImageUrl,
-          local_video: localVideoUrl,
+          thumbnail_url: localImageUrl,
+          video_url: localVideoUrl,
         }),
       });
       const data = await res.json();
@@ -393,8 +393,8 @@ export function ExercisePickerModal({
             ) : (
               filtered.slice(0, 150).map((ex) => {
                 const isSelected = selectedIds.includes(ex.id);
-                const img = ex.local_image || ex.thumbnail_url;
-                const video = ex.local_video || ex.video_url;
+                const img = ex.thumbnail_url;
+                const video = ex.video_url;
                 return (
                   <button
                     key={ex.id}

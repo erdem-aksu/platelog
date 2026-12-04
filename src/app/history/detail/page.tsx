@@ -119,7 +119,6 @@ function WorkoutDetailContent() {
         primary_muscle_group: ex.primary_muscle_group || 'other',
         equipment: ex.equipment || 'other',
         thumbnail_url: ex.thumbnail_url || null,
-        local_image: ex.local_image || null,
         notes: ex.notes || '',
         rest_seconds: 60,
         superset_id: ex.superset_id ?? null,
@@ -386,7 +385,7 @@ function WorkoutDetailContent() {
         />
 
         {workout.exercises.map((ex, i) => {
-          const img = ex.local_image || ex.thumbnail_url;
+          const img = ex.thumbnail_url;
           const ss = getSupersetStyle(ex.superset_id);
           return (
             <div

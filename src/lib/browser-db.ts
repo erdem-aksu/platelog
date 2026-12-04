@@ -2,6 +2,7 @@ import {
   createCleanBrowserState,
   createDemoBrowserState,
   type BrowserDbState,
+  type BrowserRoutineVersion,
 } from './demo-seed';
 import {
   aggregateRecipeMacros,
@@ -134,6 +135,9 @@ async function getState(): Promise<BrowserDbState> {
         if (!Array.isArray(stored.calorieBurnLogs)) {
           stored.calorieBurnLogs = [];
         }
+        if (!Array.isArray(stored.routineVersions)) {
+          stored.routineVersions = [];
+        }
         memoryState = stored;
         return stored;
       }
@@ -155,6 +159,119 @@ function allocIntId(state: BrowserDbState): number {
   const id = state.nextIntId || 1;
   state.nextIntId = id + 1;
   return id;
+}
+
+const MAX_ROUTINE_VERSIONS = 30;
+
+function routineVersionSnapshot(routine: Routine) {
+  return {
+    title: routine.title,
+    notes: routine.notes,
+    sort_order: routine.sort_order,
+    exercises: routine.exercises.map((exercise) => ({
+      exercise_template_id: exercise.exercise_template_id,
+      notes: exercise.notes,
+      rest_seconds: exercise.rest_seconds,
+      superset_id: exercise.superset_id,
+      sets: exercise.sets.map((set) => ({
+        type: set.type,
+        weight_kg: set.weight_kg,
+        reps: set.reps,
+        rep_range_start: set.rep_range_start,
+        rep_range_end: set.rep_range_end,
+        duration_seconds: set.duration_seconds,
+        distance_meters: set.distance_meters,
+        custom_metric: set.custom_metric,
+      })),
+    })),
+  };
+}
+
+function addRoutineVersion(state: BrowserDbState, routine: Routine): void {
+  const snapshot = routineVersionSnapshot(routine);
+  const version: BrowserRoutineVersion = {
+    id: allocIntId(state),
+    routine_id: routine.id,
+    title: routine.title,
+    exercise_count: routine.exercises.length,
+    snapshot_json: JSON.stringify(snapshot),
+    created_at: new Date().toISOString(),
+  };
+  state.routineVersions.push(version);
+  const versions = state.routineVersions
+    .filter((entry) => entry.routine_id === routine.id)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+  const keepIds = new Set(versions.slice(0, MAX_ROUTINE_VERSIONS).map((entry) => entry.id));
+  state.routineVersions = state.routineVersions.filter(
+    (entry) => entry.routine_id !== routine.id || keepIds.has(entry.id)
+  );
+}
+
+function parseRoutineVersionSnapshot(raw: unknown): ReturnType<typeof routineVersionSnapshot> | null {
+  if (typeof raw !== 'string') return null;
+  try {
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    if (
+      typeof value.title !== 'string' ||
+      (value.notes !== null && typeof value.notes !== 'string') ||
+      !Number.isFinite(Number(value.sort_order)) ||
+      !Array.isArray(value.exercises)
+    ) {
+      return null;
+    }
+    const exercises: Routine['exercises'] = [];
+    for (const rawExercise of value.exercises) {
+      if (!rawExercise || typeof rawExercise !== 'object') return null;
+      const exercise = rawExercise as Record<string, unknown>;
+      if (
+        typeof exercise.exercise_template_id !== 'string' ||
+        (exercise.notes !== null && typeof exercise.notes !== 'string') ||
+        !Number.isFinite(Number(exercise.rest_seconds)) ||
+        (exercise.superset_id !== null && !Number.isFinite(Number(exercise.superset_id))) ||
+        !Array.isArray(exercise.sets)
+      ) {
+        return null;
+      }
+      const sets: Routine['exercises'][number]['sets'] = [];
+      for (const rawSet of exercise.sets) {
+        if (!rawSet || typeof rawSet !== 'object') return null;
+        const set = rawSet as Record<string, unknown>;
+        if (!['normal', 'warmup', 'dropset', 'failure'].includes(String(set.type))) return null;
+        const numericKeys = [
+          'weight_kg', 'reps', 'rep_range_start', 'rep_range_end',
+          'duration_seconds', 'distance_meters', 'custom_metric',
+        ];
+        if (numericKeys.some((key) => set[key] !== null && !Number.isFinite(Number(set[key])))) {
+          return null;
+        }
+        sets.push({
+          type: String(set.type) as SetType,
+          weight_kg: set.weight_kg === null ? null : Number(set.weight_kg),
+          reps: set.reps === null ? null : Number(set.reps),
+          rep_range_start: set.rep_range_start === null ? null : Number(set.rep_range_start),
+          rep_range_end: set.rep_range_end === null ? null : Number(set.rep_range_end),
+          duration_seconds: set.duration_seconds === null ? null : Number(set.duration_seconds),
+          distance_meters: set.distance_meters === null ? null : Number(set.distance_meters),
+          custom_metric: set.custom_metric === null ? null : Number(set.custom_metric),
+        });
+      }
+      exercises.push({
+        exercise_template_id: exercise.exercise_template_id,
+        notes: exercise.notes as string | null,
+        rest_seconds: Number(exercise.rest_seconds),
+        superset_id: exercise.superset_id === null ? null : Number(exercise.superset_id),
+        sets,
+      });
+    }
+    return {
+      title: value.title,
+      notes: value.notes as string | null,
+      sort_order: Number(value.sort_order),
+      exercises,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function roundTo(val: number, decimals = 1): number {
@@ -194,9 +311,7 @@ function hydrateRoutine(state: BrowserDbState, r: Routine): Routine {
         secondary_muscle_groups: tpl?.secondary_muscle_groups || re.secondary_muscle_groups || [],
         equipment: tpl?.equipment || re.equipment || 'other',
         thumbnail_url: tpl?.thumbnail_url ?? null,
-        local_image: tpl?.local_image ?? null,
         video_url: tpl?.video_url ?? null,
-        local_video: tpl?.local_video ?? null,
       };
     }),
   };
@@ -223,9 +338,7 @@ function hydrateWorkout(state: BrowserDbState, w: Workout): Workout {
         secondary_muscle_groups: tpl?.secondary_muscle_groups || we.secondary_muscle_groups || [],
         equipment: tpl?.equipment || we.equipment || 'other',
         thumbnail_url: tpl?.thumbnail_url ?? null,
-        local_image: tpl?.local_image ?? null,
         video_url: tpl?.video_url ?? null,
-        local_video: tpl?.local_video ?? null,
       };
     }),
   };
@@ -1286,8 +1399,14 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           return jsonResponse({ error: 'En az bir profil bulunmalıdır.' }, 400);
         }
         if (idx === -1) return jsonResponse({ error: 'Profil bulunamadı.' }, 404);
+        const removedRoutineIds = new Set(
+          state.routines.filter((routine) => routine.profile_id === id).map((routine) => routine.id)
+        );
         state.profiles.splice(idx, 1);
         state.routines = state.routines.filter((r) => r.profile_id !== id);
+        state.routineVersions = state.routineVersions.filter(
+          (version) => !removedRoutineIds.has(version.routine_id)
+        );
         state.workouts = state.workouts.filter((w) => w.profile_id !== id);
         state.measurements = state.measurements.filter((m) => m.profile_id !== id);
         state.nutritionLogs = state.nutritionLogs.filter((l) => l.profile_id !== id);
@@ -1372,9 +1491,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           is_custom: true,
           is_archived: false,
           thumbnail_url: typeof body.thumbnail_url === 'string' ? body.thumbnail_url : null,
-          local_image: typeof body.local_image === 'string' ? body.local_image : null,
-          video_url: null,
-          local_video: typeof body.local_video === 'string' ? body.local_video : null,
+          video_url: typeof body.video_url === 'string' ? body.video_url : null,
           description: typeof body.description === 'string' ? body.description : null,
           instructions: Array.isArray(body.instructions) ? body.instructions.map(String) : [],
           created_at: now,
@@ -1429,10 +1546,14 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           description:
             body.description !== undefined ? (typeof body.description === 'string' ? body.description : null) : cur.description,
           instructions: Array.isArray(body.instructions) ? body.instructions.map(String) : cur.instructions,
-          local_image:
-            body.local_image !== undefined ? (typeof body.local_image === 'string' ? body.local_image : null) : cur.local_image,
-          local_video:
-            body.local_video !== undefined ? (typeof body.local_video === 'string' ? body.local_video : null) : cur.local_video,
+          thumbnail_url:
+            body.thumbnail_url !== undefined
+              ? typeof body.thumbnail_url === 'string' ? body.thumbnail_url : null
+              : cur.thumbnail_url,
+          video_url:
+            body.video_url !== undefined
+              ? typeof body.video_url === 'string' ? body.video_url : null
+              : cur.video_url,
           is_archived: typeof body.is_archived === 'boolean' ? body.is_archived : cur.is_archived,
         };
         state.exercises[idx] = updated;
@@ -1542,6 +1663,62 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       }
     }
 
+    const routineVersionsMatch = /^\/api\/routines\/([^/]+)\/versions$/.exec(pathname);
+    if (routineVersionsMatch) {
+      const routineId = decodeURIComponent(routineVersionsMatch[1]);
+      const routine = state.routines.find((item) => item.id === routineId);
+      if (!routine) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
+
+      if (method === 'GET') {
+        const versions = state.routineVersions
+          .filter((version) => version.routine_id === routineId)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
+          .map(({ id, title, exercise_count, created_at }) => ({
+            id,
+            title,
+            exercise_count,
+            created_at,
+          }));
+        return jsonResponse({ versions });
+      }
+
+      if (method === 'POST') {
+        const body = await parseJsonBody(init);
+        const versionId = Number(body.version_id);
+        if (!Number.isSafeInteger(versionId) || versionId <= 0) {
+          return jsonResponse({ error: 'Geçerli bir rutin sürümü gerekli.' }, 400);
+        }
+        const version = state.routineVersions.find(
+          (item) => item.id === versionId && item.routine_id === routineId
+        );
+        const snapshot = version ? parseRoutineVersionSnapshot(version.snapshot_json) : null;
+        if (!snapshot) return jsonResponse({ error: 'Rutin veya sürüm bulunamadı.' }, 404);
+
+        addRoutineVersion(state, routine);
+        const restored: Routine = {
+          ...routine,
+          title: snapshot.title,
+          notes: snapshot.notes,
+          sort_order: snapshot.sort_order,
+          updated_at: new Date().toISOString(),
+          exercises: snapshot.exercises.map((exercise, exerciseIndex) => ({
+            ...exercise,
+            id: allocIntId(state),
+            sort_order: exerciseIndex,
+            sets: exercise.sets.map((set, setIndex) => ({
+              ...set,
+              id: allocIntId(state),
+              sort_order: setIndex,
+            })),
+          })),
+        };
+        const routineIndex = state.routines.findIndex((item) => item.id === routineId);
+        state.routines[routineIndex] = restored;
+        await persistState(state);
+        return jsonResponse({ routine: hydrateRoutine(state, restored) });
+      }
+    }
+
     const routineMatch = /^\/api\/routines\/([^/]+)$/.exec(pathname);
     if (routineMatch) {
       const id = decodeURIComponent(routineMatch[1]);
@@ -1585,7 +1762,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             };
           });
         }
-        state.routines[idx] = {
+        const updated: Routine = {
           ...cur,
           title: body.title !== undefined ? String(body.title).trim() || cur.title : cur.title,
           notes: body.notes !== undefined ? (typeof body.notes === 'string' ? body.notes : null) : cur.notes,
@@ -1593,12 +1770,22 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           updated_at: now,
           exercises: nextExercises,
         };
+        if (
+          JSON.stringify(routineVersionSnapshot(cur)) !==
+          JSON.stringify(routineVersionSnapshot(updated))
+        ) {
+          addRoutineVersion(state, cur);
+        }
+        state.routines[idx] = updated;
         await persistState(state);
-        return jsonResponse({ routine: hydrateRoutine(state, state.routines[idx]) });
+        return jsonResponse({ routine: hydrateRoutine(state, updated) });
       }
       if (method === 'DELETE') {
         if (idx === -1) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
         state.routines.splice(idx, 1);
+        state.routineVersions = state.routineVersions.filter(
+          (version) => version.routine_id !== id
+        );
         for (const w of state.workouts) {
           if (w.routine_id === id) w.routine_id = null;
         }
@@ -1868,8 +2055,8 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         counts: {
           profiles: state.profiles.length,
           exercises: state.exercises.length,
-          local_images: state.exercises.filter((e) => Boolean(e.local_image)).length,
-          local_videos: 0,
+          images: state.exercises.filter((e) => Boolean(e.thumbnail_url)).length,
+          videos: state.exercises.filter((e) => Boolean(e.video_url)).length,
           routines: state.routines.length,
           workouts: state.workouts.length,
         },
@@ -1907,6 +2094,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           profiles: state.profiles,
           exercises: state.exercises,
           routines: state.routines.map((r) => hydrateRoutine(state, r)),
+          routineVersions: state.routineVersions,
           workoutsByProfile,
           foods: state.foods.filter((f) => f.source !== 'seed' || f.is_archived),
           recipeItems: state.recipeItems,
@@ -1987,9 +2175,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
               is_custom: Boolean(ex.is_custom),
               is_archived: Boolean(ex.is_archived),
               thumbnail_url: typeof ex.thumbnail_url === 'string' ? ex.thumbnail_url : null,
-              local_image: typeof ex.local_image === 'string' ? ex.local_image : null,
               video_url: typeof ex.video_url === 'string' ? ex.video_url : null,
-              local_video: typeof ex.local_video === 'string' ? ex.local_video : null,
               description: typeof ex.description === 'string' ? ex.description : null,
               instructions: Array.isArray(ex.instructions) ? ex.instructions.map(String) : [],
               created_at: typeof ex.created_at === 'string' && ex.created_at ? ex.created_at : now,
@@ -2010,6 +2196,43 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             if (idx >= 0) state.routines[idx] = r;
             else state.routines.push(r);
             summary.routines++;
+          }
+        }
+
+        if (Array.isArray(body.routineVersions) && Array.isArray(body.routines)) {
+          const importedRoutineIds = new Set(
+            body.routines.flatMap((raw: unknown) => {
+              if (!raw || typeof raw !== 'object') return [];
+              const id = (raw as Record<string, unknown>).id;
+              return typeof id === 'string' && id.trim() ? [id.trim()] : [];
+            })
+          );
+          state.routineVersions = state.routineVersions.filter(
+            (version) => !importedRoutineIds.has(version.routine_id)
+          );
+          for (const raw of body.routineVersions) {
+            if (!raw || typeof raw !== 'object') continue;
+            const row = raw as Record<string, unknown>;
+            const routineId = typeof row.routine_id === 'string' ? row.routine_id.trim() : '';
+            const snapshot = parseRoutineVersionSnapshot(row.snapshot_json);
+            if (!routineId || !importedRoutineIds.has(routineId) || !snapshot) continue;
+            state.routineVersions.push({
+              id: allocIntId(state),
+              routine_id: routineId,
+              title: snapshot.title,
+              exercise_count: snapshot.exercises.length,
+              snapshot_json: JSON.stringify(snapshot),
+              created_at: typeof row.created_at === 'string' ? row.created_at : now,
+            });
+          }
+          for (const routineId of importedRoutineIds) {
+            const versions = state.routineVersions
+              .filter((version) => version.routine_id === routineId)
+              .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+            const keepIds = new Set(versions.slice(0, MAX_ROUTINE_VERSIONS).map((version) => version.id));
+            state.routineVersions = state.routineVersions.filter(
+              (version) => version.routine_id !== routineId || keepIds.has(version.id)
+            );
           }
         }
 

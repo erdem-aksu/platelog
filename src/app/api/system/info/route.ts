@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getDbPath } from '@/lib/db';
+import { getDatabaseBackupStatus, getDb, getDbPath } from '@/lib/db';
 
 function isPrivateOrLoopbackHost(rawHost: string | null): boolean {
   if (!rawHost) return false;
@@ -64,24 +64,26 @@ export async function GET(req: NextRequest) {
     const counts = {
       profiles: Number(db.prepare('SELECT COUNT(*) AS c FROM profiles').get()?.c ?? 0),
       exercises: Number(db.prepare('SELECT COUNT(*) AS c FROM exercise_templates').get()?.c ?? 0),
-      local_images: Number(
+      images: Number(
         db
-          .prepare('SELECT COUNT(*) AS c FROM exercise_templates WHERE local_image IS NOT NULL')
+          .prepare('SELECT COUNT(*) AS c FROM exercise_templates WHERE thumbnail_url IS NOT NULL')
           .get()?.c ?? 0
       ),
-      local_videos: Number(
+      videos: Number(
         db
-          .prepare('SELECT COUNT(*) AS c FROM exercise_templates WHERE local_video IS NOT NULL')
+          .prepare('SELECT COUNT(*) AS c FROM exercise_templates WHERE video_url IS NOT NULL')
           .get()?.c ?? 0
       ),
       routines: Number(db.prepare('SELECT COUNT(*) AS c FROM routines').get()?.c ?? 0),
       workouts: Number(db.prepare('SELECT COUNT(*) AS c FROM workouts').get()?.c ?? 0),
     };
+    const backup = getDatabaseBackupStatus();
 
     if (!isLocalEnvironment(req)) {
       return NextResponse.json({
         isLocal: false,
         counts,
+        backup,
       });
     }
 
@@ -108,6 +110,7 @@ export async function GET(req: NextRequest) {
       dbPath: getDbPath(),
       addresses,
       counts,
+      backup,
     });
   } catch (err) {
     const message =

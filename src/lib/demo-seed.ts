@@ -33,6 +33,16 @@ export interface BrowserDbState {
   nutritionLogs: NutritionLogEntry[];
   hydrationLogs: HydrationLogEntry[];
   calorieBurnLogs: CalorieBurnLogEntry[];
+  routineVersions: BrowserRoutineVersion[];
+}
+
+export interface BrowserRoutineVersion {
+  id: number;
+  routine_id: string;
+  title: string;
+  exercise_count: number;
+  snapshot_json: string;
+  created_at: string;
 }
 
 export function buildSeedExerciseTemplates(nowIso: string): ExerciseTemplate[] {
@@ -46,9 +56,7 @@ export function buildSeedExerciseTemplates(nowIso: string): ExerciseTemplate[] {
     is_custom: false,
     is_archived: false,
     thumbnail_url: null,
-    local_image: null,
     video_url: null,
-    local_video: null,
     description: null,
     instructions: [...ex.instructions],
     created_at: nowIso,
@@ -121,6 +129,7 @@ export function createCleanBrowserState(): BrowserDbState {
     nutritionLogs: [],
     hydrationLogs: [],
     calorieBurnLogs: [],
+    routineVersions: [],
   };
 }
 
@@ -170,9 +179,7 @@ export function createDemoBrowserState(): BrowserDbState {
       secondary_muscle_groups: tpl?.secondary_muscle_groups || [],
       equipment: tpl?.equipment || 'other',
       thumbnail_url: null,
-      local_image: null,
       video_url: null,
-      local_video: null,
       sets: sets.map((s, idx) => ({
         id: alloc(),
         sort_order: idx,
@@ -336,9 +343,7 @@ export function createDemoBrowserState(): BrowserDbState {
           secondary_muscle_groups: tpl?.secondary_muscle_groups || [],
           equipment: tpl?.equipment || 'other',
           thumbnail_url: null,
-          local_image: null,
           video_url: null,
-          local_video: null,
           sets: item.sets.map((s, sIdx) => ({
             id: alloc(),
             sort_order: sIdx,
@@ -524,5 +529,6 @@ export function createDemoBrowserState(): BrowserDbState {
     nutritionLogs,
     hydrationLogs,
     calorieBurnLogs,
+    routineVersions: [],
   };
 }

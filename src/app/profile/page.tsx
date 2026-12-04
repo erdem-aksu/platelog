@@ -38,10 +38,16 @@ interface SystemInfo {
   counts: {
     profiles: number;
     exercises: number;
-    local_images: number;
-    local_videos: number;
+    images: number;
+    videos: number;
     routines: number;
     workouts: number;
+  };
+  backup?: {
+    health: 'missing' | 'healthy' | 'corrupt';
+    lastBackupAt: string | null;
+    fileName: string | null;
+    sizeBytes: number | null;
   };
 }
 
@@ -634,6 +640,39 @@ export default function ProfilePage() {
               <div className="text-muted">Antrenman</div>
             </div>
           </div>
+
+          {!IS_BROWSER_STORAGE && sysInfo.backup && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs ${
+                sysInfo.backup.health === 'healthy'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                  : sysInfo.backup.health === 'corrupt'
+                    ? 'border-red-500/30 bg-red-500/10 text-red-500'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-600'
+              }`}
+            >
+              <div className="font-bold">
+                {sysInfo.backup.health === 'healthy'
+                  ? 'Veritabanı yedeği doğrulandı'
+                  : sysInfo.backup.health === 'corrupt'
+                    ? 'Son veritabanı yedeği doğrulanamadı'
+                    : 'Henüz veritabanı yedeği yok'}
+              </div>
+              {sysInfo.backup.lastBackupAt && (
+                <div className="mt-0.5">
+                  Son yedek:{' '}
+                  {new Intl.DateTimeFormat('tr-TR', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(sysInfo.backup.lastBackupAt))}
+                  {sysInfo.backup.sizeBytes !== null &&
+                    ` · ${(sysInfo.backup.sizeBytes / (1024 * 1024)).toLocaleString('tr-TR', {
+                      maximumFractionDigits: 1,
+                    })} MB`}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <button

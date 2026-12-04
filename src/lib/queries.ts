@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb, getDbPath, withTransaction } from './db';
+import { z } from 'zod';
+import { getDb, getDbPath, MAX_ROUTINE_VERSIONS, withTransaction } from './db';
 import {
   DEFAULT_BAR_INVENTORY,
   DEFAULT_PLATE_INVENTORY,
@@ -67,9 +68,7 @@ function mapExerciseRow(row: Record<string, unknown>): ExerciseTemplate {
     is_custom: Number(row.is_custom ?? 0) === 1,
     is_archived: Number(row.is_archived ?? 0) === 1,
     thumbnail_url: row.thumbnail_url ? String(row.thumbnail_url) : null,
-    local_image: row.local_image ? String(row.local_image) : null,
     video_url: row.video_url ? String(row.video_url) : null,
-    local_video: row.local_video ? String(row.local_video) : null,
     description: row.description ? String(row.description) : null,
     instructions: parseJsonArray(row.instructions),
     created_at: String(row.created_at),
@@ -374,16 +373,15 @@ export function createExercise(input: {
   description?: string | null;
   instructions?: string[];
   thumbnail_url?: string | null;
-  local_image?: string | null;
-  local_video?: string | null;
+  video_url?: string | null;
 }): ExerciseTemplate {
   const db = getDb();
   const id = input.id?.trim() || `custom-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
   db.prepare(
     `INSERT INTO exercise_templates
-      (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, thumbnail_url, local_image, video_url, local_video, description, instructions, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, NULL, ?, ?, ?, ?)`
+      (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, thumbnail_url, video_url, description, instructions, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
   ).run(
     id,
     input.title.trim(),
@@ -392,13 +390,20 @@ export function createExercise(input: {
     JSON.stringify(input.secondary_muscle_groups ?? []),
     input.equipment || 'other',
     input.thumbnail_url ?? null,
-    input.local_image ?? null,
-    input.local_video ?? null,
+    input.video_url ?? null,
     input.description ?? null,
     JSON.stringify(input.instructions ?? []),
     now
   );
   return getExercise(id)!;
+}
+
+function removeManagedUpload(url: string | null): void {
+  if (!url?.startsWith('/api/uploads/')) return;
+  const filename = url.replace('/api/uploads/', '');
+  if (!/^[a-zA-Z0-9._-]+$/.test(filename)) return;
+  const fullPath = path.join(path.dirname(getDbPath()), 'uploads', filename);
+  if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
 }
 
 export function updateExercise(
@@ -411,18 +416,21 @@ export function updateExercise(
     equipment?: string;
     description?: string | null;
     instructions?: string[];
-    local_image?: string | null;
-    local_video?: string | null;
+    thumbnail_url?: string | null;
+    video_url?: string | null;
     is_archived?: boolean;
   }
 ): ExerciseTemplate | null {
   const db = getDb();
   const existing = getExercise(id);
   if (!existing) return null;
+  const nextThumbnailUrl =
+    input.thumbnail_url !== undefined ? input.thumbnail_url : existing.thumbnail_url;
+  const nextVideoUrl = input.video_url !== undefined ? input.video_url : existing.video_url;
 
   db.prepare(
     `UPDATE exercise_templates
-    SET title = ?, type = ?, primary_muscle_group = ?, secondary_muscle_groups = ?, equipment = ?, description = ?, instructions = ?, local_image = ?, local_video = ?, is_archived = ?
+     SET title = ?, type = ?, primary_muscle_group = ?, secondary_muscle_groups = ?, equipment = ?, description = ?, instructions = ?, thumbnail_url = ?, video_url = ?, is_archived = ?
      WHERE id = ?`
   ).run(
     input.title !== undefined ? input.title.trim() : existing.title,
@@ -432,11 +440,25 @@ export function updateExercise(
     input.equipment ?? existing.equipment,
     input.description !== undefined ? input.description : existing.description,
     JSON.stringify(input.instructions ?? existing.instructions),
-    input.local_image !== undefined ? input.local_image : existing.local_image,
-    input.local_video !== undefined ? input.local_video : existing.local_video,
+    nextThumbnailUrl,
+    nextVideoUrl,
     input.is_archived !== undefined ? (input.is_archived ? 1 : 0) : (existing.is_archived ? 1 : 0),
     id
   );
+  if (existing.thumbnail_url !== nextThumbnailUrl) {
+    try {
+      removeManagedUpload(existing.thumbnail_url);
+    } catch (err) {
+      console.error('[PlateLog Upload] Eski görsel silinemedi:', err);
+    }
+  }
+  if (existing.video_url !== nextVideoUrl) {
+    try {
+      removeManagedUpload(existing.video_url);
+    } catch (err) {
+      console.error('[PlateLog Upload] Eski video silinemedi:', err);
+    }
+  }
   return getExercise(id);
 }
 
@@ -460,15 +482,11 @@ export function deleteExercise(id: string): boolean {
   }
   const res = db.prepare('DELETE FROM exercise_templates WHERE id = ?').run(id);
   if (Number(res.changes) > 0) {
-    for (const mediaUrl of [existing.local_image, existing.local_video]) {
-      if (!mediaUrl?.startsWith('/api/uploads/')) continue;
-      const fname = mediaUrl.replace('/api/uploads/', '');
-      if (!/^[a-zA-Z0-9._-]+$/.test(fname)) continue;
+    for (const mediaUrl of [existing.thumbnail_url, existing.video_url]) {
       try {
-        const fullPath = path.join(path.dirname(getDbPath()), 'uploads', fname);
-        if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
-      } catch {
-        // ignore upload cleanup failure
+        removeManagedUpload(mediaUrl);
+      } catch (err) {
+        console.error('[PlateLog Upload] Hareket medyası silinemedi:', err);
       }
     }
   }
@@ -481,8 +499,8 @@ function hydrateRoutines(rows: Array<Record<string, unknown>>): Routine[] {
   if (rows.length === 0) return [];
   const db = getDb();
   const getExStmt = db.prepare(
-    `SELECT re.*, et.title AS template_title, et.type AS template_type,
-            et.primary_muscle_group, et.secondary_muscle_groups, et.equipment, et.thumbnail_url, et.local_image, et.video_url, et.local_video
+        `SELECT re.*, et.title AS template_title, et.type AS template_type,
+          et.primary_muscle_group, et.secondary_muscle_groups, et.equipment, et.thumbnail_url, et.video_url
      FROM routine_exercises re
      JOIN exercise_templates et ON et.id = re.exercise_template_id
      WHERE re.routine_id = ?
@@ -521,9 +539,7 @@ function hydrateRoutines(rows: Array<Record<string, unknown>>): Routine[] {
         secondary_muscle_groups: parseJsonArray(er.secondary_muscle_groups),
         equipment: String(er.equipment),
         thumbnail_url: er.thumbnail_url ? String(er.thumbnail_url) : null,
-        local_image: er.local_image ? String(er.local_image) : null,
         video_url: er.video_url ? String(er.video_url) : null,
-        local_video: er.local_video ? String(er.local_video) : null,
         sets,
       };
     });
@@ -539,6 +555,87 @@ function hydrateRoutines(rows: Array<Record<string, unknown>>): Routine[] {
       exercises,
     };
   });
+}
+
+const routineVersionSnapshotSchema = z.object({
+  title: z.string().min(1),
+  notes: z.string().nullable(),
+  sort_order: z.number(),
+  exercises: z.array(
+    z.object({
+      exercise_template_id: z.string().min(1),
+      notes: z.string().nullable(),
+      rest_seconds: z.number(),
+      superset_id: z.number().nullable(),
+      sets: z.array(
+        z.object({
+          type: z.enum(['normal', 'warmup', 'dropset', 'failure']),
+          weight_kg: z.number().nullable(),
+          reps: z.number().nullable(),
+          rep_range_start: z.number().nullable(),
+          rep_range_end: z.number().nullable(),
+          duration_seconds: z.number().nullable(),
+          distance_meters: z.number().nullable(),
+          custom_metric: z.number().nullable(),
+        })
+      ),
+    })
+  ),
+});
+
+type RoutineVersionSnapshot = z.infer<typeof routineVersionSnapshotSchema>;
+
+function createRoutineVersionSnapshot(routine: Routine): RoutineVersionSnapshot {
+  return {
+    title: routine.title,
+    notes: routine.notes,
+    sort_order: routine.sort_order,
+    exercises: routine.exercises.map((exercise) => ({
+      exercise_template_id: exercise.exercise_template_id,
+      notes: exercise.notes,
+      rest_seconds: exercise.rest_seconds,
+      superset_id: exercise.superset_id,
+      sets: exercise.sets.map((set) => ({
+        type: set.type,
+        weight_kg: set.weight_kg,
+        reps: set.reps,
+        rep_range_start: set.rep_range_start,
+        rep_range_end: set.rep_range_end,
+        duration_seconds: set.duration_seconds,
+        distance_meters: set.distance_meters,
+        custom_metric: set.custom_metric,
+      })),
+    })),
+  };
+}
+
+function insertRoutineVersion(db: ReturnType<typeof getDb>, routine: Routine): void {
+  const snapshot = createRoutineVersionSnapshot(routine);
+  db.prepare(
+    `INSERT INTO routine_versions (routine_id, title, exercise_count, snapshot_json, created_at)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(
+    routine.id,
+    routine.title,
+    routine.exercises.length,
+    JSON.stringify(snapshot),
+    new Date().toISOString()
+  );
+  trimRoutineVersions(db, routine.id);
+}
+
+function trimRoutineVersions(db: ReturnType<typeof getDb>, routineId: string): void {
+  db.prepare(
+    `DELETE FROM routine_versions
+     WHERE routine_id = ?
+       AND id NOT IN (
+         SELECT id
+         FROM routine_versions
+         WHERE routine_id = ?
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?
+       )`
+  ).run(routineId, routineId, MAX_ROUTINE_VERSIONS);
 }
 
 export function listRoutines(profileId?: string): Routine[] {
@@ -653,6 +750,7 @@ export function updateRoutine(
   const db = getDb();
   const existing = getRoutine(id);
   if (!existing) return null;
+  const existingSnapshot = JSON.stringify(createRoutineVersionSnapshot(existing));
   const now = new Date().toISOString();
 
   withTransaction(db, () => {
@@ -669,9 +767,86 @@ export function updateRoutine(
       db.prepare('DELETE FROM routine_exercises WHERE routine_id = ?').run(id);
       insertRoutineChildren(id, input.exercises);
     }
+    const updated = getRoutine(id);
+    if (!updated) throw new Error(`Rutin güncellemeden sonra bulunamadı: ${id}`);
+    if (JSON.stringify(createRoutineVersionSnapshot(updated)) !== existingSnapshot) {
+      insertRoutineVersion(db, existing);
+    }
   });
 
   return getRoutine(id);
+}
+
+export interface RoutineVersionSummary {
+  id: number;
+  title: string;
+  exercise_count: number;
+  created_at: string;
+}
+
+export function listRoutineVersions(routineId: string): RoutineVersionSummary[] {
+  return getDb()
+    .prepare(
+      `SELECT id, title, exercise_count, created_at
+       FROM routine_versions
+       WHERE routine_id = ?
+       ORDER BY created_at DESC, id DESC`
+    )
+    .all(routineId)
+    .map((row) => ({
+      id: Number(row.id),
+      title: String(row.title),
+      exercise_count: Number(row.exercise_count),
+      created_at: String(row.created_at),
+    }));
+}
+
+export interface RoutineVersionBackup {
+  routine_id: string;
+  title: string;
+  exercise_count: number;
+  snapshot_json: string;
+  created_at: string;
+}
+
+export function exportRoutineVersionData(): RoutineVersionBackup[] {
+  return getDb()
+    .prepare(
+      `SELECT routine_id, title, exercise_count, snapshot_json, created_at
+       FROM routine_versions
+       ORDER BY routine_id ASC, created_at ASC, id ASC`
+    )
+    .all()
+    .map((row) => ({
+      routine_id: String(row.routine_id),
+      title: String(row.title),
+      exercise_count: Number(row.exercise_count),
+      snapshot_json: String(row.snapshot_json),
+      created_at: String(row.created_at),
+    }));
+}
+
+export function restoreRoutineVersion(routineId: string, versionId: number): Routine | null {
+  const db = getDb();
+  const version = db
+    .prepare('SELECT snapshot_json FROM routine_versions WHERE id = ? AND routine_id = ?')
+    .get(versionId, routineId);
+  const existing = getRoutine(routineId);
+  if (!version || !existing) return null;
+
+  const snapshot = routineVersionSnapshotSchema.parse(JSON.parse(String(version.snapshot_json)));
+  withTransaction(db, () => {
+    insertRoutineVersion(db, existing);
+    db.prepare(
+      `UPDATE routines
+       SET title = ?, notes = ?, sort_order = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(snapshot.title, snapshot.notes, snapshot.sort_order, new Date().toISOString(), routineId);
+    db.prepare('DELETE FROM routine_exercises WHERE routine_id = ?').run(routineId);
+    insertRoutineChildren(routineId, snapshot.exercises);
+  });
+
+  return getRoutine(routineId);
 }
 
 export function deleteRoutine(id: string): boolean {
@@ -757,7 +932,7 @@ function hydrateWorkouts(rows: Array<Record<string, unknown>>): Workout[] {
   if (rows.length === 0) return [];
   const db = getDb();
   const getExStmt = db.prepare(
-    `SELECT we.*, et.type AS template_type, et.primary_muscle_group, et.secondary_muscle_groups, et.equipment, et.thumbnail_url, et.local_image, et.video_url, et.local_video
+    `SELECT we.*, et.type AS template_type, et.primary_muscle_group, et.secondary_muscle_groups, et.equipment, et.thumbnail_url, et.video_url
      FROM workout_exercises we
      LEFT JOIN exercise_templates et ON et.id = we.exercise_template_id
      WHERE we.workout_id = ?
@@ -795,9 +970,7 @@ function hydrateWorkouts(rows: Array<Record<string, unknown>>): Workout[] {
         secondary_muscle_groups: parseJsonArray(er.secondary_muscle_groups),
         equipment: er.equipment ? String(er.equipment) : 'other',
         thumbnail_url: er.thumbnail_url ? String(er.thumbnail_url) : null,
-        local_image: er.local_image ? String(er.local_image) : null,
         video_url: er.video_url ? String(er.video_url) : null,
-        local_video: er.local_video ? String(er.local_video) : null,
         sets,
       };
     });
@@ -1686,6 +1859,7 @@ export function importBackupData(payload: {
   profiles?: unknown[];
   exercises?: unknown[];
   routines?: unknown[];
+  routineVersions?: unknown[];
   workoutsByProfile?: Record<string, unknown[]>;
   foods?: unknown[];
   recipeItems?: unknown[];
@@ -1751,8 +1925,8 @@ export function importBackupData(payload: {
 
     const upsertExercise = db.prepare(
       `INSERT INTO exercise_templates
-        (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, is_archived, thumbnail_url, local_image, video_url, local_video, description, instructions, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, is_archived, thumbnail_url, video_url, description, instructions, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          title = excluded.title,
          type = excluded.type,
@@ -1762,9 +1936,7 @@ export function importBackupData(payload: {
          is_custom = excluded.is_custom,
          is_archived = excluded.is_archived,
          thumbnail_url = excluded.thumbnail_url,
-         local_image = COALESCE(excluded.local_image, exercise_templates.local_image),
          video_url = excluded.video_url,
-         local_video = COALESCE(excluded.local_video, exercise_templates.local_video),
          description = excluded.description,
          instructions = excluded.instructions`
     );
@@ -1786,9 +1958,7 @@ export function importBackupData(payload: {
           ex.is_custom ? 1 : 0,
           ex.is_archived ? 1 : 0,
           typeof ex.thumbnail_url === 'string' ? ex.thumbnail_url : null,
-          typeof ex.local_image === 'string' ? ex.local_image : null,
           typeof ex.video_url === 'string' ? ex.video_url : null,
-          typeof ex.local_video === 'string' ? ex.local_video : null,
           typeof ex.description === 'string' ? ex.description : null,
           JSON.stringify(Array.isArray(ex.instructions) ? ex.instructions.map(String) : []),
           typeof ex.created_at === 'string' && ex.created_at ? ex.created_at : now
@@ -1832,6 +2002,50 @@ export function importBackupData(payload: {
         }
         summary.routines++;
       }
+    }
+
+    if (Array.isArray(payload.routineVersions) && Array.isArray(payload.routines)) {
+      const importedRoutineIds = new Set(
+        payload.routines.flatMap((raw) => {
+          if (!raw || typeof raw !== 'object') return [];
+          const id = (raw as Record<string, unknown>).id;
+          return typeof id === 'string' && id.trim() ? [id.trim()] : [];
+        })
+      );
+      const deleteVersions = db.prepare('DELETE FROM routine_versions WHERE routine_id = ?');
+      for (const routineId of importedRoutineIds) deleteVersions.run(routineId);
+
+      const insertVersion = db.prepare(
+        `INSERT INTO routine_versions (routine_id, title, exercise_count, snapshot_json, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      );
+      for (const raw of payload.routineVersions) {
+        if (!raw || typeof raw !== 'object') continue;
+        const row = raw as Record<string, unknown>;
+        const routineId = typeof row.routine_id === 'string' ? row.routine_id.trim() : '';
+        if (!routineId || !importedRoutineIds.has(routineId)) continue;
+        if (typeof row.snapshot_json !== 'string') {
+          throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
+        }
+        let parsedJson: unknown;
+        try {
+          parsedJson = JSON.parse(row.snapshot_json);
+        } catch {
+          throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
+        }
+        const snapshot = routineVersionSnapshotSchema.safeParse(parsedJson);
+        if (!snapshot.success) {
+          throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
+        }
+        insertVersion.run(
+          routineId,
+          snapshot.data.title,
+          snapshot.data.exercises.length,
+          JSON.stringify(snapshot.data),
+          typeof row.created_at === 'string' && row.created_at ? row.created_at : now
+        );
+      }
+      for (const routineId of importedRoutineIds) trimRoutineVersions(db, routineId);
     }
 
     const upsertWorkout = db.prepare(

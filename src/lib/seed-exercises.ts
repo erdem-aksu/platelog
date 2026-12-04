@@ -5804,8 +5804,8 @@ export function ensureSeedExercises(db: SqliteDatabase): void {
   const now = new Date().toISOString();
   const insert = db.prepare(
     `INSERT OR IGNORE INTO exercise_templates
-      (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, is_archived, thumbnail_url, local_image, video_url, local_video, description, instructions, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 0, 0, NULL, NULL, NULL, NULL, NULL, ?, ?)`
+      (id, title, type, primary_muscle_group, secondary_muscle_groups, equipment, is_custom, is_archived, thumbnail_url, video_url, description, instructions, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, 0, NULL, NULL, NULL, ?, ?)`
   );
 
   for (const ex of SEED_EXERCISES) {

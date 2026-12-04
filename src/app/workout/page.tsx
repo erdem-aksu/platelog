@@ -316,7 +316,6 @@ export default function ActiveWorkoutPage() {
           primary_muscle_group: ex.primary_muscle_group,
           equipment: ex.equipment,
           thumbnail_url: ex.thumbnail_url,
-          local_image: ex.local_image,
           previous_sets: prevSets,
         };
         return { ...prev, exercises: nextExs };
@@ -366,7 +365,6 @@ export default function ActiveWorkoutPage() {
           primary_muscle_group: ex.primary_muscle_group,
           equipment: ex.equipment,
           thumbnail_url: ex.thumbnail_url,
-          local_image: ex.local_image,
           notes: '',
           rest_seconds: 60,
           superset_id: null,
@@ -856,7 +854,7 @@ export default function ActiveWorkoutPage() {
         ) : (
           draft.exercises.map((ex, exIdx) => {
             const mode = getSetMetricsMode(ex.type);
-            const img = ex.local_image || ex.thumbnail_url;
+            const img = ex.thumbnail_url;
             const ss = getSupersetStyle(ex.superset_id);
             const exPr = prs[ex.exercise_template_id];
             const rowGridClass =

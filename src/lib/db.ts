@@ -3,6 +3,8 @@ import path from 'node:path';
 import { ensureSeedExercises } from './seed-exercises';
 import { runMigrations } from './migrations';
 
+export const MAX_ROUTINE_VERSIONS = 30;
+
 // Minimal interface matching Node 24's built-in node:sqlite DatabaseSync
 export interface SqliteStatement {
   run(...params: unknown[]): { lastInsertRowid: number | bigint; changes: number | bigint };
@@ -43,9 +45,7 @@ CREATE TABLE IF NOT EXISTS exercise_templates (
   is_custom INTEGER NOT NULL DEFAULT 0,
   is_archived INTEGER NOT NULL DEFAULT 0,
   thumbnail_url TEXT,
-  local_image TEXT,
   video_url TEXT,
-  local_video TEXT,
   description TEXT,
   instructions TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL
@@ -60,6 +60,18 @@ CREATE TABLE IF NOT EXISTS routines (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS routine_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  exercise_count INTEGER NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_routine_versions_routine_created
+  ON routine_versions(routine_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS routine_exercises (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -246,6 +258,58 @@ export function getBackupDir(): string {
   return path.join(path.dirname(getDbPath()), 'backups');
 }
 
+export interface DatabaseBackupStatus {
+  health: 'missing' | 'healthy' | 'corrupt';
+  lastBackupAt: string | null;
+  fileName: string | null;
+  sizeBytes: number | null;
+}
+
+export function getDatabaseBackupStatus(): DatabaseBackupStatus {
+  const backupDir = getBackupDir();
+  if (!fs.existsSync(backupDir)) {
+    return { health: 'missing', lastBackupAt: null, fileName: null, sizeBytes: null };
+  }
+
+  const latest = fs
+    .readdirSync(backupDir)
+    .filter((name) => /^gym-\d{4}-\d{2}-\d{2}\.db$/.test(name))
+    .sort((a, b) => b.localeCompare(a))[0];
+  if (!latest) {
+    return { health: 'missing', lastBackupAt: null, fileName: null, sizeBytes: null };
+  }
+
+  const fullPath = path.join(backupDir, latest);
+  const stats = fs.statSync(fullPath);
+  let health: DatabaseBackupStatus['health'] = 'corrupt';
+  let backupDb: SqliteDatabase | undefined;
+  try {
+    const getBuiltin = (process as unknown as {
+      getBuiltinModule?: (
+        id: string
+      ) => {
+        DatabaseSync: new (filename: string, options?: { readOnly?: boolean }) => SqliteDatabase;
+      };
+    }).getBuiltinModule;
+    const sqliteMod = getBuiltin?.('node:sqlite');
+    if (!sqliteMod?.DatabaseSync) throw new Error('node:sqlite modülü yüklenemedi.');
+    backupDb = new sqliteMod.DatabaseSync(fullPath, { readOnly: true });
+    const result = backupDb.prepare('PRAGMA quick_check').get();
+    health = result && Object.values(result)[0] === 'ok' ? 'healthy' : 'corrupt';
+  } catch (err) {
+    console.error('[PlateLog Backup] Son yedek doğrulanamadı:', err);
+  } finally {
+    backupDb?.close();
+  }
+
+  return {
+    health,
+    lastBackupAt: stats.mtime.toISOString(),
+    fileName: latest,
+    sizeBytes: stats.size,
+  };
+}
+
 function getLocalDateKey(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -277,9 +341,6 @@ export function initSchema(db: SqliteDatabase): void {
   if (!colNames.has('video_url')) {
     db.exec('ALTER TABLE exercise_templates ADD COLUMN video_url TEXT');
   }
-  if (!colNames.has('local_video')) {
-    db.exec('ALTER TABLE exercise_templates ADD COLUMN local_video TEXT');
-  }
   if (!colNames.has('is_archived')) {
     db.exec('ALTER TABLE exercise_templates ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0');
   }
@@ -299,6 +360,20 @@ export function initSchema(db: SqliteDatabase): void {
   }
   ensureSeedExercises(db);
   runMigrations(db);
+  db.prepare(
+    `DELETE FROM routine_versions
+     WHERE id IN (
+       SELECT id
+       FROM (
+         SELECT id, ROW_NUMBER() OVER (
+           PARTITION BY routine_id
+           ORDER BY created_at DESC, id DESC
+         ) AS version_rank
+         FROM routine_versions
+       )
+       WHERE version_rank > ?
+     )`
+  ).run(MAX_ROUTINE_VERSIONS);
 }
 
 function runDatabaseBackup(

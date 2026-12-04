@@ -5,6 +5,7 @@ import {
   Archive,
   ArchiveRestore,
   BarChart3,
+  Camera,
   Check,
   Dumbbell,
   Edit3,
@@ -105,8 +106,10 @@ export function ExerciseDetailModal({
   const [archiving, setArchiving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [thumbnailPickerOpen, setThumbnailPickerOpen] = useState(false);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const thumbnailVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     if (!exerciseId) return;
@@ -115,6 +118,7 @@ export function ExerciseDetailModal({
     setLoading(true);
     setEditing(false);
     setVideoFailed(false);
+    setThumbnailPickerOpen(false);
     apiFetch(
       `/api/exercises/${encodeURIComponent(exerciseId)}?profileId=${encodeURIComponent(profileId)}`,
       { cache: 'no-store' }
@@ -177,8 +181,8 @@ export function ExerciseDetailModal({
 
   if (!exerciseId) return null;
 
-  const videoSrc = !videoFailed ? exercise?.local_video || exercise?.video_url : null;
-  const imgSrc = exercise?.local_image || exercise?.thumbnail_url || null;
+  const videoSrc = !videoFailed ? exercise?.video_url : null;
+  const imgSrc = exercise?.thumbnail_url || null;
 
   const formatMetricValue = (v: number): string => {
     if (chartMetric === 'reps') return `${Math.round(v)} tekrar`;
@@ -234,7 +238,7 @@ export function ExerciseDetailModal({
       const patchRes = await apiFetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isVideo ? { local_video: upData.url } : { local_image: upData.url }),
+        body: JSON.stringify(isVideo ? { video_url: upData.url } : { thumbnail_url: upData.url }),
       });
       const patchData = await patchRes.json();
       if (patchData.exercise) {
@@ -245,6 +249,99 @@ export function ExerciseDetailModal({
       }
     } catch {
       toast('Dosya yüklenirken bir hata oluştu.', 'error');
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  async function handleRemoveCustomMedia(kind: 'image' | 'video') {
+    if (!exercise?.is_custom) return;
+    setUploadingImage(true);
+    try {
+      const field = kind === 'image' ? 'thumbnail_url' : 'video_url';
+      const res = await apiFetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [field]: null }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.exercise) {
+        toast(data.error || 'Dosya kaldırılamadı.', 'error');
+        return;
+      }
+      setExercise(data.exercise);
+      onUpdated?.(data.exercise);
+      toast(kind === 'image' ? 'Hareket görseli kaldırıldı.' : 'Hareket videosu kaldırıldı.', 'success');
+    } catch {
+      toast('Dosya kaldırılırken bir hata oluştu.', 'error');
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  async function handleCaptureVideoThumbnail() {
+    const video = thumbnailVideoRef.current;
+    const videoUrl = exercise?.video_url;
+    if (
+      !exercise?.is_custom ||
+      !videoUrl ||
+      !(videoUrl.startsWith('/api/uploads/') || videoUrl.startsWith('data:')) ||
+      !video
+    ) {
+      return;
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      toast('Video henüz hazır değil. Biraz bekleyip tekrar deneyin.', 'warning');
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        toast('Video karesi alınamadı.', 'error');
+        return;
+      }
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.9)
+      );
+      if (!blob) {
+        toast('Video karesi görsele dönüştürülemedi.', 'error');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', new File([blob], 'exercise-thumbnail.jpg', { type: 'image/jpeg' }));
+      const uploadRes = await apiFetch('/api/exercises/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok || !uploadData.url) {
+        toast(uploadData.error || 'Küçük resim kaydedilemedi.', 'error');
+        return;
+      }
+
+      const patchRes = await apiFetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thumbnail_url: uploadData.url }),
+      });
+      const patchData = await patchRes.json();
+      if (!patchRes.ok || !patchData.exercise) {
+        toast(patchData.error || 'Küçük resim kaydedilemedi.', 'error');
+        return;
+      }
+      setExercise(patchData.exercise);
+      onUpdated?.(patchData.exercise);
+      setThumbnailPickerOpen(false);
+      toast('Video karesi hareket küçük resmi yapıldı.', 'success');
+    } catch {
+      toast('Video karesi kaydedilirken bir hata oluştu.', 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -449,44 +546,74 @@ export function ExerciseDetailModal({
                   </div>
                 )}
 
-                {exercise.is_custom && (
-                  <div className="absolute bottom-2.5 right-2.5 flex gap-1.5">
-                    <button
-                      type="button"
-                      disabled={uploadingImage}
-                      onClick={() => imageInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-xl bg-black/75 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-black/90 disabled:opacity-50"
-                    >
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      {uploadingImage ? 'Yükleniyor...' : imgSrc ? 'Görsel Değiştir' : 'Görsel Ekle'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={uploadingImage}
-                      onClick={() => videoInputRef.current?.click()}
-                      title={`Video ekle (maks ${IS_BROWSER_STORAGE ? '8' : '50'} MB)`}
-                      className="inline-flex items-center gap-1 rounded-xl bg-black/75 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xs hover:bg-black/90 disabled:opacity-50"
-                    >
-                      <Video className="h-3.5 w-3.5" />
-                      {exercise.local_video ? 'Video Değiştir' : 'Video Ekle'}
-                    </button>
-                    <input
-                      ref={imageInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      onChange={handleUploadCustomImage}
-                      className="hidden"
-                    />
-                    <input
-                      ref={videoInputRef}
-                      type="file"
-                      accept="video/mp4,video/quicktime,video/webm"
-                      onChange={handleUploadCustomImage}
-                      className="hidden"
-                    />
-                  </div>
-                )}
               </div>
+
+              {exercise.is_custom && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={uploadingImage}
+                    onClick={() => imageInputRef.current?.click()}
+                    className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-fg disabled:opacity-50"
+                  >
+                    {imgSrc ? 'Görsel Değiştir' : 'Görsel Ekle'}
+                  </button>
+                  {exercise.thumbnail_url && (
+                    <button
+                      type="button"
+                      disabled={uploadingImage}
+                      onClick={() => handleRemoveCustomMedia('image')}
+                      className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-red-500 disabled:opacity-50"
+                    >
+                      Görseli Kaldır
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={uploadingImage}
+                    onClick={() => videoInputRef.current?.click()}
+                    title={`Video ekle (maks ${IS_BROWSER_STORAGE ? '8' : '50'} MB)`}
+                    className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-fg disabled:opacity-50"
+                  >
+                    {exercise.video_url ? 'Video Değiştir' : 'Video Ekle'}
+                  </button>
+                  {exercise.video_url && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={uploadingImage}
+                        onClick={() => setThumbnailPickerOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-2 text-[11px] font-semibold text-accent-text disabled:opacity-50"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        Küçük resmi seç
+                      </button>
+                      <button
+                        type="button"
+                        disabled={uploadingImage}
+                        onClick={() => handleRemoveCustomMedia('video')}
+                        className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-red-500 disabled:opacity-50"
+                      >
+                        Videoyu Kaldır
+                      </button>
+                    </>
+                  )}
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={handleUploadCustomImage}
+                    className="hidden"
+                  />
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/mp4,video/quicktime,video/webm"
+                    onChange={handleUploadCustomImage}
+                    className="hidden"
+                  />
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1 rounded-xl bg-subtle p-1">
                 <button
@@ -959,6 +1086,39 @@ export function ExerciseDetailModal({
           ) : null}
         </div>
       </div>
+      {thumbnailPickerOpen && exercise?.video_url && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-line bg-card p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-fg">Videodan küçük resim seç</h3>
+              <button
+                type="button"
+                onClick={() => setThumbnailPickerOpen(false)}
+                className="rounded-full bg-subtle p-2 text-fg-secondary"
+                aria-label="Kapat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <video
+              ref={thumbnailVideoRef}
+              src={exercise.video_url}
+              controls
+              playsInline
+              preload="metadata"
+              className="max-h-[55vh] w-full rounded-xl bg-black"
+            />
+            <button
+              type="button"
+              disabled={uploadingImage}
+              onClick={handleCaptureVideoThumbnail}
+              className="mt-3 w-full rounded-xl bg-accent px-3 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+            >
+              {uploadingImage ? 'Kaydediliyor...' : 'Bu Kareyi Kullan'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

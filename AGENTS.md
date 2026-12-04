@@ -16,7 +16,7 @@ Bu belge, **PlateLog** kod tabanında çalışan geliştiriciler ve yapay zeka a
 
 ## 2. Dizin & Veri Mimarisi
 
-- `src/lib/db.ts` & `src/lib/schema.sql` — SQLite bağlantısı, şema migrasyonları, otomatik başlangıç seed'i (`ensureSeedExercises`, `seedFoods`) ve günlük yedekleme.
+- `src/lib/db.ts` — SQLite bağlantısı, runtime şeması ve migrasyonlar, otomatik başlangıç seed'i (`ensureSeedExercises`, `seedFoods`) ve günlük yedekleme.
 - `src/lib/api-client.ts` — `apiFetch`, `IS_BROWSER_STORAGE`, `BASE_PATH`, `withBasePath`. Tüm istemci `/api/*` çağrıları bu sarmalayıcı üzerinden yapılmalıdır.
 - `src/lib/browser-db.ts` — Tarayıcı modu için eksiksiz IndexedDB API yönlendiricisi (Node testleri için bellek içi fallback destekli).
 - `src/lib/demo-seed.ts` — Tarayıcı modu ilk açılışında yüklenen örnek profil, 3 rutin, 6 antrenman, kilo trendi ve beslenme kayıtları.

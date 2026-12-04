@@ -145,8 +145,8 @@ export default function ExercisesPage() {
           equipment: newEquipment,
           type: newType,
           description: newDesc.trim() || null,
-          local_image: localImageUrl,
-          local_video: localVideoUrl,
+          thumbnail_url: localImageUrl,
+          video_url: localVideoUrl,
         }),
       });
       const data = await res.json();
@@ -257,8 +257,8 @@ export default function ExercisesPage() {
       ) : (
         <div className="space-y-2">
           {filtered.slice(0, 200).map((ex) => {
-            const img = ex.local_image || ex.thumbnail_url;
-            const video = ex.local_video || ex.video_url;
+            const img = ex.thumbnail_url;
+            const video = ex.video_url;
             return (
               <button
                 key={ex.id}
