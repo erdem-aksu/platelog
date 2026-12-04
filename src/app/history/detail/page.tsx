@@ -27,6 +27,7 @@ import {
   formatTurkishDate,
   formatWorkoutDuration,
   getSupersetStyle,
+  getWorkingSetNumbers,
   safeUuid,
 } from '@/lib/labels';
 import type { ActiveWorkoutDraft, Workout } from '@/lib/types';
@@ -425,30 +426,33 @@ function WorkoutDetailContent() {
               )}
 
               <div className="space-y-1">
-                {ex.sets.map((s, sIdx) => (
-                  <div
-                    key={sIdx}
-                    className="flex items-center justify-between rounded-lg bg-subtle/70 px-3 py-2 text-xs"
-                  >
-                    <span className="font-bold text-muted">
-                      {s.type === 'warmup'
-                        ? 'Isınma'
-                        : s.type === 'dropset'
-                          ? 'Drop'
-                          : s.type === 'failure'
-                            ? 'Tükeniş'
-                            : `Set ${sIdx + 1}`}
-                    </span>
-                    <span className="font-semibold text-fg">
-                      {s.weight_kg !== null ? `${s.weight_kg} kg` : ''}
-                      {s.weight_kg !== null && s.reps !== null ? ' × ' : ''}
-                      {s.reps !== null ? `${s.reps} tekrar` : ''}
-                      {s.duration_seconds !== null ? `${s.duration_seconds} sn` : ''}
-                      {s.distance_meters !== null ? ` • ${s.distance_meters} m` : ''}
-                      {s.rpe !== null ? ` (RPE ${s.rpe})` : ''}
-                    </span>
-                  </div>
-                ))}
+                {(() => {
+                  const workingNums = getWorkingSetNumbers(ex.sets);
+                  return ex.sets.map((s, sIdx) => (
+                    <div
+                      key={sIdx}
+                      className="flex items-center justify-between rounded-lg bg-subtle/70 px-3 py-2 text-xs"
+                    >
+                      <span className="font-bold text-muted">
+                        {s.type === 'warmup'
+                          ? 'Isınma'
+                          : s.type === 'dropset'
+                            ? 'Drop'
+                            : s.type === 'failure'
+                              ? 'Tükeniş'
+                              : `Set ${workingNums[sIdx]}`}
+                      </span>
+                      <span className="font-semibold text-fg">
+                        {s.weight_kg !== null ? `${s.weight_kg} kg` : ''}
+                        {s.weight_kg !== null && s.reps !== null ? ' × ' : ''}
+                        {s.reps !== null ? `${s.reps} tekrar` : ''}
+                        {s.duration_seconds !== null ? `${s.duration_seconds} sn` : ''}
+                        {s.distance_meters !== null ? ` • ${s.distance_meters} m` : ''}
+                        {s.rpe !== null ? ` (RPE ${s.rpe})` : ''}
+                      </span>
+                    </div>
+                  ));
+                })()}
               </div>
             </div>
           );

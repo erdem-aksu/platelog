@@ -55,18 +55,79 @@ export function playTimerChime() {
     }
     const now = ctx.currentTime;
 
-    [880, 1174.66].forEach((freq, idx) => {
+    const pattern = [
+      { freq: 987.77, delay: 0, duration: 0.24, peak: 0.42 },
+      { freq: 987.77, delay: 0.2, duration: 0.24, peak: 0.42 },
+      { freq: 1318.51, delay: 0.42, duration: 0.42, peak: 0.48 },
+    ];
+
+    pattern.forEach(({ freq, delay, duration, peak }) => {
+      const start = now + delay;
       const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const harmonicGain = ctx.createGain();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.25, now + idx * 0.16 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.25);
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(freq * 1.5, start);
+      harmonicGain.gain.setValueAtTime(0.3, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
       osc.connect(gain);
+      harmonic.connect(harmonicGain);
+      harmonicGain.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + idx * 0.16);
-      osc.stop(now + idx * 0.16 + 0.28);
+      osc.start(start);
+      harmonic.start(start);
+      osc.stop(start + duration + 0.03);
+      harmonic.stop(start + duration + 0.03);
+    });
+  } catch {
+    // Audio playback blocked
+  }
+}
+
+export function playPrChime() {
+  try {
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const now = ctx.currentTime;
+    const notes = [
+      { frequency: 523.25, delay: 0, duration: 0.16, peak: 0.28 },
+      { frequency: 659.25, delay: 0.1, duration: 0.16, peak: 0.3 },
+      { frequency: 783.99, delay: 0.2, duration: 0.18, peak: 0.34 },
+      { frequency: 1046.5, delay: 0.31, duration: 0.48, peak: 0.4 },
+    ];
+
+    notes.forEach(({ frequency, delay, duration, peak }) => {
+      const start = now + delay;
+      const oscillator = ctx.createOscillator();
+      const octave = ctx.createOscillator();
+      const octaveGain = ctx.createGain();
+      const gain = ctx.createGain();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      octave.type = 'sine';
+      octave.frequency.setValueAtTime(frequency * 2, start);
+      octaveGain.gain.setValueAtTime(0.22, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      oscillator.connect(gain);
+      octave.connect(octaveGain);
+      octaveGain.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      octave.start(start);
+      oscillator.stop(start + duration + 0.03);
+      octave.stop(start + duration + 0.03);
     });
   } catch {
     // Audio playback blocked
@@ -81,6 +142,8 @@ export function RestTimerBar({
 }: RestTimerBarProps) {
   const [remaining, setRemaining] = useState<number>(0);
   const finishedRef = useRef(false);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
   useEffect(() => {
     if (!endsAt) {
@@ -123,6 +186,14 @@ export function RestTimerBar({
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
   }, [endsAt]);
+
+  useEffect(() => {
+    if (!endsAt || remaining > 0) return;
+    const dismissTimer = window.setTimeout(() => {
+      onDismissRef.current();
+    }, 1800);
+    return () => window.clearTimeout(dismissTimer);
+  }, [endsAt, remaining]);
 
   if (!endsAt) return null;
 

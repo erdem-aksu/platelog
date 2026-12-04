@@ -21,7 +21,7 @@ import { RoutineHeatmapCard } from './RoutineHeatmapCard';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { ExercisePlateStrip } from './ExercisePlateStrip';
 import { PlateCalculatorModal } from './PlateCalculatorModal';
-import { getSetMetricsMode, getSupersetStyle } from '@/lib/labels';
+import { getSetMetricsMode, getSupersetStyle, getWorkingSetNumbers } from '@/lib/labels';
 import type { ExerciseTemplate, Routine, SetType } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 
@@ -605,7 +605,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                         ? 'D'
                         : s.type === 'failure'
                           ? 'F'
-                          : String(setIdx + 1);
+                          : String(getWorkingSetNumbers(ex.sets)[setIdx]);
                   return (
                     <div key={s.key} className="grid grid-cols-12 items-center gap-1.5">
                       <button

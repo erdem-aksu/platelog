@@ -22,7 +22,12 @@ import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
 import { ExercisePickerModal } from '@/components/ExercisePickerModal';
 import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
-import { RestTimerBar, playTimerChime, unlockTimerAudio } from '@/components/RestTimerBar';
+import {
+  RestTimerBar,
+  playPrChime,
+  playTimerChime,
+  unlockTimerAudio,
+} from '@/components/RestTimerBar';
 import { AutoResizeTextarea } from '@/components/AutoResizeTextarea';
 import { PlateCalculatorModal } from '@/components/PlateCalculatorModal';
 import { ExercisePlateStrip } from '@/components/ExercisePlateStrip';
@@ -34,6 +39,7 @@ import {
   formatKg,
   getSetMetricsMode,
   getSupersetStyle,
+  getWorkingSetNumbers,
   safeUuid,
 } from '@/lib/labels';
 import type { ActiveWorkoutDraft, ExercisePR, ExerciseTemplate, SetType, WorkoutSet } from '@/lib/types';
@@ -44,6 +50,16 @@ function uid() {
 }
 
 const SET_TYPES: SetType[] = ['normal', 'warmup', 'dropset', 'failure'];
+
+function isSetBeatingPr(weightStr: string, repsStr: string, pr?: ExercisePR): boolean {
+  if (!pr || pr.max_weight <= 0) return false;
+  const weight = Number(weightStr);
+  if (Number.isNaN(weight) || weight <= 0) return false;
+  const reps = Number(repsStr);
+  const e1rm = !Number.isNaN(reps) && reps > 0 ? calcEpley1RM(weight, reps) : 0;
+  return weight > pr.max_weight + 0.01 || (e1rm > 0 && e1rm > pr.max_e1rm + 0.1);
+}
+
 const REST_OPTIONS = [0, 30, 45, 60, 75, 90, 120, 180];
 
 export default function ActiveWorkoutPage() {
@@ -205,15 +221,30 @@ export default function ActiveWorkoutPage() {
     };
   }, []);
 
+  const prSetKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!draft) return keys;
+    const seenExercises = new Set<string>();
+    for (const exercise of draft.exercises) {
+      const pr = prs[exercise.exercise_template_id];
+      for (const set of exercise.sets) {
+        if (!set.completed || seenExercises.has(exercise.exercise_template_id)) continue;
+        if (isSetBeatingPr(set.weight_kg, set.reps, pr)) {
+          keys.add(set.draft_key);
+          seenExercises.add(exercise.exercise_template_id);
+        }
+      }
+    }
+    return keys;
+  }, [draft, prs]);
+
   const stats = useMemo(() => {
     if (!draft) return { volume: 0, completedSets: 0, totalSets: 0, prCount: 0 };
     let volume = 0;
     let completedSets = 0;
     let totalSets = 0;
-    let prCount = 0;
 
     for (const ex of draft.exercises) {
-      const pr = prs[ex.exercise_template_id];
       for (const s of ex.sets) {
         totalSets++;
         if (s.completed) {
@@ -223,17 +254,11 @@ export default function ActiveWorkoutPage() {
           if (!Number.isNaN(w) && !Number.isNaN(r) && w > 0 && r > 0) {
             volume += w * r;
           }
-          if (pr && pr.max_weight > 0 && !Number.isNaN(w) && w > 0) {
-            const e1rm = !Number.isNaN(r) && r > 0 ? calcEpley1RM(w, r) : 0;
-            if (w > pr.max_weight + 0.01 || (e1rm > 0 && e1rm > pr.max_e1rm + 0.1)) {
-              prCount++;
-            }
-          }
         }
       }
     }
-    return { volume, completedSets, totalSets, prCount };
-  }, [draft, prs]);
+    return { volume, completedSets, totalSets, prCount: prSetKeys.size };
+  }, [draft, prSetKeys]);
 
   function startRestTimer(seconds: number) {
     if (seconds <= 0) return;
@@ -408,6 +433,18 @@ export default function ActiveWorkoutPage() {
     updateSet(exIdx, setIdx, patch);
 
     if (nextCompleted) {
+      unlockTimerAudio();
+      const pr = prs[ex.exercise_template_id];
+      const nextWeight = patch.weight_kg ?? s.weight_kg;
+      const nextReps = patch.reps ?? s.reps;
+      const alreadyHasPrToday = draft.exercises.some(
+        (item) =>
+          item.exercise_template_id === ex.exercise_template_id &&
+          item.sets.some((set) => set.draft_key !== s.draft_key && prSetKeys.has(set.draft_key))
+      );
+      if (!alreadyHasPrToday && isSetBeatingPr(nextWeight, nextReps, pr)) {
+        playPrChime();
+      }
       try {
         if (typeof navigator !== 'undefined' && navigator.vibrate) {
           navigator.vibrate(40);
@@ -961,7 +998,7 @@ export default function ActiveWorkoutPage() {
                         : prev
                     )
                   }
-                  placeholder="Not / plaka dizilimi..."
+                  placeholder="Hareket notu..."
                   className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
                 />
 
@@ -1036,7 +1073,9 @@ export default function ActiveWorkoutPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  {ex.sets.map((s, setIdx) => {
+                  {(() => {
+                    const workingNums = getWorkingSetNumbers(ex.sets);
+                    return ex.sets.map((s, setIdx) => {
                     const prevSet = ex.previous_sets[setIdx];
                     const prevLabel = prevSet
                       ? mode === 'duration'
@@ -1053,26 +1092,14 @@ export default function ActiveWorkoutPage() {
                           ? 'D'
                           : s.type === 'failure'
                             ? 'F'
-                            : String(setIdx + 1);
+                            : String(workingNums[setIdx]);
 
                     const repHint =
                       s.rep_range_start !== null && s.rep_range_end !== null
                         ? `${s.rep_range_start}-${s.rep_range_end}`
                         : '-';
 
-                    const curW = Number(s.weight_kg);
-                    const curR = Number(s.reps);
-                    const curE1rm = !Number.isNaN(curW) && curW > 0 && !Number.isNaN(curR) && curR > 0
-                      ? calcEpley1RM(curW, curR)
-                      : 0;
-                    const isPr =
-                      s.completed &&
-                      Boolean(exPr) &&
-                      exPr.max_weight > 0 &&
-                      !Number.isNaN(curW) &&
-                      curW > 0 &&
-                      (curW > exPr.max_weight + 0.01 ||
-                        (curE1rm > 0 && curE1rm > exPr.max_e1rm + 0.1));
+                    const isPr = prSetKeys.has(s.draft_key);
 
                     return (
                       <div
@@ -1219,7 +1246,8 @@ export default function ActiveWorkoutPage() {
                         </div>
                       </div>
                     );
-                  })}
+                    });
+                  })()}
                 </div>
 
                 {ex.sets.some((st) => st.type === 'failure') && (

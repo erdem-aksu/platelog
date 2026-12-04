@@ -24,6 +24,7 @@ import {
   equipmentLabel,
   formatKg,
   formatTurkishDate,
+  getWorkingSetNumbers,
   muscleLabel,
 } from '@/lib/labels';
 import type { ExerciseStats, ExerciseTemplate, WorkoutSet } from '@/lib/types';
@@ -617,18 +618,21 @@ export function ExerciseDetailModal({
                           </div>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          {h.sets.map((s, idx) => (
-                            <span
-                              key={idx}
-                              className="rounded-lg border border-line bg-card px-2.5 py-1 text-xs text-fg-secondary"
-                            >
-                              {s.type === 'warmup' ? 'Isınma: ' : `${idx + 1}. `}
-                              {s.weight_kg !== null ? `${formatKg(s.weight_kg)} kg` : ''}
-                              {s.weight_kg !== null && s.reps !== null ? ' × ' : ''}
-                              {s.reps !== null ? `${s.reps} tek.` : ''}
-                              {s.duration_seconds !== null ? `${s.duration_seconds} sn` : ''}
-                            </span>
-                          ))}
+                          {(() => {
+                            const workingNums = getWorkingSetNumbers(h.sets);
+                            return h.sets.map((s, idx) => (
+                              <span
+                                key={idx}
+                                className="rounded-lg border border-line bg-card px-2.5 py-1 text-xs text-fg-secondary"
+                              >
+                                {s.type === 'warmup' ? 'Isınma: ' : `${workingNums[idx]}. `}
+                                {s.weight_kg !== null ? `${formatKg(s.weight_kg)} kg` : ''}
+                                {s.weight_kg !== null && s.reps !== null ? ' × ' : ''}
+                                {s.reps !== null ? `${s.reps} tek.` : ''}
+                                {s.duration_seconds !== null ? `${s.duration_seconds} sn` : ''}
+                              </span>
+                            ));
+                          })()}
                         </div>
                       </div>
                     ))

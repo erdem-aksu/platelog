@@ -94,6 +94,15 @@ export function formatKg(val: number): string {
   return Number(rounded.toFixed(2)).toString();
 }
 
+export function getWorkingSetNumbers(sets: ReadonlyArray<{ type?: string | null }>): number[] {
+  let working = 0;
+  return sets.map((set) => {
+    if (set.type === 'warmup') return 0;
+    working += 1;
+    return working;
+  });
+}
+
 export function getSetMetricsMode(type?: string | null): 'weight_reps' | 'reps_only' | 'duration' | 'distance_duration' {
   if (type === 'duration') return 'duration';
   if (type === 'distance_duration') return 'distance_duration';
