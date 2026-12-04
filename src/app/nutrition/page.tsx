@@ -1,13 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { BookOpen, Scale, SlidersHorizontal, Utensils } from 'lucide-react';
+import { BarChart3, BookOpen, Scale, SlidersHorizontal, Utensils } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
 import { DEFAULT_NUTRITION_GOALS } from '@/lib/nutrition';
 import { DailyNutritionTab } from '@/components/nutrition/DailyNutritionTab';
 import { WeightTrackerTab } from '@/components/nutrition/WeightTrackerTab';
 import { FoodsLibraryTab } from '@/components/nutrition/FoodsLibraryTab';
+import {
+  NutritionReportSkeleton,
+  NutritionReportTab,
+} from '@/components/nutrition/NutritionReportTab';
 import { NutritionGoalsModal } from '@/components/nutrition/NutritionGoalsModal';
 import {
   DailyNutritionSkeleton,
@@ -17,7 +21,7 @@ import {
 } from '@/components/Skeleton';
 import type { NutritionGoals } from '@/lib/types';
 
-type NutritionTabKey = 'daily' | 'weight' | 'foods';
+type NutritionTabKey = 'daily' | 'weight' | 'report' | 'foods';
 
 export default function NutritionPage() {
   const {
@@ -89,8 +93,8 @@ export default function NutritionPage() {
         </div>
       </header>
 
-      {/* Top 3-Tab Switcher */}
-      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1 text-xs">
+      {/* Top 4-Tab Switcher */}
+      <div className="grid grid-cols-4 gap-1 rounded-2xl border border-line bg-card p-1 text-xs">
         <button
           type="button"
           onClick={() => setTab('daily')}
@@ -113,6 +117,16 @@ export default function NutritionPage() {
         </button>
         <button
           type="button"
+          onClick={() => setTab('report')}
+          className={`flex items-center justify-center gap-1 rounded-xl py-2 font-semibold transition-colors ${
+            tab === 'report' ? 'bg-accent text-white' : 'text-muted hover:text-fg'
+          }`}
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          Rapor
+        </button>
+        <button
+          type="button"
           onClick={() => setTab('foods')}
           className={`flex items-center justify-center gap-1.5 rounded-xl py-2 font-semibold transition-colors ${
             tab === 'foods' ? 'bg-accent text-white' : 'text-muted hover:text-fg'
@@ -129,6 +143,8 @@ export default function NutritionPage() {
           <DailyNutritionSkeleton />
         ) : tab === 'weight' ? (
           <WeightTrackerSkeleton />
+        ) : tab === 'report' ? (
+          <NutritionReportSkeleton />
         ) : (
           <FoodsListSkeleton />
         )
@@ -149,6 +165,9 @@ export default function NutritionPage() {
               onOpenGoals={() => setGoalsOpen(true)}
               onLatestWeightChange={setLatestWeightKg}
             />
+          )}
+          {tab === 'report' && (
+            <NutritionReportTab profileId={activeProfileId} goalsVersion={goalsVersion} />
           )}
           {tab === 'foods' && <FoodsLibraryTab />}
         </>

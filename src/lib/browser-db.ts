@@ -16,6 +16,7 @@ import {
   getLocalDateKey,
   normalizeNutritionGoals,
   normalizeServings,
+  parseLocalDateKey,
   shiftDateKey,
 } from './nutrition';
 import {
@@ -2971,6 +2972,52 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       }
       await persistState(state);
       return jsonResponse({ copied: sourceLogs.length });
+    }
+
+    if (pathname === '/api/nutrition/report' && method === 'GET') {
+      const selectedDate = sp.get('date') || getLocalDateKey();
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ||
+        getLocalDateKey(parseLocalDateKey(selectedDate)) !== selectedDate
+      ) {
+        return jsonResponse({ error: 'Geçersiz rapor tarihi.' }, 400);
+      }
+      const profileId = resolveProfile(state, sp.get('profileId'));
+      const weekStart = getMondayKey(selectedDate);
+      const weekEnd = shiftDateKey(weekStart, 6);
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const dateKey = shiftDateKey(weekStart, index);
+        const entries = state.nutritionLogs.filter(
+          (entry) => entry.profile_id === profileId && entry.date_key === dateKey
+        );
+        return {
+          date_key: dateKey,
+          has_logs: entries.length > 0,
+          calories: Math.round(entries.reduce((sum, entry) => sum + entry.calories, 0)),
+          protein_g: roundTo(entries.reduce((sum, entry) => sum + entry.protein_g, 0)),
+          carbs_g: roundTo(entries.reduce((sum, entry) => sum + entry.carbs_g, 0)),
+          fat_g: roundTo(entries.reduce((sum, entry) => sum + entry.fat_g, 0)),
+        };
+      });
+      const loggedDays = days.filter((day) => day.has_logs);
+      const average = (field: 'calories' | 'protein_g' | 'carbs_g' | 'fat_g') =>
+        loggedDays.length === 0
+          ? null
+          : field === 'calories'
+            ? Math.round(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length)
+            : roundTo(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length);
+      const profile = state.profiles.find((item) => item.id === profileId);
+      return jsonResponse({
+        week_start: weekStart,
+        week_end: weekEnd,
+        days,
+        days_logged: loggedDays.length,
+        avg_calories: average('calories'),
+        avg_protein_g: average('protein_g'),
+        avg_carbs_g: average('carbs_g'),
+        avg_fat_g: average('fat_g'),
+        goals: profile?.nutrition_goals ?? { ...DEFAULT_NUTRITION_GOALS },
+      });
     }
 
     if (pathname === '/api/nutrition/summary' && method === 'GET') {

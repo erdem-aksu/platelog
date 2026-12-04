@@ -9,10 +9,12 @@ process.env.GYM_BACKUP_DIR = path.join(testDir, 'backups');
 
 let dbModule: typeof import('../../src/lib/db');
 let queries: typeof import('../../src/lib/queries');
+let nutritionQueries: typeof import('../../src/lib/nutrition-queries');
 
 beforeAll(async () => {
   dbModule = await import('../../src/lib/db');
   queries = await import('../../src/lib/queries');
+  nutritionQueries = await import('../../src/lib/nutrition-queries');
   dbModule.getDb();
 });
 
@@ -176,6 +178,62 @@ describe('managed media cleanup', () => {
     queries.updateExercise(exercise.id, { thumbnail_url: null });
 
     expect(fs.existsSync(oldMediaPath)).toBe(false);
+  });
+});
+
+describe('weekly nutrition report', () => {
+  it('returns all seven days and averages only days with nutrition logs', () => {
+    const profile = queries.createProfile({
+      id: 'nutrition-week-report-test',
+      name: 'Nutrition report test',
+    });
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: '2026-03-02',
+      food_name: 'Monday meal',
+      calories: 1200,
+      protein_g: 100,
+      carbs_g: 100,
+      fat_g: 40,
+    });
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: '2026-03-04',
+      food_name: 'Wednesday meal',
+      calories: 1800,
+      protein_g: 140,
+      carbs_g: 160,
+      fat_g: 60,
+    });
+
+    const report = nutritionQueries.getNutritionWeekReport(profile.id, '2026-03-05');
+
+    expect(report.week_start).toBe('2026-03-02');
+    expect(report.week_end).toBe('2026-03-08');
+    expect(report.days).toHaveLength(7);
+    expect(report.days_logged).toBe(2);
+    expect(report.days[0]).toMatchObject({ date_key: '2026-03-02', has_logs: true, calories: 1200 });
+    expect(report.days[1]).toMatchObject({ date_key: '2026-03-03', has_logs: false, calories: 0 });
+    expect(report.avg_calories).toBe(1500);
+    expect(report.avg_protein_g).toBe(120);
+    expect(report.avg_carbs_g).toBe(130);
+    expect(report.avg_fat_g).toBe(50);
+  });
+
+  it('returns null averages when the selected week has no logged days', () => {
+    const profile = queries.createProfile({
+      id: 'nutrition-empty-week-report-test',
+      name: 'Empty nutrition report test',
+    });
+
+    const report = nutritionQueries.getNutritionWeekReport(profile.id, '2026-03-12');
+
+    expect(report.days).toHaveLength(7);
+    expect(report.days_logged).toBe(0);
+    expect(report.avg_calories).toBeNull();
+    expect(report.avg_protein_g).toBeNull();
+    expect(report.avg_carbs_g).toBeNull();
+    expect(report.avg_fat_g).toBeNull();
   });
 });
 

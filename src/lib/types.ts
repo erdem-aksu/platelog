@@ -486,6 +486,27 @@ export interface DailyNutritionResponse {
   energy_balance: DailyEnergyBalance;
 }
 
+export interface NutritionReportDay {
+  date_key: string;
+  has_logs: boolean;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+export interface NutritionWeekReport {
+  week_start: string;
+  week_end: string;
+  days: NutritionReportDay[];
+  days_logged: number;
+  avg_calories: number | null;
+  avg_protein_g: number | null;
+  avg_carbs_g: number | null;
+  avg_fat_g: number | null;
+  goals: NutritionGoals;
+}
+
 export interface WeeklyCorrelationBucket {
   week_start: string;
   label: string;

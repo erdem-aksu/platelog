@@ -43,3 +43,43 @@ describe('browser routine version history', () => {
     expect(backupData.routineVersions).toHaveLength(2);
   });
 });
+
+describe('browser weekly nutrition report', () => {
+  beforeEach(async () => {
+    await resetBrowserDbToClean();
+  });
+
+  it('calculates daily totals and averages over logged days only', async () => {
+    const { data: profileData } = await requestJson('/api/profiles');
+    const profileId = profileData.profiles[0].id as string;
+    await requestJson('/api/nutrition/logs', 'POST', {
+      profile_id: profileId,
+      date_key: '2026-03-02',
+      food_name: 'Monday meal',
+      calories: 1200,
+      protein_g: 100,
+      carbs_g: 100,
+      fat_g: 40,
+    });
+    await requestJson('/api/nutrition/logs', 'POST', {
+      profile_id: profileId,
+      date_key: '2026-03-04',
+      food_name: 'Wednesday meal',
+      calories: 1800,
+      protein_g: 140,
+      carbs_g: 160,
+      fat_g: 60,
+    });
+
+    const { data: report } = await requestJson(
+      `/api/nutrition/report?profileId=${profileId}&date=2026-03-05`
+    );
+
+    expect(report.days).toHaveLength(7);
+    expect(report.days_logged).toBe(2);
+    expect(report.avg_calories).toBe(1500);
+    expect(report.avg_protein_g).toBe(120);
+    expect(report.avg_carbs_g).toBe(130);
+    expect(report.avg_fat_g).toBe(50);
+  });
+});

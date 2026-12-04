@@ -32,6 +32,7 @@ import type {
   MonthlyCorrelationBucket,
   NutritionGoals,
   NutritionLogEntry,
+  NutritionWeekReport,
   RecipeFoodItem,
   RecipeIngredientItem,
   WeeklyCorrelationBucket,
@@ -1225,6 +1226,73 @@ function getMondayKey(dateKey: string): string {
   const diff = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diff);
   return getLocalDateKey(d);
+}
+
+export function getNutritionWeekReport(
+  profileId?: string,
+  selectedDateKey = getLocalDateKey()
+): NutritionWeekReport {
+  const db = getDb();
+  const resolvedProfileId = resolveProfile(db, profileId);
+  const goals = getProfileNutritionGoals(db, resolvedProfileId);
+  const weekStart = getMondayKey(selectedDateKey);
+  const weekEnd = shiftDateKey(weekStart, 6);
+  const rows = db
+    .prepare(
+      `SELECT date_key, COUNT(*) AS entry_count,
+              SUM(calories) AS calories,
+              SUM(protein_g) AS protein_g,
+              SUM(carbs_g) AS carbs_g,
+              SUM(fat_g) AS fat_g
+       FROM nutrition_logs
+       WHERE profile_id = ? AND date_key BETWEEN ? AND ?
+       GROUP BY date_key`
+    )
+    .all(resolvedProfileId, weekStart, weekEnd);
+  const totalsByDate = new Map(
+    rows.map((row) => [
+      String(row.date_key),
+      {
+        has_logs: Number(row.entry_count) > 0,
+        calories: Math.round(Number(row.calories ?? 0)),
+        protein_g: roundTo(Number(row.protein_g ?? 0)),
+        carbs_g: roundTo(Number(row.carbs_g ?? 0)),
+        fat_g: roundTo(Number(row.fat_g ?? 0)),
+      },
+    ])
+  );
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const dateKey = shiftDateKey(weekStart, index);
+    return {
+      date_key: dateKey,
+      ...(totalsByDate.get(dateKey) ?? {
+        has_logs: false,
+        calories: 0,
+        protein_g: 0,
+        carbs_g: 0,
+        fat_g: 0,
+      }),
+    };
+  });
+  const loggedDays = days.filter((day) => day.has_logs);
+  const average = (field: 'calories' | 'protein_g' | 'carbs_g' | 'fat_g') =>
+    loggedDays.length === 0
+      ? null
+      : field === 'calories'
+        ? Math.round(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length)
+        : roundTo(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length);
+
+  return {
+    week_start: weekStart,
+    week_end: weekEnd,
+    days,
+    days_logged: loggedDays.length,
+    avg_calories: average('calories'),
+    avg_protein_g: average('protein_g'),
+    avg_carbs_g: average('carbs_g'),
+    avg_fat_g: average('fat_g'),
+    goals,
+  };
 }
 
 export function getNutritionWeeklyCorrelation(
