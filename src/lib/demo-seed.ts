@@ -39,6 +39,7 @@ export interface BrowserDbState {
 export interface BrowserRoutineVersion {
   id: number;
   routine_id: string;
+  version_number: number;
   title: string;
   exercise_count: number;
   snapshot_json: string;

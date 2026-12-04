@@ -28,7 +28,7 @@ describe('browser routine version history', () => {
     await requestJson(`/api/routines/${routineId}`, 'PUT', { title: 'Rutin v2' });
     const { data: versionsData } = await requestJson(`/api/routines/${routineId}/versions`);
     expect(versionsData.versions).toHaveLength(1);
-    expect(versionsData.versions[0].title).toBe('Rutin v1');
+    expect(versionsData.versions[0]).toMatchObject({ version_number: 1, title: 'Rutin v1' });
 
     const { response: restoreResponse } = await requestJson(
       `/api/routines/${routineId}/versions`,

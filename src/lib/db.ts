@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS routines (
 CREATE TABLE IF NOT EXISTS routine_versions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+  version_number INTEGER NOT NULL DEFAULT 0,
   title TEXT NOT NULL,
   exercise_count INTEGER NOT NULL,
   snapshot_json TEXT NOT NULL,
@@ -360,6 +361,31 @@ export function initSchema(db: SqliteDatabase): void {
   }
   ensureSeedExercises(db);
   runMigrations(db);
+  const routineVersionColumns = new Set(
+    db.prepare('PRAGMA table_info(routine_versions)').all().map((column) => String(column.name))
+  );
+  if (!routineVersionColumns.has('version_number')) {
+    db.exec('ALTER TABLE routine_versions ADD COLUMN version_number INTEGER NOT NULL DEFAULT 0');
+    db.exec(
+      `WITH ranked AS (
+         SELECT id, ROW_NUMBER() OVER (
+           PARTITION BY routine_id
+           ORDER BY created_at ASC, id ASC
+         ) AS version_number
+         FROM routine_versions
+       )
+       UPDATE routine_versions
+       SET version_number = (
+         SELECT ranked.version_number
+         FROM ranked
+         WHERE ranked.id = routine_versions.id
+       )`
+    );
+  }
+  db.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_routine_versions_routine_number
+     ON routine_versions(routine_id, version_number)`
+  );
   db.prepare(
     `DELETE FROM routine_versions
      WHERE id IN (
@@ -367,7 +393,7 @@ export function initSchema(db: SqliteDatabase): void {
        FROM (
          SELECT id, ROW_NUMBER() OVER (
            PARTITION BY routine_id
-           ORDER BY created_at DESC, id DESC
+           ORDER BY version_number DESC, id DESC
          ) AS version_rank
          FROM routine_versions
        )

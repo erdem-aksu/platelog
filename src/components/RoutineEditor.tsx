@@ -336,9 +336,16 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
         toast(err.error || 'Kaydetme başarısız.', 'error');
         return;
       }
+      if (!routineId) {
+        const data = await res.json();
+        const createdRoutineId = data.routine?.id;
+        if (typeof createdRoutineId !== 'string' || !createdRoutineId) {
+          toast('Oluşturulan rutin bilgisi alınamadı.', 'error');
+          return;
+        }
+        router.replace(`/routines/edit?id=${encodeURIComponent(createdRoutineId)}`);
+      }
       toast(routineId ? 'Rutin güncellendi.' : 'Yeni rutin oluşturuldu.', 'success');
-      router.push('/');
-      router.refresh();
     } finally {
       setSaving(false);
     }

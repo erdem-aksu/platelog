@@ -189,9 +189,14 @@ function routineVersionSnapshot(routine: Routine) {
 
 function addRoutineVersion(state: BrowserDbState, routine: Routine): void {
   const snapshot = routineVersionSnapshot(routine);
+  const versionNumber =
+    state.routineVersions
+      .filter((entry) => entry.routine_id === routine.id)
+      .reduce((max, entry) => Math.max(max, entry.version_number), 0) + 1;
   const version: BrowserRoutineVersion = {
     id: allocIntId(state),
     routine_id: routine.id,
+    version_number: versionNumber,
     title: routine.title,
     exercise_count: routine.exercises.length,
     snapshot_json: JSON.stringify(snapshot),
@@ -200,7 +205,7 @@ function addRoutineVersion(state: BrowserDbState, routine: Routine): void {
   state.routineVersions.push(version);
   const versions = state.routineVersions
     .filter((entry) => entry.routine_id === routine.id)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    .sort((a, b) => b.version_number - a.version_number || b.id - a.id);
   const keepIds = new Set(versions.slice(0, MAX_ROUTINE_VERSIONS).map((entry) => entry.id));
   state.routineVersions = state.routineVersions.filter(
     (entry) => entry.routine_id !== routine.id || keepIds.has(entry.id)
@@ -1672,9 +1677,10 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (method === 'GET') {
         const versions = state.routineVersions
           .filter((version) => version.routine_id === routineId)
-          .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
-          .map(({ id, title, exercise_count, created_at }) => ({
+          .sort((a, b) => b.version_number - a.version_number || b.id - a.id)
+          .map(({ id, version_number, title, exercise_count, created_at }) => ({
             id,
+            version_number,
             title,
             exercise_count,
             created_at,
@@ -2210,15 +2216,28 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           state.routineVersions = state.routineVersions.filter(
             (version) => !importedRoutineIds.has(version.routine_id)
           );
+          const fallbackVersionNumbers = new Map<string, number>();
           for (const raw of body.routineVersions) {
             if (!raw || typeof raw !== 'object') continue;
             const row = raw as Record<string, unknown>;
             const routineId = typeof row.routine_id === 'string' ? row.routine_id.trim() : '';
             const snapshot = parseRoutineVersionSnapshot(row.snapshot_json);
             if (!routineId || !importedRoutineIds.has(routineId) || !snapshot) continue;
+            const requestedVersionNumber = row.version_number;
+            const versionNumber =
+              typeof requestedVersionNumber === 'number' &&
+              Number.isSafeInteger(requestedVersionNumber) &&
+              requestedVersionNumber > 0
+                ? requestedVersionNumber
+                : (fallbackVersionNumbers.get(routineId) ?? 0) + 1;
+            fallbackVersionNumbers.set(
+              routineId,
+              Math.max(fallbackVersionNumbers.get(routineId) ?? 0, versionNumber)
+            );
             state.routineVersions.push({
               id: allocIntId(state),
               routine_id: routineId,
+              version_number: versionNumber,
               title: snapshot.title,
               exercise_count: snapshot.exercises.length,
               snapshot_json: JSON.stringify(snapshot),
@@ -2228,7 +2247,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           for (const routineId of importedRoutineIds) {
             const versions = state.routineVersions
               .filter((version) => version.routine_id === routineId)
-              .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+              .sort((a, b) => b.version_number - a.version_number || b.id - a.id);
             const keepIds = new Set(versions.slice(0, MAX_ROUTINE_VERSIONS).map((version) => version.id));
             state.routineVersions = state.routineVersions.filter(
               (version) => version.routine_id !== routineId || keepIds.has(version.id)

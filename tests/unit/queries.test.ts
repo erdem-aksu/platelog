@@ -58,7 +58,10 @@ describe('routine version history', () => {
     expect(restored?.notes).toBe('Original notes');
     expect(restored?.exercises).toHaveLength(1);
     expect(restored?.exercises[0].sets[0].weight_kg).toBe(12);
-    expect(queries.listRoutineVersions(initial.id)).toHaveLength(2);
+    expect(queries.listRoutineVersions(initial.id)).toMatchObject([
+      { version_number: 2, title: 'Routine v2' },
+      { version_number: 1, title: 'Routine v1' },
+    ]);
   });
 
   it('rejects restoring a version belonging to a different routine', () => {
@@ -87,7 +90,8 @@ describe('routine version history', () => {
 
     const versions = queries.listRoutineVersions(routine.id);
     expect(versions).toHaveLength(30);
-    expect(versions[0].title).toBe('Capped routine v30');
+    expect(versions[0]).toMatchObject({ title: 'Capped routine v30', version_number: 31 });
+    expect(versions[29].version_number).toBe(2);
   });
 
   it('trims existing histories to 30 versions during schema initialization', () => {
@@ -95,12 +99,13 @@ describe('routine version history', () => {
     const insertVersion = dbModule
       .getDb()
       .prepare(
-        `INSERT INTO routine_versions (routine_id, title, exercise_count, snapshot_json, created_at)
-         VALUES (?, ?, 0, '{}', ?)`
+        `INSERT INTO routine_versions (routine_id, version_number, title, exercise_count, snapshot_json, created_at)
+        VALUES (?, ?, ?, 0, '{}', ?)`
       );
     for (let version = 0; version < 31; version++) {
       insertVersion.run(
         routine.id,
+        version + 1,
         `Legacy version ${version}`,
         new Date(Date.UTC(2026, 0, version + 1)).toISOString()
       );
@@ -114,6 +119,27 @@ describe('routine version history', () => {
         .prepare('SELECT COUNT(*) AS count FROM routine_versions WHERE routine_id = ?')
         .get(routine.id)?.count
     ).toBe(30);
+  });
+
+  it('numbers existing versions chronologically when initializing the version number column', () => {
+    const routine = createRoutine('Migration numbering routine');
+    const insertVersion = dbModule
+      .getDb()
+      .prepare(
+        `INSERT INTO routine_versions (routine_id, version_number, title, exercise_count, snapshot_json, created_at)
+         VALUES (?, ?, ?, 0, '{}', ?)`
+      );
+    insertVersion.run(routine.id, 1, 'Earlier version', '2026-01-01T10:00:00.000Z');
+    insertVersion.run(routine.id, 2, 'Later version', '2026-01-02T10:00:00.000Z');
+    dbModule.getDb().exec('DROP INDEX idx_routine_versions_routine_number');
+    dbModule.getDb().exec('ALTER TABLE routine_versions DROP COLUMN version_number');
+
+    dbModule.initSchema(dbModule.getDb());
+
+    expect(queries.listRoutineVersions(routine.id)).toMatchObject([
+      { title: 'Later version', version_number: 2 },
+      { title: 'Earlier version', version_number: 1 },
+    ]);
   });
 });
 

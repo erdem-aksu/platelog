@@ -16,6 +16,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   ...(isBrowserExport
     ? {
         output: 'export' as const,
@@ -26,6 +27,7 @@ const nextConfig: NextConfig = {
       ? { output: 'standalone' as const }
       : {}),
   experimental: {
+    agentUpgrade: false,
     proxyClientMaxBodySize: '55mb',
   },
   serverExternalPackages: ['node:sqlite'],

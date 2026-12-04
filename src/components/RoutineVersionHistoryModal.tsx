@@ -106,7 +106,8 @@ export function RoutineVersionHistoryModal({
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-fg">{version.title}</div>
                     <div className="mt-0.5 text-xs text-muted">
-                      {formatTurkishDate(version.created_at)} · {version.exercise_count} hareket
+                      Sürüm {version.version_number} · {formatTurkishDate(version.created_at)} ·{' '}
+                      {version.exercise_count} hareket
                     </div>
                   </div>
                   <button

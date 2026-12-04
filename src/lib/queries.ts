@@ -611,11 +611,19 @@ function createRoutineVersionSnapshot(routine: Routine): RoutineVersionSnapshot 
 
 function insertRoutineVersion(db: ReturnType<typeof getDb>, routine: Routine): void {
   const snapshot = createRoutineVersionSnapshot(routine);
+  const versionNumber = Number(
+    db
+      .prepare(
+        'SELECT COALESCE(MAX(version_number), 0) + 1 AS next_number FROM routine_versions WHERE routine_id = ?'
+      )
+      .get(routine.id)?.next_number ?? 1
+  );
   db.prepare(
-    `INSERT INTO routine_versions (routine_id, title, exercise_count, snapshot_json, created_at)
-     VALUES (?, ?, ?, ?, ?)`
+    `INSERT INTO routine_versions (routine_id, version_number, title, exercise_count, snapshot_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
   ).run(
     routine.id,
+    versionNumber,
     routine.title,
     routine.exercises.length,
     JSON.stringify(snapshot),
@@ -632,7 +640,7 @@ function trimRoutineVersions(db: ReturnType<typeof getDb>, routineId: string): v
          SELECT id
          FROM routine_versions
          WHERE routine_id = ?
-         ORDER BY created_at DESC, id DESC
+         ORDER BY version_number DESC, id DESC
          LIMIT ?
        )`
   ).run(routineId, routineId, MAX_ROUTINE_VERSIONS);
@@ -779,6 +787,7 @@ export function updateRoutine(
 
 export interface RoutineVersionSummary {
   id: number;
+  version_number: number;
   title: string;
   exercise_count: number;
   created_at: string;
@@ -787,14 +796,15 @@ export interface RoutineVersionSummary {
 export function listRoutineVersions(routineId: string): RoutineVersionSummary[] {
   return getDb()
     .prepare(
-      `SELECT id, title, exercise_count, created_at
+      `SELECT id, version_number, title, exercise_count, created_at
        FROM routine_versions
        WHERE routine_id = ?
-       ORDER BY created_at DESC, id DESC`
+       ORDER BY version_number DESC, id DESC`
     )
     .all(routineId)
     .map((row) => ({
       id: Number(row.id),
+      version_number: Number(row.version_number),
       title: String(row.title),
       exercise_count: Number(row.exercise_count),
       created_at: String(row.created_at),
@@ -803,6 +813,7 @@ export function listRoutineVersions(routineId: string): RoutineVersionSummary[] 
 
 export interface RoutineVersionBackup {
   routine_id: string;
+  version_number: number;
   title: string;
   exercise_count: number;
   snapshot_json: string;
@@ -812,13 +823,14 @@ export interface RoutineVersionBackup {
 export function exportRoutineVersionData(): RoutineVersionBackup[] {
   return getDb()
     .prepare(
-      `SELECT routine_id, title, exercise_count, snapshot_json, created_at
+      `SELECT routine_id, version_number, title, exercise_count, snapshot_json, created_at
        FROM routine_versions
-       ORDER BY routine_id ASC, created_at ASC, id ASC`
+       ORDER BY routine_id ASC, version_number ASC, id ASC`
     )
     .all()
     .map((row) => ({
       routine_id: String(row.routine_id),
+      version_number: Number(row.version_number),
       title: String(row.title),
       exercise_count: Number(row.exercise_count),
       snapshot_json: String(row.snapshot_json),
@@ -2016,9 +2028,10 @@ export function importBackupData(payload: {
       for (const routineId of importedRoutineIds) deleteVersions.run(routineId);
 
       const insertVersion = db.prepare(
-        `INSERT INTO routine_versions (routine_id, title, exercise_count, snapshot_json, created_at)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO routine_versions (routine_id, version_number, title, exercise_count, snapshot_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)`
       );
+      const fallbackVersionNumbers = new Map<string, number>();
       for (const raw of payload.routineVersions) {
         if (!raw || typeof raw !== 'object') continue;
         const row = raw as Record<string, unknown>;
@@ -2037,8 +2050,20 @@ export function importBackupData(payload: {
         if (!snapshot.success) {
           throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
         }
+        const requestedVersionNumber = row.version_number;
+        const versionNumber =
+          typeof requestedVersionNumber === 'number' &&
+          Number.isSafeInteger(requestedVersionNumber) &&
+          requestedVersionNumber > 0
+            ? requestedVersionNumber
+            : (fallbackVersionNumbers.get(routineId) ?? 0) + 1;
+        fallbackVersionNumbers.set(
+          routineId,
+          Math.max(fallbackVersionNumbers.get(routineId) ?? 0, versionNumber)
+        );
         insertVersion.run(
           routineId,
+          versionNumber,
           snapshot.data.title,
           snapshot.data.exercises.length,
           JSON.stringify(snapshot.data),
