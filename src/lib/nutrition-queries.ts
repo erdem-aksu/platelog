@@ -51,6 +51,40 @@ function getProfileNutritionGoals(db: SqliteDatabase, profileId: string): Nutrit
   return parseNutritionGoals(row?.nutrition_goals);
 }
 
+function getBmrForDate(
+  db: SqliteDatabase,
+  profileId: string,
+  dateKey: string,
+  goals: NutritionGoals
+): { bmr: number; weight_kg_used: number; has_weight_measurement: boolean } {
+  const weightOnOrBefore = db
+    .prepare(
+      'SELECT weight_kg FROM body_measurements WHERE profile_id = ? AND date_key <= ? ORDER BY date_key DESC LIMIT 1'
+    )
+    .get(profileId, dateKey);
+  const weightEarliest = !weightOnOrBefore
+    ? db
+        .prepare(
+          'SELECT weight_kg FROM body_measurements WHERE profile_id = ? ORDER BY date_key ASC LIMIT 1'
+        )
+        .get(profileId)
+    : null;
+  const weightRow = weightOnOrBefore ?? weightEarliest;
+  const weightKgUsed = weightRow ? Number(weightRow.weight_kg) : 75;
+  const age = Math.max(14, Math.min(95, new Date().getFullYear() - (goals.birth_year ?? 1995)));
+
+  return {
+    bmr: calculateBmr({
+      weight_kg: weightKgUsed,
+      height_cm: goals.height_cm ?? 178,
+      age,
+      sex: goals.sex,
+    }),
+    weight_kg_used: weightKgUsed,
+    has_weight_measurement: Boolean(weightRow),
+  };
+}
+
 function parseServingsJson(raw: unknown): FoodServing[] {
   if (typeof raw !== 'string' || !raw.trim()) return [];
   try {
@@ -427,10 +461,16 @@ export function searchFoods(filters?: {
   return filtered.slice(0, limit);
 }
 
-export function getFrequentFoods(profileId?: string, limit = 30): FoodItem[] {
+export function getFrequentFoods(
+  profileId?: string,
+  limit = 30,
+  mealType?: MealType
+): FoodItem[] {
   const db = getDb();
   ensureSeedFoods(db);
   const pid = resolveProfile(db, profileId);
+  const mealFilter = mealType ? ' AND nl.meal_type = ?' : '';
+  const servingMealFilter = mealType ? ' AND nl2.meal_type = ?' : '';
 
   const rows = db
     .prepare(
@@ -441,32 +481,42 @@ export function getFrequentFoods(profileId?: string, limit = 30): FoodItem[] {
         (
           SELECT nl2.serving_label
           FROM nutrition_logs nl2
-          WHERE nl2.profile_id = ? AND nl2.food_id = f.id
+          WHERE nl2.profile_id = ? AND nl2.food_id = f.id${servingMealFilter}
           ORDER BY nl2.logged_at DESC, nl2.id DESC
           LIMIT 1
         ) AS last_serving_label,
         (
           SELECT nl2.serving_qty
           FROM nutrition_logs nl2
-          WHERE nl2.profile_id = ? AND nl2.food_id = f.id
+          WHERE nl2.profile_id = ? AND nl2.food_id = f.id${servingMealFilter}
           ORDER BY nl2.logged_at DESC, nl2.id DESC
           LIMIT 1
         ) AS last_serving_qty,
         (
           SELECT nl2.grams
           FROM nutrition_logs nl2
-          WHERE nl2.profile_id = ? AND nl2.food_id = f.id
+          WHERE nl2.profile_id = ? AND nl2.food_id = f.id${servingMealFilter}
           ORDER BY nl2.logged_at DESC, nl2.id DESC
           LIMIT 1
         ) AS last_grams
        FROM foods f
-       JOIN nutrition_logs nl ON nl.food_id = f.id AND nl.profile_id = ?
+       JOIN nutrition_logs nl ON nl.food_id = f.id AND nl.profile_id = ?${mealFilter}
        WHERE f.is_archived = 0
        GROUP BY f.id
        ORDER BY use_count DESC, last_used_at DESC
        LIMIT ?`
     )
-    .all(pid, pid, pid, pid, limit);
+    .all(
+      pid,
+      ...(mealType ? [mealType] : []),
+      pid,
+      ...(mealType ? [mealType] : []),
+      pid,
+      ...(mealType ? [mealType] : []),
+      pid,
+      ...(mealType ? [mealType] : []),
+      limit
+    );
 
   return rows.map((r) => ({
     ...mapFoodRow(r),
@@ -896,30 +946,8 @@ export function getDailyNutrition(profileId?: string, dateKey = getLocalDateKey(
 
   const burnData = getDailyCalorieBurns(pid, dateKey);
 
-  // Resolve body weight on or before dateKey for BMR calculation
-  const weightOnOrBefore = db
-    .prepare(
-      'SELECT weight_kg FROM body_measurements WHERE profile_id = ? AND date_key <= ? ORDER BY date_key DESC LIMIT 1'
-    )
-    .get(pid, dateKey);
-  const weightEarliest = !weightOnOrBefore
-    ? db
-        .prepare(
-          'SELECT weight_kg FROM body_measurements WHERE profile_id = ? ORDER BY date_key ASC LIMIT 1'
-        )
-        .get(pid)
-    : null;
-  const weightRow = weightOnOrBefore ?? weightEarliest;
-  const hasWeightMeasurement = Boolean(weightRow);
-  const weightKgUsed = weightRow ? Number(weightRow.weight_kg) : 75;
-
-  const age = Math.max(14, Math.min(95, new Date().getFullYear() - (goals.birth_year ?? 1995)));
-  const bmr = calculateBmr({
-    weight_kg: weightKgUsed,
-    height_cm: goals.height_cm ?? 178,
-    age,
-    sex: goals.sex,
-  });
+  const bmrData = getBmrForDate(db, pid, dateKey, goals);
+  const bmr = bmrData.bmr;
   const sedentaryBmr = Math.round(bmr * 1.2);
   const workoutCalories = workouts.reduce(
     (sum, w) => sum + (w.calories_burned && w.calories_burned > 0 ? w.calories_burned : 0),
@@ -931,8 +959,8 @@ export function getDailyNutrition(profileId?: string, dateKey = getLocalDateKey(
   const energy_balance: DailyEnergyBalance = {
     bmr,
     sedentary_bmr: sedentaryBmr,
-    weight_kg_used: weightKgUsed,
-    has_weight_measurement: hasWeightMeasurement,
+    weight_kg_used: bmrData.weight_kg_used,
+    has_weight_measurement: bmrData.has_weight_measurement,
     workout_calories: workoutCalories,
     manual_burn_calories: manualBurnCalories,
     exercise_calories: exerciseCalories,
@@ -1316,10 +1344,12 @@ export function getNutritionWeekReport(
     };
     const workoutCalories = workoutBurnByDate.get(dateKey) ?? 0;
     const manualBurnCalories = manualBurnByDate.get(dateKey) ?? 0;
-    const burnedCalories = workoutCalories + manualBurnCalories;
+    const bmrCalories = getBmrForDate(db, resolvedProfileId, dateKey, goals).bmr;
+    const burnedCalories = bmrCalories + workoutCalories + manualBurnCalories;
     return {
       date_key: dateKey,
       ...totals,
+      bmr_calories: bmrCalories,
       workout_calories: workoutCalories,
       manual_burn_calories: manualBurnCalories,
       burned_calories: burnedCalories,

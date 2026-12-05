@@ -56,6 +56,7 @@ import type {
   HydrationLogEntry,
   MealType,
   MonthlyCorrelationBucket,
+  NutritionGoals,
   NutritionLogEntry,
   Profile,
   ProfileStatsResponse,
@@ -843,6 +844,33 @@ function getMeasurementsSummary(state: BrowserDbState, profileId: string, days?:
   return fullSummary;
 }
 
+function getBmrForDate(
+  state: BrowserDbState,
+  profileId: string,
+  dateKey: string,
+  goals: NutritionGoals
+): { bmr: number; weight_kg_used: number; has_weight_measurement: boolean } {
+  const profileMeasurements = state.measurements
+    .filter((m) => m.profile_id === profileId)
+    .sort((a, b) => a.date_key.localeCompare(b.date_key));
+  const onOrBefore = profileMeasurements.filter((m) => m.date_key <= dateKey);
+  const weightMeas =
+    onOrBefore.length > 0 ? onOrBefore[onOrBefore.length - 1] : profileMeasurements[0] ?? null;
+  const weightKgUsed = weightMeas ? weightMeas.weight_kg : 75;
+  const age = Math.max(14, Math.min(95, new Date().getFullYear() - (goals.birth_year ?? 1995)));
+
+  return {
+    bmr: calculateBmr({
+      weight_kg: weightKgUsed,
+      height_cm: goals.height_cm ?? 178,
+      age,
+      sex: goals.sex,
+    }),
+    weight_kg_used: weightKgUsed,
+    has_weight_measurement: Boolean(weightMeas),
+  };
+}
+
 function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey: string): DailyNutritionResponse {
   const profile = state.profiles.find((p) => p.id === profileId);
   const goals = profile?.nutrition_goals || { ...DEFAULT_NUTRITION_GOALS };
@@ -911,24 +939,8 @@ function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey
     .filter((b) => b.profile_id === profileId && b.date_key === dateKey)
     .sort((a, b) => b.logged_at.localeCompare(a.logged_at) || b.id - a.id);
 
-  const profileMeasurements = state.measurements
-    .filter((m) => m.profile_id === profileId)
-    .sort((a, b) => a.date_key.localeCompare(b.date_key));
-  const onOrBefore = profileMeasurements.filter((m) => m.date_key <= dateKey);
-  const weightMeas =
-    onOrBefore.length > 0
-      ? onOrBefore[onOrBefore.length - 1]
-      : profileMeasurements[0] ?? null;
-  const hasWeightMeasurement = Boolean(weightMeas);
-  const weightKgUsed = weightMeas ? weightMeas.weight_kg : 75;
-
-  const age = Math.max(14, Math.min(95, new Date().getFullYear() - (goals.birth_year ?? 1995)));
-  const bmr = calculateBmr({
-    weight_kg: weightKgUsed,
-    height_cm: goals.height_cm ?? 178,
-    age,
-    sex: goals.sex,
-  });
+  const bmrData = getBmrForDate(state, profileId, dateKey, goals);
+  const bmr = bmrData.bmr;
   const sedentaryBmr = Math.round(bmr * 1.2);
   const workoutCalories = workouts.reduce(
     (sum, w) => sum + (w.calories_burned && w.calories_burned > 0 ? w.calories_burned : 0),
@@ -940,8 +952,8 @@ function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey
   const energy_balance: DailyEnergyBalance = {
     bmr,
     sedentary_bmr: sedentaryBmr,
-    weight_kg_used: weightKgUsed,
-    has_weight_measurement: hasWeightMeasurement,
+    weight_kg_used: bmrData.weight_kg_used,
+    has_weight_measurement: bmrData.has_weight_measurement,
     workout_calories: workoutCalories,
     manual_burn_calories: manualBurnCalories,
     exercise_calories: exerciseCalories,
@@ -2635,6 +2647,14 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         if (sp.get('frequent') === '1') {
           const profileId = resolveProfile(state, sp.get('profileId'));
           const limit = Number(sp.get('limit')) || 30;
+          const mealTypeParam = sp.get('mealType');
+          const mealTypeFilter =
+            mealTypeParam === 'breakfast' ||
+            mealTypeParam === 'lunch' ||
+            mealTypeParam === 'dinner' ||
+            mealTypeParam === 'snack'
+              ? mealTypeParam
+              : null;
           const statsMap = new Map<
             string,
             {
@@ -2647,6 +2667,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           >();
           for (const l of state.nutritionLogs) {
             if (l.profile_id !== profileId || !l.food_id) continue;
+            if (mealTypeFilter && l.meal_type !== mealTypeFilter) continue;
             const prev = statsMap.get(l.food_id);
             if (!prev) {
               statsMap.set(l.food_id, {
@@ -2996,6 +3017,8 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const profileId = resolveProfile(state, sp.get('profileId'));
       const weekStart = getMondayKey(selectedDate);
       const weekEnd = shiftDateKey(weekStart, 6);
+      const profile = state.profiles.find((item) => item.id === profileId);
+      const goals = profile?.nutrition_goals ?? { ...DEFAULT_NUTRITION_GOALS };
       const manualBurnByDate = new Map<string, number>();
       for (const b of state.calorieBurnLogs) {
         if (b.profile_id !== profileId || b.date_key < weekStart || b.date_key > weekEnd) continue;
@@ -3022,7 +3045,8 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const calories = Math.round(entries.reduce((sum, entry) => sum + entry.calories, 0));
         const workoutCalories = workoutBurnByDate.get(dateKey) ?? 0;
         const manualBurnCalories = Math.round(manualBurnByDate.get(dateKey) ?? 0);
-        const burnedCalories = workoutCalories + manualBurnCalories;
+        const bmrCalories = getBmrForDate(state, profileId, dateKey, goals).bmr;
+        const burnedCalories = bmrCalories + workoutCalories + manualBurnCalories;
         return {
           date_key: dateKey,
           has_logs: hasLogs,
@@ -3030,6 +3054,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           protein_g: roundTo(entries.reduce((sum, entry) => sum + entry.protein_g, 0)),
           carbs_g: roundTo(entries.reduce((sum, entry) => sum + entry.carbs_g, 0)),
           fat_g: roundTo(entries.reduce((sum, entry) => sum + entry.fat_g, 0)),
+          bmr_calories: bmrCalories,
           workout_calories: workoutCalories,
           manual_burn_calories: manualBurnCalories,
           burned_calories: burnedCalories,
@@ -3047,7 +3072,6 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const totalIntake = loggedDays.reduce((sum, day) => sum + day.calories, 0);
       const totalBurned = loggedDays.reduce((sum, day) => sum + day.burned_calories, 0);
       const totalDeficit = hasLoggedDays ? totalIntake - totalBurned : null;
-      const profile = state.profiles.find((item) => item.id === profileId);
       return jsonResponse({
         week_start: weekStart,
         week_end: weekEnd,
@@ -3062,7 +3086,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         total_deficit_calories: totalDeficit,
         estimated_weight_change_kg:
           totalDeficit === null ? null : roundTo(totalDeficit / KCAL_PER_KG, 2),
-        goals: profile?.nutrition_goals ?? { ...DEFAULT_NUTRITION_GOALS },
+        goals,
       });
     }
 

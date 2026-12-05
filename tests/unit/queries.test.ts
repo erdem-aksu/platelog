@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { calculateBmr } from '../../src/lib/nutrition';
 
 const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platelog-test-'));
 process.env.GYM_DB_PATH = path.join(testDir, 'gym.db');
@@ -207,6 +208,12 @@ describe('weekly nutrition report', () => {
     });
 
     const report = nutritionQueries.getNutritionWeekReport(profile.id, '2026-03-05');
+    const bmr = calculateBmr({
+      weight_kg: 75,
+      height_cm: 178,
+      age: new Date().getFullYear() - 1995,
+      sex: 'male',
+    });
 
     expect(report.week_start).toBe('2026-03-02');
     expect(report.week_end).toBe('2026-03-08');
@@ -219,7 +226,10 @@ describe('weekly nutrition report', () => {
     expect(report.avg_carbs_g).toBe(130);
     expect(report.avg_fat_g).toBe(50);
     expect(report.total_intake_calories).toBe(3000);
-    expect(report.total_deficit_calories).toBe(3000);
+    expect(report.days[0].bmr_calories).toBe(bmr);
+    expect(report.days[0].net_calories).toBe(1200 - bmr);
+    expect(report.total_burned_calories).toBe(2 * bmr);
+    expect(report.total_deficit_calories).toBe(3000 - 2 * bmr);
   });
 
   it('includes burned calories and deficit in the weekly report', () => {
@@ -249,22 +259,77 @@ describe('weekly nutrition report', () => {
     });
 
     const report = nutritionQueries.getNutritionWeekReport(profile.id, '2026-03-05');
+    const bmr = calculateBmr({
+      weight_kg: 75,
+      height_cm: 178,
+      age: new Date().getFullYear() - 1995,
+      sex: 'male',
+    });
 
-    // 2026-03-03 (logged): intake 2000, burned 300 (manual) → net 1700
-    // 2026-03-04 (not logged): workout burn 400 shown but excluded from totals
+    // BMR is included in each day's expenditure; unlogged days remain excluded from weekly totals.
     const tuesday = report.days[1];
     const wednesday = report.days[2];
-    expect(tuesday.burned_calories).toBe(300);
+    expect(tuesday.bmr_calories).toBe(bmr);
+    expect(tuesday.burned_calories).toBe(bmr + 300);
     expect(tuesday.workout_calories).toBe(0);
     expect(tuesday.manual_burn_calories).toBe(300);
-    expect(tuesday.net_calories).toBe(1700);
-    expect(wednesday.burned_calories).toBe(400);
+    expect(tuesday.net_calories).toBe(2000 - bmr - 300);
+    expect(wednesday.bmr_calories).toBe(bmr);
+    expect(wednesday.burned_calories).toBe(bmr + 400);
     expect(wednesday.workout_calories).toBe(400);
     expect(wednesday.net_calories).toBeNull();
     expect(report.total_intake_calories).toBe(2000);
-    expect(report.total_burned_calories).toBe(300);
-    expect(report.total_deficit_calories).toBe(1700);
-    expect(report.estimated_weight_change_kg).toBe(0.22);
+    expect(report.total_burned_calories).toBe(bmr + 300);
+    expect(report.total_deficit_calories).toBe(2000 - bmr - 300);
+    expect(report.estimated_weight_change_kg).toBe(
+      Math.round(((2000 - bmr - 300) / 7700) * 100) / 100
+    );
+  });
+
+  it('filters frequent foods by meal while retaining an all-meals option', () => {
+    const profile = queries.createProfile({
+      id: 'nutrition-frequent-meal-test',
+      name: 'Frequent food meal test',
+    });
+    const breakfastFood = nutritionQueries.createCustomFood({
+      name: 'Breakfast food',
+      brand: 'Breakfast brand',
+      calories_per_100: 100,
+      protein_per_100: 10,
+      carbs_per_100: 10,
+      fat_per_100: 2,
+    });
+    const lunchFood = nutritionQueries.createCustomFood({
+      name: 'Lunch food',
+      calories_per_100: 150,
+      protein_per_100: 12,
+      carbs_per_100: 15,
+      fat_per_100: 4,
+    });
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: '2026-03-02',
+      meal_type: 'breakfast',
+      food_id: breakfastFood.id,
+      grams: 100,
+    });
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: '2026-03-02',
+      meal_type: 'lunch',
+      food_id: lunchFood.id,
+      grams: 100,
+    });
+
+    expect(nutritionQueries.getFrequentFoods(profile.id, 30, 'breakfast').map((food) => food.id)).toEqual([
+      breakfastFood.id,
+    ]);
+    expect(nutritionQueries.getFrequentFoods(profile.id, 30).map((food) => food.id)).toEqual(
+      expect.arrayContaining([breakfastFood.id, lunchFood.id])
+    );
+    expect(nutritionQueries.getFrequentFoods(profile.id, 30, 'breakfast')[0].brand).toBe(
+      'Breakfast brand'
+    );
   });
 
   it('returns null averages when the selected week has no logged days', () => {

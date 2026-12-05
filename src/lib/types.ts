@@ -494,6 +494,7 @@ export interface NutritionReportDay {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  bmr_calories: number;
   workout_calories: number;
   manual_burn_calories: number;
   burned_calories: number;

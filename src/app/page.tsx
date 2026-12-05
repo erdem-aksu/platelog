@@ -302,7 +302,7 @@ export default function HomePage() {
       </header>
 
       {activeDraft && (
-        <div className="rounded-2xl border border-accent/40 bg-accent-soft p-4">
+        <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-2xl border border-accent/40 bg-accent-soft p-4 shadow-xl">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-wider text-accent-text">

@@ -168,28 +168,28 @@ export function NutritionReportTab({
               const deficitLabel =
                 deficit === null
                   ? '—'
-                  : deficit >= 0
-                    ? `${formatNumber(deficit)} kcal`
-                    : `+${formatNumber(Math.abs(deficit))} kcal`;
+                  : deficit > 0
+                    ? `+${formatNumber(deficit)} kcal`
+                    : `${formatNumber(Math.abs(deficit))} kcal`;
               const weightLabel =
                 deficit === null || weightChange === null
                   ? '—'
                   : deficit > 0
-                    ? `≈ ${weightChange.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`
+                    ? `≈ +${weightChange.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`
                     : weightChange < 0
-                      ? `≈ +${Math.abs(weightChange).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`
+                      ? `≈ -${Math.abs(weightChange).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`
                       : '≈ 0 kg';
               return (
                 <>
                   <div className="rounded-2xl border border-line bg-card p-3">
-                    <div className="text-[11px] text-muted">Haftalık yakılan kalori</div>
+                    <div className="text-[11px] text-muted">Haftalık toplam harcama</div>
                     <div className="mt-1 text-xl font-bold text-emerald-500">
                       {report.total_burned_calories === null
                         ? '—'
                         : `${formatNumber(report.total_burned_calories)} kcal`}
                     </div>
                     <div className="mt-0.5 text-[10px] text-muted">
-                      Antrenman ve aktivite kayıtları · Alınan:{' '}
+                      Kayıtlı günlerde BMR + antrenman ve aktivite · Alınan:{' '}
                       {report.total_intake_calories === null
                         ? '—'
                         : `${formatNumber(report.total_intake_calories)} kcal`}
@@ -197,11 +197,11 @@ export function NutritionReportTab({
                   </div>
                   <div className="rounded-2xl border border-line bg-card p-3">
                     <div className="text-[11px] text-muted">
-                      Haftalık kalori {deficit !== null && deficit < 0 ? 'fazlası' : 'açığı'}
+                      Haftalık kalori {deficit !== null && deficit > 0 ? 'fazlası' : 'açığı'}
                     </div>
                     <div
                       className={`mt-1 text-xl font-bold ${
-                        deficit === null || deficit >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                        deficit === null || deficit <= 0 ? 'text-emerald-500' : 'text-rose-500'
                       }`}
                     >
                       {deficitLabel}
@@ -262,7 +262,7 @@ export function NutritionReportTab({
                         const carbsShare = macroKcal > 0 ? (day.carbs_g * 4 * 100) / macroKcal : 0;
                         const fatShare = macroKcal > 0 ? (day.fat_g * 9 * 100) / macroKcal : 0;
                         const barHeight = (day.calories / chartMaximum) * 100;
-                        const tooltip = `${WEEKDAY_LABELS[index]} ${day.date_key}: ${formatNumber(day.calories)} kcal · P ${formatNumber(day.protein_g)}g · K ${formatNumber(day.carbs_g)}g · Y ${formatNumber(day.fat_g)}g${day.burned_calories > 0 ? ` · Yakılan ${formatNumber(day.burned_calories)} kcal` : ''}`;
+                        const tooltip = `${WEEKDAY_LABELS[index]} ${day.date_key}: ${formatNumber(day.calories)} kcal · P ${formatNumber(day.protein_g)}g · K ${formatNumber(day.carbs_g)}g · Y ${formatNumber(day.fat_g)}g${day.burned_calories > 0 ? ` · Harcama ${formatNumber(day.burned_calories)} kcal` : ''}`;
 
                         return (
                           <div key={day.date_key} className="relative h-full min-w-0" title={tooltip}>
@@ -327,7 +327,7 @@ export function NutritionReportTab({
                 <span className="text-right text-blue-500">P (g)</span>
                 <span className="text-right text-amber-500">K (g)</span>
                 <span className="text-right text-rose-500">Y (g)</span>
-                <span className="text-right text-emerald-500">Yakılan</span>
+                <span className="text-right text-emerald-500">Harcama</span>
                 <span className="text-right">Net</span>
               </div>
               {report.days.map((day, index) => (
@@ -349,11 +349,7 @@ export function NutritionReportTab({
                         ? 'text-fg'
                         : 'text-rose-500'
                     }`}
-                    title={
-                      day.burned_calories > 0
-                        ? `Antrenman: ${formatNumber(day.workout_calories)} kcal · Aktivite: ${formatNumber(day.manual_burn_calories)} kcal`
-                        : undefined
-                    }
+                    title={`BMR: ${formatNumber(day.bmr_calories)} kcal · Antrenman: ${formatNumber(day.workout_calories)} kcal · Aktivite: ${formatNumber(day.manual_burn_calories)} kcal`}
                   >
                     {day.net_calories === null ? '—' : formatNumber(day.net_calories)}
                   </span>

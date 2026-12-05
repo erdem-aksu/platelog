@@ -53,6 +53,7 @@ export function FoodPickerModal({
   const { toast } = useDialog();
   const [tab, setTab] = useState<PickerTab>('frequent');
   const [mealType, setMealType] = useState<MealType>(initialMealType);
+  const [showAllFrequent, setShowAllFrequent] = useState(false);
 
   const [frequentFoods, setFrequentFoods] = useState<FoodItem[]>([]);
   const [searchFoods, setSearchFoods] = useState<FoodItem[]>([]);
@@ -101,6 +102,7 @@ export function FoodPickerModal({
       return;
     }
     setMealType(initialMealType);
+    setShowAllFrequent(false);
     setSelectedFood(null);
     setExternalCandidates([]);
     setExternalError(null);
@@ -124,20 +126,20 @@ export function FoodPickerModal({
   const loadFrequent = useCallback(async () => {
     if (!profileId) return;
     try {
-      const res = await apiFetch(
-        `/api/foods?frequent=1&profileId=${encodeURIComponent(profileId)}&limit=30`,
-        { cache: 'no-store' }
-      );
+      const params = new URLSearchParams({
+        frequent: '1',
+        profileId,
+        limit: '30',
+      });
+      if (!showAllFrequent) params.set('mealType', mealType);
+      const res = await apiFetch(`/api/foods?${params.toString()}`, { cache: 'no-store' });
       const data = await res.json();
       const list: FoodItem[] = data.foods || [];
       setFrequentFoods(list);
-      if (list.length === 0) {
-        setTab((prev) => (prev === 'frequent' ? 'search' : prev));
-      }
     } catch {
       // ignore
     }
-  }, [profileId]);
+  }, [mealType, profileId, showAllFrequent]);
 
   const loadRecipes = useCallback(async () => {
     try {
@@ -704,9 +706,23 @@ export function FoodPickerModal({
               <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
                 {tab === 'frequent' && (
                   <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-muted">
+                        {showAllFrequent ? 'Tüm öğünlerdeki kayıtlar' : `${MEAL_LABELS[mealType]} kayıtları`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllFrequent((value) => !value)}
+                        className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-accent-text hover:bg-accent-soft"
+                      >
+                        {showAllFrequent ? `${MEAL_LABELS[mealType]} öğününe dön` : 'Tüm geçmişi göster'}
+                      </button>
+                    </div>
                     {frequentFoods.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
-                        Henüz sık kullandığın besin yok. &ldquo;Ara&rdquo; sekmesinden besin ekledikçe burada tek dokunuşla çıkacak.
+                        {showAllFrequent
+                          ? 'Henüz kayıtlı besin yok. “Ara” sekmesinden besin ekledikçe burada görünecek.'
+                          : 'Bu öğün için kayıtlı besin yok. Tüm geçmişi gösterebilir veya “Ara” sekmesinden besin ekleyebilirsin.'}
                       </div>
                     ) : (
                       frequentFoods.map((f) => (
@@ -719,6 +735,7 @@ export function FoodPickerModal({
                           <div className="min-w-0 flex-1 pr-2">
                             <div className="truncate text-sm font-medium text-fg">{f.name}</div>
                             <div className="text-[11px] text-muted">
+                              {f.brand ? `${f.brand} · ` : ''}
                               {f.last_serving_label
                                 ? `Son: ${f.last_serving_qty || 1} × ${f.last_serving_label}`
                                 : `100 ${f.base_unit}`}

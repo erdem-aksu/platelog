@@ -21,7 +21,14 @@ export async function GET(req: Request) {
     if (frequent) {
       const profileId = searchParams.get('profileId') || undefined;
       const limit = Number(searchParams.get('limit')) || 30;
-      const foods = getFrequentFoods(profileId, limit);
+      const mealType = searchParams.get('mealType');
+      const foods = getFrequentFoods(
+        profileId,
+        limit,
+        mealType === 'breakfast' || mealType === 'lunch' || mealType === 'dinner' || mealType === 'snack'
+          ? mealType
+          : undefined
+      );
       return NextResponse.json({ foods });
     }
 

@@ -82,7 +82,8 @@ describe('browser weekly nutrition report', () => {
     expect(report.avg_carbs_g).toBe(130);
     expect(report.avg_fat_g).toBe(50);
     expect(report.total_intake_calories).toBe(3000);
-    expect(report.total_deficit_calories).toBe(3000);
+    expect(report.total_burned_calories).toBe(2 * report.days[0].bmr_calories);
+    expect(report.total_deficit_calories).toBe(3000 - 2 * report.days[0].bmr_calories);
   });
 
   it('includes burned calories and deficit', async () => {
@@ -113,10 +114,14 @@ describe('browser weekly nutrition report', () => {
       `/api/nutrition/report?profileId=${profileId}&date=2026-03-05`
     );
 
-    expect(report.days[1]).toMatchObject({ burned_calories: 300, net_calories: 1700 });
+    expect(report.days[1]).toMatchObject({ manual_burn_calories: 300 });
+    expect(report.days[1].burned_calories).toBe(report.days[1].bmr_calories + 300);
+    expect(report.days[1].net_calories).toBe(2000 - report.days[1].burned_calories);
     expect(report.days[2]).toMatchObject({ workout_calories: 400, net_calories: null });
-    expect(report.total_burned_calories).toBe(300);
-    expect(report.total_deficit_calories).toBe(1700);
-    expect(report.estimated_weight_change_kg).toBe(0.22);
+    expect(report.total_burned_calories).toBe(report.days[1].burned_calories);
+    expect(report.total_deficit_calories).toBe(2000 - report.days[1].burned_calories);
+    expect(report.estimated_weight_change_kg).toBe(
+      Math.round((report.total_deficit_calories / 7700) * 100) / 100 || 0
+    );
   });
 });
