@@ -2005,6 +2005,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
     // ---- Previous Sets & PRs ----
     if (pathname === '/api/previous-sets' && method === 'GET') {
       const profileId = resolveProfile(state, sp.get('profileId'));
+      const routineId = sp.get('routineId')?.trim() || null;
       const ids = (sp.get('exerciseIds') || '')
         .split(',')
         .map((s) => s.trim())
@@ -2014,15 +2015,27 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         .sort((a, b) => b.start_time.localeCompare(a.start_time));
       const previousSets: Record<string, WorkoutSet[]> = {};
       for (const exId of ids) {
-        let found: WorkoutSet[] = [];
-        for (const w of profileWorkouts) {
-          const match = w.exercises.find((we) => we.exercise_template_id === exId);
-          if (match) {
-            found = match.sets;
-            break;
+        let found: WorkoutSet[] | null = null;
+        if (routineId) {
+          for (const w of profileWorkouts) {
+            if (w.routine_id !== routineId) continue;
+            const match = w.exercises.find((we) => we.exercise_template_id === exId);
+            if (match) {
+              found = match.sets;
+              break;
+            }
           }
         }
-        previousSets[exId] = found;
+        if (!found) {
+          for (const w of profileWorkouts) {
+            const match = w.exercises.find((we) => we.exercise_template_id === exId);
+            if (match) {
+              found = match.sets;
+              break;
+            }
+          }
+        }
+        previousSets[exId] = found ?? [];
       }
       const prs = computeExercisePRs(state, profileId, ids);
       return jsonResponse({ previousSets, prs });

@@ -1243,13 +1243,23 @@ export function deleteWorkout(id: string): boolean {
 
 export function getPreviousSetsForExercises(
   profileId: string,
-  exerciseTemplateIds: string[]
+  exerciseTemplateIds: string[],
+  routineId?: string | null
 ): Record<string, WorkoutSet[]> {
   const db = getDb();
   const result: Record<string, WorkoutSet[]> = {};
   const uniqueIds = Array.from(new Set(exerciseTemplateIds.filter(Boolean)));
   if (uniqueIds.length === 0) return result;
 
+  const normalizedRoutineId = routineId?.trim() || null;
+  const findLatestWeInRoutine = db.prepare(
+    `SELECT we.id AS we_id
+     FROM workout_exercises we
+     JOIN workouts w ON w.id = we.workout_id
+     WHERE w.profile_id = ? AND we.exercise_template_id = ? AND w.routine_id = ?
+     ORDER BY w.start_time DESC
+     LIMIT 1`
+  );
   const findLatestWe = db.prepare(
     `SELECT we.id AS we_id
      FROM workout_exercises we
@@ -1263,7 +1273,10 @@ export function getPreviousSetsForExercises(
   );
 
   for (const exId of uniqueIds) {
-    const we = findLatestWe.get(profileId, exId);
+    const we =
+      (normalizedRoutineId
+        ? findLatestWeInRoutine.get(profileId, exId, normalizedRoutineId)
+        : undefined) ?? findLatestWe.get(profileId, exId);
     if (!we) {
       result[exId] = [];
       continue;

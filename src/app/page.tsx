@@ -137,7 +137,7 @@ export default function HomePage() {
       let previousMap: Record<string, WorkoutSet[]> = {};
       if (exIds) {
         const res = await apiFetch(
-          `/api/previous-sets?profileId=${encodeURIComponent(activeProfileId)}&exerciseIds=${encodeURIComponent(exIds)}`,
+          `/api/previous-sets?profileId=${encodeURIComponent(activeProfileId)}&exerciseIds=${encodeURIComponent(exIds)}&routineId=${encodeURIComponent(routine.id)}`,
           { cache: 'no-store' }
         );
         if (res.ok) {

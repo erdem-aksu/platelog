@@ -382,3 +382,80 @@ describe('JSON backup restore', () => {
     ).toBe('Imported profile');
   });
 });
+
+describe('getPreviousSetsForExercises', () => {
+  it('prefers sets from the same routine and falls back to overall latest when missing in routine', () => {
+    const profile = queries.createProfile({
+      id: 'prev-sets-routine-test',
+      name: 'Prev Sets Test',
+    });
+    const exerciseA = queries.createExercise({ title: 'Prev Sets Curl' });
+    const exerciseB = queries.createExercise({ title: 'Prev Sets Row' });
+
+    const routineThursday = queries.createRoutine({
+      profile_id: profile.id,
+      title: 'Perşembe Çekiş',
+      exercises: [],
+    });
+    const routineSaturday = queries.createRoutine({
+      profile_id: profile.id,
+      title: 'Cumartesi Üst',
+      exercises: [],
+    });
+    const routineNew = queries.createRoutine({
+      profile_id: profile.id,
+      title: 'Yeni Rutin',
+      exercises: [],
+    });
+
+    queries.createWorkout({
+      profile_id: profile.id,
+      routine_id: routineThursday.id,
+      title: 'Perşembe',
+      start_time: '2026-03-05T10:00:00.000Z',
+      end_time: '2026-03-05T10:45:00.000Z',
+      exercises: [
+        {
+          exercise_template_id: exerciseA.id,
+          sets: [{ type: 'normal', weight_kg: 22, reps: 10, completed: true }],
+        },
+      ],
+    });
+
+    queries.createWorkout({
+      profile_id: profile.id,
+      routine_id: routineSaturday.id,
+      title: 'Cumartesi',
+      start_time: '2026-03-07T10:00:00.000Z',
+      end_time: '2026-03-07T10:45:00.000Z',
+      exercises: [
+        {
+          exercise_template_id: exerciseA.id,
+          sets: [{ type: 'normal', weight_kg: 17, reps: 12, completed: true }],
+        },
+        {
+          exercise_template_id: exerciseB.id,
+          sets: [{ type: 'normal', weight_kg: 40, reps: 8, completed: true }],
+        },
+      ],
+    });
+
+    const thursdayPrev = queries.getPreviousSetsForExercises(
+      profile.id,
+      [exerciseA.id, exerciseB.id],
+      routineThursday.id
+    );
+    expect(thursdayPrev[exerciseA.id][0]).toMatchObject({ weight_kg: 22, reps: 10 });
+    expect(thursdayPrev[exerciseB.id][0]).toMatchObject({ weight_kg: 40, reps: 8 });
+
+    const newRoutinePrev = queries.getPreviousSetsForExercises(
+      profile.id,
+      [exerciseA.id],
+      routineNew.id
+    );
+    expect(newRoutinePrev[exerciseA.id][0]).toMatchObject({ weight_kg: 17, reps: 12 });
+
+    const generalPrev = queries.getPreviousSetsForExercises(profile.id, [exerciseA.id]);
+    expect(generalPrev[exerciseA.id][0]).toMatchObject({ weight_kg: 17, reps: 12 });
+  });
+});

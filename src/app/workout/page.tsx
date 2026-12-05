@@ -122,8 +122,11 @@ export default function ActiveWorkoutPage() {
 
   useEffect(() => {
     if (!draft?.profile_id || !draftExerciseIdsKey) return;
+    const routineParam = draft.routine_id
+      ? `&routineId=${encodeURIComponent(draft.routine_id)}`
+      : '';
     apiFetch(
-      `/api/previous-sets?profileId=${encodeURIComponent(draft.profile_id)}&exerciseIds=${encodeURIComponent(draftExerciseIdsKey)}`,
+      `/api/previous-sets?profileId=${encodeURIComponent(draft.profile_id)}&exerciseIds=${encodeURIComponent(draftExerciseIdsKey)}${routineParam}`,
       { cache: 'no-store' }
     )
       .then((r) => r.json())
@@ -293,8 +296,11 @@ export default function ActiveWorkoutPage() {
     const ids = picked.map((p) => p.id).join(',');
     let prevMap: Record<string, WorkoutSet[]> = {};
     try {
+      const routineParam = draft.routine_id
+        ? `&routineId=${encodeURIComponent(draft.routine_id)}`
+        : '';
       const res = await apiFetch(
-        `/api/previous-sets?profileId=${encodeURIComponent(draft.profile_id)}&exerciseIds=${encodeURIComponent(ids)}`
+        `/api/previous-sets?profileId=${encodeURIComponent(draft.profile_id)}&exerciseIds=${encodeURIComponent(ids)}${routineParam}`
       );
       const data = await res.json();
       prevMap = data.previousSets || {};

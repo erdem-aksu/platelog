@@ -125,3 +125,71 @@ describe('browser weekly nutrition report', () => {
     );
   });
 });
+
+describe('browser previous sets by routine', () => {
+  beforeEach(async () => {
+    await resetBrowserDbToClean();
+  });
+
+  it('prefers sets from the same routine and falls back to overall latest', async () => {
+    const { data: profileData } = await requestJson('/api/profiles');
+    const profileId = profileData.profiles[0].id as string;
+    const { data: exAData } = await requestJson('/api/exercises', 'POST', { title: 'Curl' });
+    const { data: exBData } = await requestJson('/api/exercises', 'POST', { title: 'Row' });
+    const exAId = exAData.exercise.id as string;
+    const exBId = exBData.exercise.id as string;
+
+    const { data: r1 } = await requestJson('/api/routines', 'POST', {
+      profile_id: profileId,
+      title: 'Rutin 1',
+      exercises: [],
+    });
+    const { data: r2 } = await requestJson('/api/routines', 'POST', {
+      profile_id: profileId,
+      title: 'Rutin 2',
+      exercises: [],
+    });
+
+    await requestJson('/api/workouts', 'POST', {
+      profile_id: profileId,
+      routine_id: r1.routine.id,
+      title: 'W1',
+      start_time: '2026-03-05T10:00:00.000Z',
+      end_time: '2026-03-05T10:45:00.000Z',
+      exercises: [
+        {
+          exercise_template_id: exAId,
+          sets: [{ type: 'normal', weight_kg: 22, reps: 10, completed: true }],
+        },
+      ],
+    });
+    await requestJson('/api/workouts', 'POST', {
+      profile_id: profileId,
+      routine_id: r2.routine.id,
+      title: 'W2',
+      start_time: '2026-03-07T10:00:00.000Z',
+      end_time: '2026-03-07T10:45:00.000Z',
+      exercises: [
+        {
+          exercise_template_id: exAId,
+          sets: [{ type: 'normal', weight_kg: 17, reps: 12, completed: true }],
+        },
+        {
+          exercise_template_id: exBId,
+          sets: [{ type: 'normal', weight_kg: 40, reps: 8, completed: true }],
+        },
+      ],
+    });
+
+    const { data: prevR1 } = await requestJson(
+      `/api/previous-sets?profileId=${profileId}&exerciseIds=${exAId},${exBId}&routineId=${r1.routine.id}`
+    );
+    expect(prevR1.previousSets[exAId][0]).toMatchObject({ weight_kg: 22, reps: 10 });
+    expect(prevR1.previousSets[exBId][0]).toMatchObject({ weight_kg: 40, reps: 8 });
+
+    const { data: prevGeneral } = await requestJson(
+      `/api/previous-sets?profileId=${profileId}&exerciseIds=${exAId}`
+    );
+    expect(prevGeneral.previousSets[exAId][0]).toMatchObject({ weight_kg: 17, reps: 12 });
+  });
+});

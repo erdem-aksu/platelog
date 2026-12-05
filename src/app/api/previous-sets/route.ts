@@ -6,13 +6,14 @@ export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const profileId = resolveProfileId(url.searchParams.get('profileId'));
+    const routineId = url.searchParams.get('routineId')?.trim() || null;
     const rawIds = url.searchParams.get('exerciseIds') || '';
     const exerciseIds = rawIds
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const previousSets = getPreviousSetsForExercises(profileId, exerciseIds);
+    const previousSets = getPreviousSetsForExercises(profileId, exerciseIds, routineId);
     const prs = getExercisePRs(profileId, exerciseIds);
     return NextResponse.json({ previousSets, prs });
   } catch (err) {
