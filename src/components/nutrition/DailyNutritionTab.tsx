@@ -29,6 +29,7 @@ import {
   shiftDateKey,
 } from '@/lib/nutrition';
 import { useDialog } from '@/components/DialogProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { DailyNutritionSkeleton } from '@/components/Skeleton';
 import { FoodPickerModal } from './FoodPickerModal';
 import type { DailyNutritionResponse, MealType, NutritionLogEntry } from '@/lib/types';
@@ -860,8 +861,8 @@ export function DailyNutritionTab({
 
       {/* Inline Entry Edit Modal */}
       {editingEntry && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
-          <div className="w-full max-w-sm rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
+        <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+          <div className="max-h-[92%] w-full max-w-sm overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="truncate pr-2 text-sm font-semibold text-fg">
                 {editingEntry.brand ? `${editingEntry.brand} · ` : ''}
@@ -919,17 +920,17 @@ export function DailyNutritionTab({
               </div>
             </form>
           </div>
-        </div>
+        </ViewportPortal>
       )}
 
       {/* Manual Calorie Burn Modal */}
       {burnModalOpen && (
-        <div
+        <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
           onClick={() => setBurnModalOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl space-y-3"
+            className="max-h-[92%] w-full max-w-sm overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -1035,7 +1036,7 @@ export function DailyNutritionTab({
               </div>
             </form>
           </div>
-        </div>
+        </ViewportPortal>
       )}
 
       {/* Interactive Calendar Modal */}
@@ -1055,12 +1056,12 @@ export function DailyNutritionTab({
         while (cells.length % 7 !== 0) cells.push(null);
 
         return (
-          <div
+          <ViewportPortal
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
             onClick={() => setCalendarOpen(false)}
           >
             <div
-              className="w-full max-w-sm rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl space-y-3"
+              className="max-h-[92%] w-full max-w-sm overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl space-y-3"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
@@ -1151,7 +1152,7 @@ export function DailyNutritionTab({
                 </button>
               </div>
             </div>
-          </div>
+          </ViewportPortal>
         );
       })()}
     </div>

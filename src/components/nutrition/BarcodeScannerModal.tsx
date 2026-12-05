@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Search, X } from 'lucide-react';
+import { ViewportPortal } from '@/components/ViewportPortal';
 
 interface BarcodeScannerModalProps {
   open: boolean;
@@ -130,8 +131,8 @@ export function BarcodeScannerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4">
-      <div className="w-full max-w-md rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
+    <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4">
+      <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Camera className="h-4 w-4 text-accent-text" />
@@ -196,6 +197,6 @@ export function BarcodeScannerModal({
           </p>
         </form>
       </div>
-    </div>
+    </ViewportPortal>
   );
 }

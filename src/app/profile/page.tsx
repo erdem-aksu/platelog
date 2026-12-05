@@ -16,6 +16,7 @@ import {
   Sun,
   TrendingUp,
   Upload,
+  User,
   UserCheck,
 } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
@@ -309,13 +310,18 @@ export default function ProfilePage() {
 
   return (
     <div className="px-4 pt-4 space-y-5">
-      <header>
-        <h1 className="text-xl font-extrabold text-fg">Profil & Sistem</h1>
-        <p className="text-xs text-muted">
-          {IS_BROWSER_STORAGE
-            ? 'Sporcu değiştir, tema seç, ilerleme analizi ve yerel veri yönetimi'
-            : 'Sporcu değiştir, tema seç, ilerleme analizi ve LAN bağlantısı'}
-        </p>
+      <header className="flex items-center gap-2.5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+          <User className="h-5 w-5" />
+        </div>
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-fg">Profil & Sistem</h1>
+          <p className="text-xs text-muted">
+            {IS_BROWSER_STORAGE
+              ? 'Sporcu değiştir, tema seç, ilerleme analizi ve yerel veri yönetimi'
+              : 'Sporcu değiştir, tema seç, ilerleme analizi ve LAN bağlantısı'}
+          </p>
+        </div>
       </header>
 
       {/* Profiles Card */}

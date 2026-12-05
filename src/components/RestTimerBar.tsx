@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Minus, Plus, Timer, X } from 'lucide-react';
 import { formatDurationSeconds } from '@/lib/labels';
+import { useVisibleViewport } from '@/lib/use-visible-viewport';
 
 interface RestTimerBarProps {
   endsAt: number | null;
@@ -141,9 +143,15 @@ export function RestTimerBar({
   onDismiss,
 }: RestTimerBarProps) {
   const [remaining, setRemaining] = useState<number>(0);
+  const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+  const { keyboardInset } = useVisibleViewport();
   const finishedRef = useRef(false);
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
 
   useEffect(() => {
     if (!endsAt) {
@@ -195,14 +203,17 @@ export function RestTimerBar({
     return () => window.clearTimeout(dismissTimer);
   }, [endsAt, remaining]);
 
-  if (!endsAt) return null;
+  if (!endsAt || !portalRoot) return null;
 
   const safeTotal = Math.max(1, totalSeconds);
   const progress = remaining > 0 ? Math.min(100, Math.max(0, (remaining / safeTotal) * 100)) : 0;
   const isFinished = remaining <= 0;
 
-  return (
-    <div className="fixed bottom-4 left-3 right-3 z-50 mx-auto max-w-lg">
+  return createPortal(
+    <div
+      className="fixed left-3 right-3 z-50 mx-auto max-w-lg"
+      style={{ bottom: `calc(1rem + ${keyboardInset}px)` }}
+    >
       <div
         className={`overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-md transition-colors ${
           isFinished
@@ -271,6 +282,7 @@ export function RestTimerBar({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    portalRoot
   );
 }

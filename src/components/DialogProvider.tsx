@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { ViewportPortal } from '@/components/ViewportPortal';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -146,7 +147,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
 
       {/* Confirmation Modal */}
       {confirmState && (
-        <div
+        <ViewportPortal
           className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => handleConfirmResult(false)}
           role="dialog"
@@ -154,7 +155,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
           aria-labelledby="platelog-confirm-title"
         >
           <div
-            className="w-full max-w-md rounded-t-3xl border border-line bg-card p-5 space-y-4 shadow-2xl sm:rounded-3xl"
+            className="max-h-[90%] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-card p-5 space-y-4 shadow-2xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
@@ -202,7 +203,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </div>
-        </div>
+        </ViewportPortal>
       )}
     </DialogContext.Provider>
   );

@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDialog } from '@/components/DialogProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import {
   EQUIPMENT_LABELS,
   EXERCISE_TYPE_LABELS,
@@ -434,14 +435,15 @@ export function ExerciseDetailModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-card sm:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
+    <>
+      <ViewportPortal
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+        onClick={onClose}
       >
+        <div
+          className="flex max-h-[92%] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-card sm:rounded-3xl"
+          onClick={(e) => e.stopPropagation()}
+        >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div className="min-w-0 pr-3">
             <h2 className="truncate text-lg font-bold text-fg">
@@ -1086,9 +1088,10 @@ export function ExerciseDetailModal({
           ) : null}
         </div>
       </div>
+      </ViewportPortal>
       {thumbnailPickerOpen && exercise?.video_url && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-line bg-card p-4 shadow-xl">
+        <ViewportPortal className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
+          <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-card p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold text-fg">Videodan küçük resim seç</h3>
               <button
@@ -1106,7 +1109,7 @@ export function ExerciseDetailModal({
               controls
               playsInline
               preload="metadata"
-              className="max-h-[55vh] w-full rounded-xl bg-black"
+              className="max-h-[55%] w-full rounded-xl bg-black"
             />
             <button
               type="button"
@@ -1117,8 +1120,8 @@ export function ExerciseDetailModal({
               {uploadingImage ? 'Kaydediliyor...' : 'Bu Kareyi Kullan'}
             </button>
           </div>
-        </div>
+        </ViewportPortal>
       )}
-    </div>
+    </>
   );
 }

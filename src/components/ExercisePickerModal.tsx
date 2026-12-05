@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Dumbbell, ImagePlus, Plus, Search, Video, X } from 'lucide-react';
 import { useDialog } from '@/components/DialogProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { EQUIPMENT_LABELS, MUSCLE_LABELS, equipmentLabel, muscleLabel } from '@/lib/labels';
 import type { ExerciseTemplate } from '@/lib/types';
 import { apiFetch, IS_BROWSER_STORAGE } from '@/lib/api-client';
@@ -186,7 +187,7 @@ export function ExercisePickerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-app text-fg">
+    <ViewportPortal className="fixed inset-0 z-50 flex flex-col bg-app text-fg">
       <div className="flex items-center justify-between border-b border-line bg-card px-4 py-3">
         <button
           type="button"
@@ -447,7 +448,7 @@ export function ExercisePickerModal({
           </div>
 
           {multi && selectedIds.length > 0 && (
-            <div className="fixed bottom-4 left-4 right-4 mx-auto max-w-lg">
+            <div className="absolute bottom-4 left-4 right-4 mx-auto max-w-lg">
               <button
                 type="button"
                 onClick={handleConfirm}
@@ -459,6 +460,6 @@ export function ExercisePickerModal({
           )}
         </>
       )}
-    </div>
+    </ViewportPortal>
   );
 }

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { useDialog } from '@/components/DialogProvider';
 import { ExercisePickerModal } from '@/components/ExercisePickerModal';
 import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
@@ -836,6 +837,7 @@ export default function ActiveWorkoutPage() {
       <div className="px-4 pt-4 space-y-2">
         <input
           type="text"
+          autoComplete="off"
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           className="w-full bg-transparent text-lg font-extrabold text-fg outline-none"
@@ -1137,6 +1139,7 @@ export default function ActiveWorkoutPage() {
                           <>
                             <input
                               type="number"
+                              autoComplete="off"
                               step="0.25"
                               inputMode="decimal"
                               value={s.weight_kg}
@@ -1148,6 +1151,7 @@ export default function ActiveWorkoutPage() {
                             />
                             <input
                               type="number"
+                              autoComplete="off"
                               inputMode="numeric"
                               value={s.reps}
                               onChange={(e) => updateSet(exIdx, setIdx, { reps: e.target.value })}
@@ -1160,6 +1164,7 @@ export default function ActiveWorkoutPage() {
                         {mode === 'reps_only' && (
                           <input
                             type="number"
+                            autoComplete="off"
                             inputMode="numeric"
                             value={s.reps}
                             onChange={(e) => updateSet(exIdx, setIdx, { reps: e.target.value })}
@@ -1171,6 +1176,7 @@ export default function ActiveWorkoutPage() {
                         {mode === 'duration' && (
                           <input
                             type="number"
+                            autoComplete="off"
                             inputMode="numeric"
                             value={s.duration_seconds}
                             onChange={(e) =>
@@ -1185,6 +1191,7 @@ export default function ActiveWorkoutPage() {
                           <>
                             <input
                               type="number"
+                              autoComplete="off"
                               inputMode="decimal"
                               value={s.distance_meters}
                               onChange={(e) =>
@@ -1195,6 +1202,7 @@ export default function ActiveWorkoutPage() {
                             />
                             <input
                               type="number"
+                              autoComplete="off"
                               inputMode="numeric"
                               value={s.duration_seconds}
                               onChange={(e) =>
@@ -1310,12 +1318,12 @@ export default function ActiveWorkoutPage() {
       />
 
       {finishModalOpen && (
-        <div
+        <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setFinishModalOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-t-3xl border border-line bg-card p-5 space-y-4 sm:rounded-3xl"
+            className="max-h-[calc(100%-1rem)] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card p-5 space-y-4 sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -1366,6 +1374,7 @@ export default function ActiveWorkoutPage() {
                 <label className="mb-1 block text-xs font-medium text-muted">Başlık</label>
                 <input
                   type="text"
+                  autoComplete="off"
                   value={draft.title}
                   onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                   className="w-full rounded-xl border border-line bg-input px-3 py-2.5 text-sm font-semibold text-fg outline-none"
@@ -1392,6 +1401,7 @@ export default function ActiveWorkoutPage() {
                 </div>
                 <input
                   type="number"
+                  autoComplete="off"
                   min="0"
                   max="10000"
                   inputMode="numeric"
@@ -1449,7 +1459,7 @@ export default function ActiveWorkoutPage() {
               {saving ? 'Kaydediliyor...' : 'Antrenmanı Kaydet'}
             </button>
           </div>
-        </div>
+        </ViewportPortal>
       )}
     </div>
   );

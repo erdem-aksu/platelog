@@ -25,10 +25,8 @@ type NutritionTabKey = 'daily' | 'weight' | 'report' | 'foods';
 
 export default function NutritionPage() {
   const {
-    profiles,
     activeProfileId,
     activeProfile,
-    setActiveProfileId,
     setProfileNutritionGoals,
     loadingProfiles,
   } = useProfile();
@@ -52,44 +50,37 @@ export default function NutritionPage() {
       {/* Header */}
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
             <Utensils className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-fg">Beslenme & Kilo</h1>
-            <p className="text-[11px] text-muted">Günlük kalori, makro, su ve tartı takibi</p>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">Beslenme & Kilo</h1>
+            <p className="text-xs text-muted">Günlük kalori, makro, su ve tartı takibi</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {loadingProfiles ? (
-            <ProfilePillSkeleton />
-          ) : (
-            profiles.length > 1 && (
-              <select
-                value={activeProfileId}
-                onChange={(e) => setActiveProfileId(e.target.value)}
-                className="rounded-xl border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-fg"
-                aria-label="Aktif profil"
-              >
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            )
-          )}
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setGoalsOpen(true)}
             disabled={loadingProfiles || !activeProfile}
-            className="rounded-xl border border-line bg-card p-2 text-fg-secondary hover:border-strong hover:text-fg disabled:opacity-50"
+            className="rounded-full border border-line bg-card p-2 text-fg-secondary hover:border-strong hover:text-fg disabled:opacity-50"
             aria-label="Beslenme hedefleri"
             title="Hedefler & TDEE Hesaplayıcı"
           >
             <SlidersHorizontal className="h-4 w-4" />
           </button>
+          {loadingProfiles ? (
+            <ProfilePillSkeleton />
+          ) : activeProfile ? (
+            <div
+              className="max-w-24 truncate rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-fg"
+              title={activeProfile.name}
+              aria-label={`Aktif profil: ${activeProfile.name}`}
+            >
+              {activeProfile.name}
+            </div>
+          ) : null}
         </div>
       </header>
 

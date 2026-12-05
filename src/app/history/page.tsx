@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, Clock, Dumbbell, Flame, Weight } from 'lucide-react';
+import { Calendar, Clock, Dumbbell, Flame, History, Weight } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { HistoryListSkeleton, Skeleton } from '@/components/Skeleton';
 import { formatKg, formatTurkishDate, formatWorkoutDuration } from '@/lib/labels';
@@ -89,15 +89,20 @@ export default function HistoryPage() {
   return (
     <div className="px-4 pt-4 space-y-4">
       <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-fg">Geçmiş</h1>
-          {loadingProfiles || loadedProfileId !== activeProfileId ? (
-            <Skeleton className="mt-1 h-3.5 w-36" />
-          ) : (
-            <p className="text-xs text-muted">
-              {activeProfile?.name || 'Profil'} • Toplam {total} antrenman
-            </p>
-          )}
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+            <History className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">Geçmiş</h1>
+            {loadingProfiles || loadedProfileId !== activeProfileId ? (
+              <Skeleton className="mt-1 h-3.5 w-36" />
+            ) : (
+              <p className="text-xs text-muted">
+                {activeProfile?.name || 'Profil'} • Toplam {total} antrenman
+              </p>
+            )}
+          </div>
         </div>
       </header>
 

@@ -22,6 +22,7 @@ import {
   calculateFoodMacros,
 } from '@/lib/nutrition';
 import { useDialog } from '@/components/DialogProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import type {
   ExternalFoodCandidate,
@@ -465,8 +466,8 @@ export function FoodPickerModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
-        <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-card shadow-xl sm:rounded-2xl">
+      <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+        <div className="flex max-h-[92%] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-card shadow-xl sm:rounded-2xl">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <div className="flex items-center gap-2">
@@ -1192,7 +1193,7 @@ export function FoodPickerModal({
             </>
           )}
         </div>
-      </div>
+      </ViewportPortal>
 
       <BarcodeScannerModal
         open={scannerOpen}

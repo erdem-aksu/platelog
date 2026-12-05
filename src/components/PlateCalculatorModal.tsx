@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Disc, Info, Layers, X } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { formatKg } from '@/lib/labels';
 import {
   DEFAULT_BAR_INVENTORY,
@@ -89,12 +90,12 @@ export function PlateCalculatorModal({
   if (!open) return null;
 
   return (
-    <div
+    <ViewportPortal
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-card sm:rounded-3xl"
+        className="flex max-h-[90%] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-card sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
@@ -447,6 +448,6 @@ export function PlateCalculatorModal({
           )}
         </div>
       </div>
-    </div>
+    </ViewportPortal>
   );
 }

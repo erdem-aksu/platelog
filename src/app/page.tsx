@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { useDialog } from '@/components/DialogProvider';
 import { RoutineHeatmapCard } from '@/components/RoutineHeatmapCard';
 import { ExercisePlateStrip } from '@/components/ExercisePlateStrip';
@@ -36,9 +37,8 @@ export default function HomePage() {
   const router = useRouter();
   const { confirm, toast } = useDialog();
   const {
-    profiles,
     activeProfileId,
-    setActiveProfileId,
+    activeProfile,
     activeDraft,
     saveDraft,
     loadingProfiles,
@@ -262,9 +262,14 @@ export default function HomePage() {
   return (
     <div className="px-4 pt-4 space-y-5">
       <header className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-fg">Antrenman</h1>
-          <p className="text-xs text-muted">Rutin seç veya boş antrenman başlat</p>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+            <Dumbbell className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">Antrenman</h1>
+            <p className="text-xs text-muted">Rutin seç veya boş antrenman başlat</p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -279,30 +284,20 @@ export default function HomePage() {
 
           {loadingProfiles ? (
             <ProfilePillSkeleton />
-          ) : (
-            <div className="flex items-center gap-1 rounded-full border border-line bg-card p-1">
-              {profiles.map((p) => {
-                const active = p.id === activeProfileId;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setActiveProfileId(p.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                      active ? 'bg-accent text-white' : 'text-muted hover:text-fg'
-                    }`}
-                  >
-                    {p.name}
-                  </button>
-                );
-              })}
+          ) : activeProfile ? (
+            <div
+              className="max-w-24 truncate rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-fg"
+              title={activeProfile.name}
+              aria-label={`Aktif profil: ${activeProfile.name}`}
+            >
+              {activeProfile.name}
             </div>
-          )}
+          ) : null}
         </div>
       </header>
 
       {activeDraft && (
-        <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-2xl border border-accent/40 bg-accent-soft p-4 shadow-xl">
+        <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-2xl border border-accent/40 bg-card p-4 shadow-xl">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-wider text-accent-text">
@@ -507,12 +502,12 @@ export default function HomePage() {
       </section>
 
       {summaryRoutine && (
-        <div
+        <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
           onClick={() => setSummaryRoutine(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-app p-4 space-y-4 sm:rounded-3xl"
+            className="max-h-[90%] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-app p-4 space-y-4 sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
@@ -599,7 +594,7 @@ export default function HomePage() {
               </button>
             </div>
           </div>
-        </div>
+        </ViewportPortal>
       )}
 
       <PlateCalculatorModal

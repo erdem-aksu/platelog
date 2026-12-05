@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChefHat, Plus, Search, Trash2, X } from 'lucide-react';
 import { aggregateRecipeMacros, calculateFoodMacros } from '@/lib/nutrition';
 import { useDialog } from '@/components/DialogProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import type { FoodItem, RecipeFoodItem, RecipeIngredientItem } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 
@@ -154,8 +155,8 @@ export function RecipeBuilderModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
+    <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+      <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ChefHat className="h-5 w-5 text-accent-text" />
@@ -373,6 +374,6 @@ export function RecipeBuilderModal({
           </div>
         </form>
       </div>
-    </div>
+    </ViewportPortal>
   );
 }

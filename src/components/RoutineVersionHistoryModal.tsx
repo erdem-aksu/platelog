@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { History, RotateCcw, X } from 'lucide-react';
 import { useDialog } from './DialogProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { apiFetch } from '@/lib/api-client';
 import { formatTurkishDate } from '@/lib/labels';
 import type { RoutineVersionSummary } from '@/lib/queries';
@@ -74,8 +75,8 @@ export function RoutineVersionHistoryModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
-      <div className="flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl border border-line bg-card shadow-xl sm:rounded-2xl">
+    <ViewportPortal className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+      <div className="flex max-h-[85%] w-full max-w-md flex-col rounded-t-2xl border border-line bg-card shadow-xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-accent-text" />
@@ -125,6 +126,6 @@ export function RoutineVersionHistoryModal({
           )}
         </div>
       </div>
-    </div>
+    </ViewportPortal>
   );
 }

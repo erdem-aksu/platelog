@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Dumbbell, ImagePlus, Plus, Search, Video, X } from 'lucide-react';
+import { Archive, Dumbbell, ImagePlus, Library, Plus, Search, Video, X } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import { useDialog } from '@/components/DialogProvider';
 import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
 import { ExerciseListSkeleton, Skeleton } from '@/components/Skeleton';
@@ -171,17 +172,22 @@ export default function ExercisesPage() {
   return (
     <div className="px-4 pt-4 space-y-4">
       <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-fg">Hareket Kütüphanesi</h1>
-          {loading ? (
-            <Skeleton className="mt-1 h-3.5 w-28" />
-          ) : (
-            <p className="text-xs text-muted">
-              {showArchived
-                ? `${filtered.length} arşivli hareket`
-                : `${filtered.length} / ${activeCount} hareket`}
-            </p>
-          )}
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+            <Library className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">Hareket Kütüphanesi</h1>
+            {loading ? (
+              <Skeleton className="mt-1 h-3.5 w-28" />
+            ) : (
+              <p className="text-xs text-muted">
+                {showArchived
+                  ? `${filtered.length} arşivli hareket`
+                  : `${filtered.length} / ${activeCount} hareket`}
+              </p>
+            )}
+          </div>
         </div>
         <button
           type="button"
@@ -323,14 +329,14 @@ export default function ExercisesPage() {
       />
 
       {createOpen && (
-        <div
+        <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
           onClick={() => setCreateOpen(false)}
         >
           <form
             onSubmit={handleCreate}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-t-3xl border border-line bg-card p-5 space-y-3 sm:rounded-3xl"
+            className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card p-5 space-y-3 sm:rounded-3xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-fg">Yeni Özel Hareket</h2>
@@ -481,7 +487,7 @@ export default function ExercisesPage() {
               {creating ? 'Oluşturuluyor...' : 'Hareketi Oluştur'}
             </button>
           </form>
-        </div>
+        </ViewportPortal>
       )}
     </div>
   );

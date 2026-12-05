@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Target, X } from 'lucide-react';
+import { ViewportPortal } from '@/components/ViewportPortal';
 import {
   ACTIVITY_LABELS,
   GOAL_MODE_LABELS,
@@ -188,8 +189,8 @@ export function NutritionGoalsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
+    <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+      <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Target className="h-5 w-5 text-accent-text" />
@@ -521,6 +522,6 @@ export function NutritionGoalsModal({
           </div>
         </form>
       </div>
-    </div>
+    </ViewportPortal>
   );
 }
