@@ -161,6 +161,60 @@ export function NutritionReportTab({
             </div>
           </section>
 
+          <section className="grid grid-cols-2 gap-2">
+            {(() => {
+              const deficit = report.total_deficit_calories;
+              const weightChange = report.estimated_weight_change_kg;
+              const deficitLabel =
+                deficit === null
+                  ? '—'
+                  : deficit >= 0
+                    ? `${formatNumber(deficit)} kcal`
+                    : `+${formatNumber(Math.abs(deficit))} kcal`;
+              const weightLabel =
+                deficit === null || weightChange === null
+                  ? '—'
+                  : deficit > 0
+                    ? `≈ ${weightChange.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`
+                    : weightChange < 0
+                      ? `≈ +${Math.abs(weightChange).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`
+                      : '≈ 0 kg';
+              return (
+                <>
+                  <div className="rounded-2xl border border-line bg-card p-3">
+                    <div className="text-[11px] text-muted">Haftalık yakılan kalori</div>
+                    <div className="mt-1 text-xl font-bold text-emerald-500">
+                      {report.total_burned_calories === null
+                        ? '—'
+                        : `${formatNumber(report.total_burned_calories)} kcal`}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-muted">
+                      Antrenman ve aktivite kayıtları · Alınan:{' '}
+                      {report.total_intake_calories === null
+                        ? '—'
+                        : `${formatNumber(report.total_intake_calories)} kcal`}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-line bg-card p-3">
+                    <div className="text-[11px] text-muted">
+                      Haftalık kalori {deficit !== null && deficit < 0 ? 'fazlası' : 'açığı'}
+                    </div>
+                    <div
+                      className={`mt-1 text-xl font-bold ${
+                        deficit === null || deficit >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                      }`}
+                    >
+                      {deficitLabel}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-muted">
+                      {weightLabel} · 7.700 kcal ≈ 1 kg
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </section>
+
           <section className="rounded-2xl border border-line bg-card p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-fg">Günlük kalori ve makro dağılımı</h3>
@@ -208,7 +262,7 @@ export function NutritionReportTab({
                         const carbsShare = macroKcal > 0 ? (day.carbs_g * 4 * 100) / macroKcal : 0;
                         const fatShare = macroKcal > 0 ? (day.fat_g * 9 * 100) / macroKcal : 0;
                         const barHeight = (day.calories / chartMaximum) * 100;
-                        const tooltip = `${WEEKDAY_LABELS[index]} ${day.date_key}: ${formatNumber(day.calories)} kcal · P ${formatNumber(day.protein_g)}g · K ${formatNumber(day.carbs_g)}g · Y ${formatNumber(day.fat_g)}g`;
+                        const tooltip = `${WEEKDAY_LABELS[index]} ${day.date_key}: ${formatNumber(day.calories)} kcal · P ${formatNumber(day.protein_g)}g · K ${formatNumber(day.carbs_g)}g · Y ${formatNumber(day.fat_g)}g${day.burned_calories > 0 ? ` · Yakılan ${formatNumber(day.burned_calories)} kcal` : ''}`;
 
                         return (
                           <div key={day.date_key} className="relative h-full min-w-0" title={tooltip}>
@@ -267,23 +321,42 @@ export function NutritionReportTab({
             </div>
 
             <div className="mt-3 overflow-hidden rounded-xl border border-line">
-              <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] gap-1 bg-subtle px-2 py-2 text-[10px] font-semibold text-muted">
+              <div className="grid grid-cols-[minmax(0,1.2fr)_repeat(6,minmax(0,1fr))] gap-1 bg-subtle px-2 py-2 text-[10px] font-semibold text-muted">
                 <span>Gün</span>
                 <span className="text-right">kcal</span>
                 <span className="text-right text-blue-500">P (g)</span>
                 <span className="text-right text-amber-500">K (g)</span>
                 <span className="text-right text-rose-500">Y (g)</span>
+                <span className="text-right text-emerald-500">Yakılan</span>
+                <span className="text-right">Net</span>
               </div>
               {report.days.map((day, index) => (
                 <div
                   key={day.date_key}
-                  className="grid grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] gap-1 border-t border-line px-2 py-2 text-[10px] text-fg"
+                  className="grid grid-cols-[minmax(0,1.2fr)_repeat(6,minmax(0,1fr))] gap-1 border-t border-line px-2 py-2 text-[10px] text-fg"
                 >
                   <span>{`${WEEKDAY_LABELS[index]} ${day.date_key.slice(-2)}`}</span>
                   <span className="text-right">{day.has_logs ? formatNumber(day.calories) : '—'}</span>
                   <span className="text-right">{day.has_logs ? formatNumber(day.protein_g) : '—'}</span>
                   <span className="text-right">{day.has_logs ? formatNumber(day.carbs_g) : '—'}</span>
                   <span className="text-right">{day.has_logs ? formatNumber(day.fat_g) : '—'}</span>
+                  <span className="text-right text-emerald-500">
+                    {day.burned_calories > 0 ? formatNumber(day.burned_calories) : '—'}
+                  </span>
+                  <span
+                    className={`text-right font-semibold ${
+                      day.net_calories === null || day.net_calories <= 0
+                        ? 'text-fg'
+                        : 'text-rose-500'
+                    }`}
+                    title={
+                      day.burned_calories > 0
+                        ? `Antrenman: ${formatNumber(day.workout_calories)} kcal · Aktivite: ${formatNumber(day.manual_burn_calories)} kcal`
+                        : undefined
+                    }
+                  >
+                    {day.net_calories === null ? '—' : formatNumber(day.net_calories)}
+                  </span>
                 </div>
               ))}
             </div>

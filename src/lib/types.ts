@@ -494,6 +494,10 @@ export interface NutritionReportDay {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  workout_calories: number;
+  manual_burn_calories: number;
+  burned_calories: number;
+  net_calories: number | null;
 }
 
 export interface NutritionWeekReport {
@@ -505,6 +509,10 @@ export interface NutritionWeekReport {
   avg_protein_g: number | null;
   avg_carbs_g: number | null;
   avg_fat_g: number | null;
+  total_intake_calories: number | null;
+  total_burned_calories: number | null;
+  total_deficit_calories: number | null;
+  estimated_weight_change_kg: number | null;
   goals: NutritionGoals;
 }
 

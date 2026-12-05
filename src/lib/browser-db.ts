@@ -285,6 +285,8 @@ function roundTo(val: number, decimals = 1): number {
   return Math.round(val * f) / f;
 }
 
+const KCAL_PER_KG = 7700;
+
 function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -2994,18 +2996,44 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const profileId = resolveProfile(state, sp.get('profileId'));
       const weekStart = getMondayKey(selectedDate);
       const weekEnd = shiftDateKey(weekStart, 6);
+      const manualBurnByDate = new Map<string, number>();
+      for (const b of state.calorieBurnLogs) {
+        if (b.profile_id !== profileId || b.date_key < weekStart || b.date_key > weekEnd) continue;
+        manualBurnByDate.set(b.date_key, (manualBurnByDate.get(b.date_key) ?? 0) + b.calories);
+      }
+      const workoutBurnByDate = new Map<string, number>();
+      for (const w of state.workouts) {
+        if (w.profile_id !== profileId || w.calories_burned === null || w.calories_burned === undefined) {
+          continue;
+        }
+        const localKey = getLocalDateKey(new Date(w.start_time));
+        if (localKey < weekStart || localKey > weekEnd) continue;
+        workoutBurnByDate.set(
+          localKey,
+          (workoutBurnByDate.get(localKey) ?? 0) + Math.round(Number(w.calories_burned))
+        );
+      }
       const days = Array.from({ length: 7 }, (_, index) => {
         const dateKey = shiftDateKey(weekStart, index);
         const entries = state.nutritionLogs.filter(
           (entry) => entry.profile_id === profileId && entry.date_key === dateKey
         );
+        const hasLogs = entries.length > 0;
+        const calories = Math.round(entries.reduce((sum, entry) => sum + entry.calories, 0));
+        const workoutCalories = workoutBurnByDate.get(dateKey) ?? 0;
+        const manualBurnCalories = Math.round(manualBurnByDate.get(dateKey) ?? 0);
+        const burnedCalories = workoutCalories + manualBurnCalories;
         return {
           date_key: dateKey,
-          has_logs: entries.length > 0,
-          calories: Math.round(entries.reduce((sum, entry) => sum + entry.calories, 0)),
+          has_logs: hasLogs,
+          calories,
           protein_g: roundTo(entries.reduce((sum, entry) => sum + entry.protein_g, 0)),
           carbs_g: roundTo(entries.reduce((sum, entry) => sum + entry.carbs_g, 0)),
           fat_g: roundTo(entries.reduce((sum, entry) => sum + entry.fat_g, 0)),
+          workout_calories: workoutCalories,
+          manual_burn_calories: manualBurnCalories,
+          burned_calories: burnedCalories,
+          net_calories: hasLogs ? calories - burnedCalories : null,
         };
       });
       const loggedDays = days.filter((day) => day.has_logs);
@@ -3015,6 +3043,10 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           : field === 'calories'
             ? Math.round(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length)
             : roundTo(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length);
+      const hasLoggedDays = loggedDays.length > 0;
+      const totalIntake = loggedDays.reduce((sum, day) => sum + day.calories, 0);
+      const totalBurned = loggedDays.reduce((sum, day) => sum + day.burned_calories, 0);
+      const totalDeficit = hasLoggedDays ? totalIntake - totalBurned : null;
       const profile = state.profiles.find((item) => item.id === profileId);
       return jsonResponse({
         week_start: weekStart,
@@ -3025,6 +3057,11 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         avg_protein_g: average('protein_g'),
         avg_carbs_g: average('carbs_g'),
         avg_fat_g: average('fat_g'),
+        total_intake_calories: hasLoggedDays ? totalIntake : null,
+        total_burned_calories: hasLoggedDays ? totalBurned : null,
+        total_deficit_calories: totalDeficit,
+        estimated_weight_change_kg:
+          totalDeficit === null ? null : roundTo(totalDeficit / KCAL_PER_KG, 2),
         goals: profile?.nutrition_goals ?? { ...DEFAULT_NUTRITION_GOALS },
       });
     }

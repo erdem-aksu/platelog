@@ -218,6 +218,53 @@ describe('weekly nutrition report', () => {
     expect(report.avg_protein_g).toBe(120);
     expect(report.avg_carbs_g).toBe(130);
     expect(report.avg_fat_g).toBe(50);
+    expect(report.total_intake_calories).toBe(3000);
+    expect(report.total_deficit_calories).toBe(3000);
+  });
+
+  it('includes burned calories and deficit in the weekly report', () => {
+    const profile = queries.createProfile({
+      id: 'nutrition-report-burn-test',
+      name: 'Burn report test',
+    });
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: '2026-03-03',
+      food_name: 'Tuesday meal',
+      calories: 2000,
+    });
+    nutritionQueries.addCalorieBurn({
+      profile_id: profile.id,
+      date_key: '2026-03-03',
+      title: 'Yürüyüş',
+      calories: 300,
+    });
+    queries.createWorkout({
+      profile_id: profile.id,
+      title: 'Baskın gün',
+      calories_burned: 400,
+      start_time: '2026-03-04T10:00:00',
+      end_time: '2026-03-04T11:00:00',
+      exercises: [],
+    });
+
+    const report = nutritionQueries.getNutritionWeekReport(profile.id, '2026-03-05');
+
+    // 2026-03-03 (logged): intake 2000, burned 300 (manual) → net 1700
+    // 2026-03-04 (not logged): workout burn 400 shown but excluded from totals
+    const tuesday = report.days[1];
+    const wednesday = report.days[2];
+    expect(tuesday.burned_calories).toBe(300);
+    expect(tuesday.workout_calories).toBe(0);
+    expect(tuesday.manual_burn_calories).toBe(300);
+    expect(tuesday.net_calories).toBe(1700);
+    expect(wednesday.burned_calories).toBe(400);
+    expect(wednesday.workout_calories).toBe(400);
+    expect(wednesday.net_calories).toBeNull();
+    expect(report.total_intake_calories).toBe(2000);
+    expect(report.total_burned_calories).toBe(300);
+    expect(report.total_deficit_calories).toBe(1700);
+    expect(report.estimated_weight_change_kg).toBe(0.22);
   });
 
   it('returns null averages when the selected week has no logged days', () => {

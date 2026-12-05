@@ -1229,6 +1229,8 @@ export function copyNutritionDayOrMeal(input: {
 
 // ---------------- Weekly Calorie & Weight Correlation ----------------
 
+const KCAL_PER_KG = 7700;
+
 function getMondayKey(dateKey: string): string {
   const d = new Date(`${dateKey}T12:00:00`);
   const day = d.getDay();
@@ -1270,17 +1272,58 @@ export function getNutritionWeekReport(
       },
     ])
   );
+
+  const burnRows = db
+    .prepare(
+      `SELECT date_key, COALESCE(SUM(calories), 0) AS calories
+       FROM calorie_burn_logs
+       WHERE profile_id = ? AND date_key BETWEEN ? AND ?
+       GROUP BY date_key`
+    )
+    .all(resolvedProfileId, weekStart, weekEnd);
+  const manualBurnByDate = new Map(
+    burnRows.map((row) => [String(row.date_key), Math.round(Number(row.calories ?? 0))])
+  );
+
+  const workoutRows = db
+    .prepare(
+      `SELECT start_time, calories_burned
+       FROM workouts
+       WHERE profile_id = ? AND start_time >= ? AND start_time <= ?
+         AND calories_burned IS NOT NULL`
+    )
+    .all(
+      resolvedProfileId,
+      `${shiftDateKey(weekStart, -1)}T00:00:00`,
+      `${shiftDateKey(weekEnd, 2)}T23:59:59`
+    );
+  const workoutBurnByDate = new Map<string, number>();
+  for (const row of workoutRows) {
+    const localKey = getLocalDateKey(new Date(String(row.start_time)));
+    if (localKey < weekStart || localKey > weekEnd) continue;
+    const cals = Math.round(Number(row.calories_burned ?? 0));
+    workoutBurnByDate.set(localKey, (workoutBurnByDate.get(localKey) ?? 0) + cals);
+  }
+
   const days = Array.from({ length: 7 }, (_, index) => {
     const dateKey = shiftDateKey(weekStart, index);
+    const totals = totalsByDate.get(dateKey) ?? {
+      has_logs: false,
+      calories: 0,
+      protein_g: 0,
+      carbs_g: 0,
+      fat_g: 0,
+    };
+    const workoutCalories = workoutBurnByDate.get(dateKey) ?? 0;
+    const manualBurnCalories = manualBurnByDate.get(dateKey) ?? 0;
+    const burnedCalories = workoutCalories + manualBurnCalories;
     return {
       date_key: dateKey,
-      ...(totalsByDate.get(dateKey) ?? {
-        has_logs: false,
-        calories: 0,
-        protein_g: 0,
-        carbs_g: 0,
-        fat_g: 0,
-      }),
+      ...totals,
+      workout_calories: workoutCalories,
+      manual_burn_calories: manualBurnCalories,
+      burned_calories: burnedCalories,
+      net_calories: totals.has_logs ? totals.calories - burnedCalories : null,
     };
   });
   const loggedDays = days.filter((day) => day.has_logs);
@@ -1291,6 +1334,13 @@ export function getNutritionWeekReport(
         ? Math.round(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length)
         : roundTo(loggedDays.reduce((sum, day) => sum + day[field], 0) / loggedDays.length);
 
+  const hasLoggedDays = loggedDays.length > 0;
+  const totalIntake = loggedDays.reduce((sum, day) => sum + day.calories, 0);
+  const totalBurned = loggedDays.reduce((sum, day) => sum + day.burned_calories, 0);
+  const totalDeficit = hasLoggedDays ? totalIntake - totalBurned : null;
+  const estimatedWeightChangeKg =
+    totalDeficit === null ? null : roundTo(totalDeficit / KCAL_PER_KG, 2);
+
   return {
     week_start: weekStart,
     week_end: weekEnd,
@@ -1300,6 +1350,10 @@ export function getNutritionWeekReport(
     avg_protein_g: average('protein_g'),
     avg_carbs_g: average('carbs_g'),
     avg_fat_g: average('fat_g'),
+    total_intake_calories: hasLoggedDays ? totalIntake : null,
+    total_burned_calories: hasLoggedDays ? totalBurned : null,
+    total_deficit_calories: totalDeficit,
+    estimated_weight_change_kg: estimatedWeightChangeKg,
     goals,
   };
 }

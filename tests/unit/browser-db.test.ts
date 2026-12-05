@@ -81,5 +81,42 @@ describe('browser weekly nutrition report', () => {
     expect(report.avg_protein_g).toBe(120);
     expect(report.avg_carbs_g).toBe(130);
     expect(report.avg_fat_g).toBe(50);
+    expect(report.total_intake_calories).toBe(3000);
+    expect(report.total_deficit_calories).toBe(3000);
+  });
+
+  it('includes burned calories and deficit', async () => {
+    const { data: profileData } = await requestJson('/api/profiles');
+    const profileId = profileData.profiles[0].id as string;
+    await requestJson('/api/nutrition/logs', 'POST', {
+      profile_id: profileId,
+      date_key: '2026-03-03',
+      food_name: 'Tuesday meal',
+      calories: 2000,
+    });
+    await requestJson('/api/calorie-burns', 'POST', {
+      profile_id: profileId,
+      date_key: '2026-03-03',
+      title: 'Yürüyüş',
+      calories: 300,
+    });
+    await requestJson('/api/workouts', 'POST', {
+      profile_id: profileId,
+      title: 'Baskın gün',
+      calories_burned: 400,
+      start_time: '2026-03-04T10:00:00',
+      end_time: '2026-03-04T11:00:00',
+      exercises: [],
+    });
+
+    const { data: report } = await requestJson(
+      `/api/nutrition/report?profileId=${profileId}&date=2026-03-05`
+    );
+
+    expect(report.days[1]).toMatchObject({ burned_calories: 300, net_calories: 1700 });
+    expect(report.days[2]).toMatchObject({ workout_calories: 400, net_calories: null });
+    expect(report.total_burned_calories).toBe(300);
+    expect(report.total_deficit_calories).toBe(1700);
+    expect(report.estimated_weight_change_kg).toBe(0.22);
   });
 });
