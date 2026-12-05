@@ -386,6 +386,7 @@ export interface FoodItem {
   updated_at: string;
   last_serving_label?: string | null;
   last_serving_qty?: number | null;
+  last_grams?: number | null;
   use_count?: number;
 }
 

@@ -189,6 +189,13 @@ export function FoodPickerModal({
       setServingQty(food.last_serving_qty && food.last_serving_qty > 0 ? food.last_serving_qty : 1);
       return;
     }
+    if (food.last_grams && food.last_grams > 0) {
+      setServingLabel(`100 ${food.base_unit}`);
+      setServingBaseGrams(100);
+      setServingQty(1);
+      setDirectGrams(String(food.last_grams));
+      return;
+    }
     if (food.servings.length > 0) {
       setServingLabel(food.servings[0].label);
       setServingBaseGrams(food.servings[0].grams);

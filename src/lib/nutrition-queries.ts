@@ -451,7 +451,14 @@ export function getFrequentFoods(profileId?: string, limit = 30): FoodItem[] {
           WHERE nl2.profile_id = ? AND nl2.food_id = f.id
           ORDER BY nl2.logged_at DESC, nl2.id DESC
           LIMIT 1
-        ) AS last_serving_qty
+        ) AS last_serving_qty,
+        (
+          SELECT nl2.grams
+          FROM nutrition_logs nl2
+          WHERE nl2.profile_id = ? AND nl2.food_id = f.id
+          ORDER BY nl2.logged_at DESC, nl2.id DESC
+          LIMIT 1
+        ) AS last_grams
        FROM foods f
        JOIN nutrition_logs nl ON nl.food_id = f.id AND nl.profile_id = ?
        WHERE f.is_archived = 0
@@ -459,7 +466,7 @@ export function getFrequentFoods(profileId?: string, limit = 30): FoodItem[] {
        ORDER BY use_count DESC, last_used_at DESC
        LIMIT ?`
     )
-    .all(pid, pid, pid, limit);
+    .all(pid, pid, pid, pid, limit);
 
   return rows.map((r) => ({
     ...mapFoodRow(r),
@@ -469,6 +476,8 @@ export function getFrequentFoods(profileId?: string, limit = 30): FoodItem[] {
       r.last_serving_qty !== null && r.last_serving_qty !== undefined
         ? Number(r.last_serving_qty)
         : null,
+    last_grams:
+      r.last_grams !== null && r.last_grams !== undefined ? Number(r.last_grams) : null,
   }));
 }
 

@@ -2635,7 +2635,13 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           const limit = Number(sp.get('limit')) || 30;
           const statsMap = new Map<
             string,
-            { count: number; lastAt: string; lastLabel: string | null; lastQty: number | null }
+            {
+              count: number;
+              lastAt: string;
+              lastLabel: string | null;
+              lastQty: number | null;
+              lastGrams: number | null;
+            }
           >();
           for (const l of state.nutritionLogs) {
             if (l.profile_id !== profileId || !l.food_id) continue;
@@ -2646,6 +2652,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
                 lastAt: l.logged_at,
                 lastLabel: l.serving_label,
                 lastQty: l.serving_qty,
+                lastGrams: l.grams,
               });
             } else {
               prev.count++;
@@ -2653,6 +2660,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
                 prev.lastAt = l.logged_at;
                 prev.lastLabel = l.serving_label;
                 prev.lastQty = l.serving_qty;
+                prev.lastGrams = l.grams;
               }
             }
           }
@@ -2665,6 +2673,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
                 use_count: st.count,
                 last_serving_label: st.lastLabel,
                 last_serving_qty: st.lastQty,
+                last_grams: st.lastGrams,
               });
             }
           }
