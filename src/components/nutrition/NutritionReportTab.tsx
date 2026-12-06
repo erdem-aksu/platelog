@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDialog } from '@/components/DialogProvider';
 import { apiFetch } from '@/lib/api-client';
-import { formatTurkishShortDate, getLocalDateKey, shiftDateKey } from '@/lib/nutrition';
+import {
+  DAILY_MOVEMENT_LABELS,
+  formatTurkishShortDate,
+  getLocalDateKey,
+  shiftDateKey,
+} from '@/lib/nutrition';
 import type { NutritionWeekReport } from '@/lib/types';
 
 const WEEKDAY_LABELS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -189,7 +194,11 @@ export function NutritionReportTab({
                         : `${formatNumber(report.total_burned_calories)} kcal`}
                     </div>
                     <div className="mt-0.5 text-[10px] text-muted">
-                      Kayıtlı günlerde BMR + antrenman ve aktivite · Alınan:{' '}
+                      BMR + günlük hareket + kayıtlı egzersiz ·{' '}
+                      {report.calorie_estimate_source === 'weight_trend'
+                        ? 'son 28 günün kilo/beslenme eğilimine göre kalibre'
+                        : `hareket düzeyi tahmini (${DAILY_MOVEMENT_LABELS[report.goals.daily_movement_level]})`}
+                      {' · Alınan: '}
                       {report.total_intake_calories === null
                         ? '—'
                         : `${formatNumber(report.total_intake_calories)} kcal`}
@@ -349,7 +358,7 @@ export function NutritionReportTab({
                         ? 'text-fg'
                         : 'text-rose-500'
                     }`}
-                    title={`BMR: ${formatNumber(day.bmr_calories)} kcal · Antrenman: ${formatNumber(day.workout_calories)} kcal · Aktivite: ${formatNumber(day.manual_burn_calories)} kcal`}
+                    title={`BMR: ${formatNumber(day.bmr_calories)} kcal · Günlük hareket: ${formatNumber(day.movement_calories)} kcal · Antrenman: ${formatNumber(day.workout_calories)} kcal · Aktivite: ${formatNumber(day.manual_burn_calories)} kcal`}
                   >
                     {day.net_calories === null ? '—' : formatNumber(day.net_calories)}
                   </span>

@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DAILY_MOVEMENT_LABELS,
   MEAL_LABELS,
   MEAL_ORDER,
   formatTurkishDateLabel,
@@ -47,8 +48,6 @@ const MEAL_ICONS: Record<MealType, typeof Coffee> = {
   dinner: Moon,
   snack: Apple,
 };
-
-const BURN_BASE_KEY = 'platelog_burn_base_mode';
 
 const QUICK_BURN_PRESETS = [
   { title: 'Bisiklet Sürme', calories: 300, duration: 45 },
@@ -83,33 +82,12 @@ export function DailyNutritionTab({
     return { year: dt.getFullYear(), month: dt.getMonth() };
   });
 
-  const [burnBaseMode, setBurnBaseMode] = useState<'bmr' | 'sedentary'>('bmr');
   const [burnModalOpen, setBurnModalOpen] = useState(false);
   const [burnTitle, setBurnTitle] = useState('');
   const [burnCalories, setBurnCalories] = useState('');
   const [burnDuration, setBurnDuration] = useState('');
   const [burnNotes, setBurnNotes] = useState('');
   const [savingBurn, setSavingBurn] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(BURN_BASE_KEY);
-      if (saved === 'sedentary' || saved === 'bmr') {
-        setBurnBaseMode(saved);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  function selectBurnBaseMode(next: 'bmr' | 'sedentary') {
-    setBurnBaseMode(next);
-    try {
-      window.localStorage.setItem(BURN_BASE_KEY, next);
-    } catch {
-      // ignore
-    }
-  }
 
   function openCalendar() {
     const dt = parseLocalDateKey(dateKey);
@@ -365,6 +343,9 @@ export function DailyNutritionTab({
   const eb = data.energy_balance ?? {
     bmr: 1700,
     sedentary_bmr: 2040,
+    movement_calories: 340,
+    base_burn_calories: 2040,
+    calorie_estimate_source: 'movement_level' as const,
     weight_kg_used: 75,
     has_weight_measurement: false,
     workout_calories: 0,
@@ -372,7 +353,7 @@ export function DailyNutritionTab({
     exercise_calories: 0,
   };
   const burnEntries = data.burn_entries ?? [];
-  const baseBurn = burnBaseMode === 'sedentary' ? eb.sedentary_bmr : eb.bmr;
+  const baseBurn = eb.base_burn_calories;
   const totalBurned = baseBurn + eb.exercise_calories;
   const deficit = Math.round(totalBurned - totals.calories);
   const intakePctOfBurn = Math.min(100, Math.round((totals.calories / Math.max(1, totalBurned)) * 100));
@@ -555,28 +536,6 @@ export function DailyNutritionTab({
             <span className="text-xs font-semibold text-fg">Kalori Dengesi (Alınan / Harcanan)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <div className="flex rounded-lg bg-subtle p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => selectBurnBaseMode('bmr')}
-                className={`rounded-md px-2 py-0.5 font-medium transition-colors ${
-                  burnBaseMode === 'bmr' ? 'bg-card text-fg shadow-xs' : 'text-muted hover:text-fg'
-                }`}
-                title="Bazal Metabolizma Hızı (dinlenme)"
-              >
-                BMR
-              </button>
-              <button
-                type="button"
-                onClick={() => selectBurnBaseMode('sedentary')}
-                className={`rounded-md px-2 py-0.5 font-medium transition-colors ${
-                  burnBaseMode === 'sedentary' ? 'bg-card text-fg shadow-xs' : 'text-muted hover:text-fg'
-                }`}
-                title="Günlük hafif hareket dahil bazal harcama (BMR × 1.2)"
-              >
-                BMR×1.2
-              </button>
-            </div>
             <button
               type="button"
               onClick={() => setBurnModalOpen(true)}
@@ -629,12 +588,18 @@ export function DailyNutritionTab({
               type="button"
               onClick={onOpenGoals}
               className="hover:text-fg text-left"
-              title="Boy, doğum yılı ve cinsiyeti düzenle"
+              title="Boy, doğum yılı, cinsiyet ve günlük hareket düzeyini düzenle"
             >
-              Bazal ({burnBaseMode === 'bmr' ? 'BMR' : 'BMR×1.2'}):{' '}
-              <strong className="text-fg">{baseBurn} kcal</strong> · {eb.weight_kg_used} kg
+              Bazal + günlük hareket:{' '}
+              <strong className="text-fg">{baseBurn} kcal</strong> (BMR {eb.bmr} +{' '}
+              {eb.movement_calories}) · {eb.weight_kg_used} kg
               {!eb.has_weight_measurement && ' (varsayılan)'}
             </button>
+            <span className="text-right">
+              {eb.calorie_estimate_source === 'weight_trend'
+                ? 'Kilo eğilimine göre kalibre'
+                : DAILY_MOVEMENT_LABELS[goals.daily_movement_level]}
+            </span>
             <span>
               Egzersiz: <strong className="text-orange-500">+{eb.exercise_calories} kcal</strong>
               {eb.exercise_calories > 0 && (

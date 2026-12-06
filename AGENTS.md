@@ -23,6 +23,7 @@ Bu belge, **PlateLog** kod tabanında çalışan geliştiriciler ve yapay zeka a
 - `src/lib/plates.ts` — Sınırlı dinamik programlama (bounded DP) tabanlı plaka hesaplama motoru, bar/plaka envanteri ve sabit istasyon algoritması.
 - `src/lib/seed-exercises.ts` — 451 standart egzersiz (Türkçe talimatlı, medya bağımsız).
 - `src/lib/seed-foods.ts` — 196 yerleşik Türkçe besin.
+- `src/lib/nutrition-queries.ts` & `src/lib/browser-db.ts` — Kalori harcama tahmini hem SQLite hem IndexedDB modunda aynı hesaplamayı kullanır; ortak hareket ve kalibrasyon yardımcıları `src/lib/nutrition.ts` içindedir.
 - `src/lib/mcp-server.ts` & `src/app/api/mcp/route.ts` — Self-hosted modda çalışan Streamable HTTP MCP sunucusu (38 araç, opsiyonel `PLATELOG_MCP_TOKEN` Bearer doğrulaması; browser modda aktif değildir).
 - `src/lib/oauth.ts` & `src/app/.well-known/`, `/authorize`, `/register`, `/token`, `/revoke` — Yalnızca `PLATELOG_OAUTH_ISSUER` tanımlı self-hosted kurulumlarda MCP OAuth 2.1; static browser export kapsamı dışındadır.
 - `src/lib/routine-version-diff.ts` & `src/components/RoutineVersionHistoryModal.tsx` — Kayıtlı rutin sürümlerini mevcut rutinle karşılaştırır.

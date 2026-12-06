@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { calculateBmr } from '../../src/lib/nutrition';
+import {
+  calculateBmr,
+  calculateDailyMovementCalories,
+} from '../../src/lib/nutrition';
 
 const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platelog-test-'));
 process.env.GYM_DB_PATH = path.join(testDir, 'gym.db');
@@ -243,6 +246,7 @@ describe('weekly nutrition report', () => {
       age: new Date().getFullYear() - 1995,
       sex: 'male',
     });
+    const movementCalories = calculateDailyMovementCalories(bmr, 'mostly_sitting');
 
     expect(report.week_start).toBe('2026-03-02');
     expect(report.week_end).toBe('2026-03-08');
@@ -256,9 +260,11 @@ describe('weekly nutrition report', () => {
     expect(report.avg_fat_g).toBe(50);
     expect(report.total_intake_calories).toBe(3000);
     expect(report.days[0].bmr_calories).toBe(bmr);
-    expect(report.days[0].net_calories).toBe(1200 - bmr);
-    expect(report.total_burned_calories).toBe(2 * bmr);
-    expect(report.total_deficit_calories).toBe(3000 - 2 * bmr);
+    expect(report.days[0].movement_calories).toBe(movementCalories);
+    expect(report.days[0].net_calories).toBe(1200 - bmr - movementCalories);
+    expect(report.calorie_estimate_source).toBe('movement_level');
+    expect(report.total_burned_calories).toBe(2 * (bmr + movementCalories));
+    expect(report.total_deficit_calories).toBe(3000 - 2 * (bmr + movementCalories));
   });
 
   it('includes burned calories and deficit in the weekly report', () => {
@@ -294,25 +300,95 @@ describe('weekly nutrition report', () => {
       age: new Date().getFullYear() - 1995,
       sex: 'male',
     });
+    const movementCalories = calculateDailyMovementCalories(bmr, 'mostly_sitting');
 
-    // BMR is included in each day's expenditure; unlogged days remain excluded from weekly totals.
+    // Basal and movement expenditure are included; unlogged days remain excluded from weekly totals.
     const tuesday = report.days[1];
     const wednesday = report.days[2];
     expect(tuesday.bmr_calories).toBe(bmr);
-    expect(tuesday.burned_calories).toBe(bmr + 300);
+    expect(tuesday.movement_calories).toBe(movementCalories);
+    expect(tuesday.burned_calories).toBe(bmr + movementCalories + 300);
     expect(tuesday.workout_calories).toBe(0);
     expect(tuesday.manual_burn_calories).toBe(300);
-    expect(tuesday.net_calories).toBe(2000 - bmr - 300);
+    expect(tuesday.net_calories).toBe(2000 - bmr - movementCalories - 300);
     expect(wednesday.bmr_calories).toBe(bmr);
-    expect(wednesday.burned_calories).toBe(bmr + 400);
+    expect(wednesday.burned_calories).toBe(bmr + movementCalories + 400);
     expect(wednesday.workout_calories).toBe(400);
     expect(wednesday.net_calories).toBeNull();
     expect(report.total_intake_calories).toBe(2000);
-    expect(report.total_burned_calories).toBe(bmr + 300);
-    expect(report.total_deficit_calories).toBe(2000 - bmr - 300);
+    expect(report.total_burned_calories).toBe(bmr + movementCalories + 300);
+    expect(report.total_deficit_calories).toBe(2000 - bmr - movementCalories - 300);
     expect(report.estimated_weight_change_kg).toBe(
-      Math.round(((2000 - bmr - 300) / 7700) * 100) / 100
+      Math.round(((2000 - bmr - movementCalories - 300) / 7700) * 100) / 100
     );
+  });
+
+  it('calibrates movement expenditure from intake, activity, and weight trends', () => {
+    const profile = queries.createProfile({
+      id: 'nutrition-report-calibrated-test',
+      name: 'Calibrated burn report test',
+    });
+    const dates = Array.from({ length: 28 }, (_, index) => {
+      const date = new Date(2026, 1, 2 + index, 12);
+      return date.toISOString().slice(0, 10);
+    });
+
+    for (const dateKey of dates) {
+      nutritionQueries.addNutritionLog({
+        profile_id: profile.id,
+        date_key: dateKey,
+        food_name: 'Daily intake',
+        calories: 2000,
+      });
+      nutritionQueries.addCalorieBurn({
+        profile_id: profile.id,
+        date_key: dateKey,
+        title: 'Recorded activity',
+        calories: 100,
+      });
+    }
+
+    for (const measurement of [
+      { date_key: '2026-02-02', weight_kg: 75 },
+      { date_key: '2026-02-09', weight_kg: 74.93 },
+      { date_key: '2026-02-16', weight_kg: 74.86 },
+      { date_key: '2026-02-23', weight_kg: 74.79 },
+    ]) {
+      nutritionQueries.upsertBodyMeasurement({
+        profile_id: profile.id,
+        ...measurement,
+      });
+    }
+
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: '2026-03-03',
+      food_name: 'Report day intake',
+      calories: 1900,
+    });
+    nutritionQueries.addCalorieBurn({
+      profile_id: profile.id,
+      date_key: '2026-03-03',
+      title: 'Report day activity',
+      calories: 300,
+    });
+
+    const report = nutritionQueries.getNutritionWeekReport(profile.id, '2026-03-05');
+    const bmr = calculateBmr({
+      weight_kg: 74.79,
+      height_cm: 178,
+      age: new Date().getFullYear() - 1995,
+      sex: 'male',
+    });
+    const calibratedMovement = Math.round(2000 + 0.01 * 7700 - 100 - bmr);
+    const daily = nutritionQueries.getDailyNutrition(profile.id, '2026-03-02');
+
+    expect(report.calorie_estimate_source).toBe('weight_trend');
+    expect(report.days[1].movement_calories).toBe(calibratedMovement);
+    expect(report.days[1].burned_calories).toBe(bmr + calibratedMovement + 300);
+    expect(report.days[1].net_calories).toBe(1900 - bmr - calibratedMovement - 300);
+    expect(daily.energy_balance.calorie_estimate_source).toBe('weight_trend');
+    expect(daily.energy_balance.base_burn_calories).toBe(bmr + calibratedMovement);
   });
 
   it('filters frequent foods by meal while retaining an all-meals option', () => {

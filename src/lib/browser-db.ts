@@ -7,6 +7,8 @@ import {
 import {
   aggregateRecipeMacros,
   calculateBmr,
+  calculateCalibratedMovementCalories,
+  calculateDailyMovementCalories,
   calculateFoodMacros,
   computeWeightTrend,
   DEFAULT_NUTRITION_GOALS,
@@ -134,6 +136,10 @@ async function getState(): Promise<BrowserDbState> {
     loadPromise = (async () => {
       const stored = await idbGetState();
       if (stored && Array.isArray(stored.profiles) && stored.profiles.length > 0) {
+        stored.profiles = stored.profiles.map((profile) => ({
+          ...profile,
+          nutrition_goals: normalizeNutritionGoals(profile.nutrition_goals),
+        }));
         if (!Array.isArray(stored.calorieBurnLogs)) {
           stored.calorieBurnLogs = [];
         }
@@ -873,6 +879,70 @@ function getBmrForDate(
   };
 }
 
+function getMovementCalorieEstimate(
+  state: BrowserDbState,
+  profileId: string,
+  asOfDateKey: string,
+  goals: NutritionGoals,
+  bmr: number
+): { calories: number; source: 'movement_level' | 'weight_trend' } {
+  const windowStart = shiftDateKey(asOfDateKey, -27);
+  const intakeRows = state.nutritionLogs
+    .filter(
+      (entry) =>
+        entry.profile_id === profileId &&
+        entry.date_key >= windowStart &&
+        entry.date_key <= asOfDateKey
+    )
+    .map((entry) => ({ date_key: entry.date_key, calories: entry.calories }));
+  const weightRows = state.measurements
+    .filter(
+      (measurement) =>
+        measurement.profile_id === profileId &&
+        measurement.date_key >= windowStart &&
+        measurement.date_key <= asOfDateKey
+    )
+    .map((measurement) => ({
+      date_key: measurement.date_key,
+      weight_kg: measurement.weight_kg,
+    }));
+  const workoutCalories = state.workouts.reduce((sum, workout) => {
+    if (
+      workout.profile_id !== profileId ||
+      workout.calories_burned === null ||
+      workout.calories_burned === undefined
+    ) {
+      return sum;
+    }
+    const localDateKey = getLocalDateKey(new Date(workout.start_time));
+    if (localDateKey < windowStart || localDateKey > asOfDateKey) return sum;
+    return sum + Math.max(0, Number(workout.calories_burned));
+  }, 0);
+  const manualBurnCalories = state.calorieBurnLogs.reduce((sum, entry) => {
+    if (
+      entry.profile_id !== profileId ||
+      entry.date_key < windowStart ||
+      entry.date_key > asOfDateKey
+    ) {
+      return sum;
+    }
+    return sum + Math.max(0, entry.calories);
+  }, 0);
+  const calibratedCalories = calculateCalibratedMovementCalories({
+    asOfDateKey,
+    bmr,
+    intakeRows,
+    weightRows,
+    exerciseCalories: workoutCalories + manualBurnCalories,
+  });
+  return calibratedCalories === null
+    ? {
+        calories: calculateDailyMovementCalories(bmr, goals.daily_movement_level),
+        source: 'movement_level',
+      }
+    : { calories: calibratedCalories, source: 'weight_trend' };
+}
+
 function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey: string): DailyNutritionResponse {
   const profile = state.profiles.find((p) => p.id === profileId);
   const goals = profile?.nutrition_goals || { ...DEFAULT_NUTRITION_GOALS };
@@ -943,7 +1013,13 @@ function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey
 
   const bmrData = getBmrForDate(state, profileId, dateKey, goals);
   const bmr = bmrData.bmr;
-  const sedentaryBmr = Math.round(bmr * 1.2);
+  const movementEstimate = getMovementCalorieEstimate(
+    state,
+    profileId,
+    shiftDateKey(dateKey, -1),
+    goals,
+    bmr
+  );
   const workoutCalories = workouts.reduce(
     (sum, w) => sum + (w.calories_burned && w.calories_burned > 0 ? w.calories_burned : 0),
     0
@@ -953,7 +1029,10 @@ function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey
 
   const energy_balance: DailyEnergyBalance = {
     bmr,
-    sedentary_bmr: sedentaryBmr,
+    sedentary_bmr: Math.round(bmr * 1.2),
+    movement_calories: movementEstimate.calories,
+    base_burn_calories: bmr + movementEstimate.calories,
+    calorie_estimate_source: movementEstimate.source,
     weight_kg_used: bmrData.weight_kg_used,
     has_weight_measurement: bmrData.has_weight_measurement,
     workout_calories: workoutCalories,
@@ -3064,7 +3143,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const weekStart = getMondayKey(selectedDate);
       const weekEnd = shiftDateKey(weekStart, 6);
       const profile = state.profiles.find((item) => item.id === profileId);
-      const goals = profile?.nutrition_goals ?? { ...DEFAULT_NUTRITION_GOALS };
+      const goals = normalizeNutritionGoals(profile?.nutrition_goals ?? DEFAULT_NUTRITION_GOALS);
       const manualBurnByDate = new Map<string, number>();
       for (const b of state.calorieBurnLogs) {
         if (b.profile_id !== profileId || b.date_key < weekStart || b.date_key > weekEnd) continue;
@@ -3082,6 +3161,20 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           (workoutBurnByDate.get(localKey) ?? 0) + Math.round(Number(w.calories_burned))
         );
       }
+      const calibrationEndDate = shiftDateKey(weekStart, -1);
+      const calibrationBmr = getBmrForDate(
+        state,
+        profileId,
+        calibrationEndDate,
+        goals
+      ).bmr;
+      const movementEstimate = getMovementCalorieEstimate(
+        state,
+        profileId,
+        calibrationEndDate,
+        goals,
+        calibrationBmr
+      );
       const days = Array.from({ length: 7 }, (_, index) => {
         const dateKey = shiftDateKey(weekStart, index);
         const entries = state.nutritionLogs.filter(
@@ -3092,7 +3185,8 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const workoutCalories = workoutBurnByDate.get(dateKey) ?? 0;
         const manualBurnCalories = Math.round(manualBurnByDate.get(dateKey) ?? 0);
         const bmrCalories = getBmrForDate(state, profileId, dateKey, goals).bmr;
-        const burnedCalories = bmrCalories + workoutCalories + manualBurnCalories;
+        const burnedCalories =
+          bmrCalories + movementEstimate.calories + workoutCalories + manualBurnCalories;
         return {
           date_key: dateKey,
           has_logs: hasLogs,
@@ -3101,6 +3195,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           carbs_g: roundTo(entries.reduce((sum, entry) => sum + entry.carbs_g, 0)),
           fat_g: roundTo(entries.reduce((sum, entry) => sum + entry.fat_g, 0)),
           bmr_calories: bmrCalories,
+          movement_calories: movementEstimate.calories,
           workout_calories: workoutCalories,
           manual_burn_calories: manualBurnCalories,
           burned_calories: burnedCalories,
@@ -3132,6 +3227,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         total_deficit_calories: totalDeficit,
         estimated_weight_change_kg:
           totalDeficit === null ? null : roundTo(totalDeficit / KCAL_PER_KG, 2),
+        calorie_estimate_source: movementEstimate.source,
         goals,
       });
     }

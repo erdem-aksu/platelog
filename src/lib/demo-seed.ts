@@ -108,6 +108,7 @@ function makeDefaultProfile(nowIso: string, demo: boolean): Profile {
       birth_year: 1996,
       sex: 'male',
       activity_level: 'moderate',
+      daily_movement_level: 'mostly_sitting',
       goal_mode: demo ? 'cut' : 'maintain',
     },
     created_at: nowIso,

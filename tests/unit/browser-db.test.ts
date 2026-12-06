@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleBrowserApi, resetBrowserDbToClean } from '../../src/lib/browser-db';
+import { calculateBmr } from '../../src/lib/nutrition';
 
 async function requestJson(path: string, method = 'GET', body?: unknown) {
   const response = await handleBrowserApi(path, {
@@ -93,8 +94,12 @@ describe('browser weekly nutrition report', () => {
     expect(report.avg_carbs_g).toBe(130);
     expect(report.avg_fat_g).toBe(50);
     expect(report.total_intake_calories).toBe(3000);
-    expect(report.total_burned_calories).toBe(2 * report.days[0].bmr_calories);
-    expect(report.total_deficit_calories).toBe(3000 - 2 * report.days[0].bmr_calories);
+    expect(report.days[0].movement_calories).toBeGreaterThan(0);
+    expect(report.calorie_estimate_source).toBe('movement_level');
+    const baseBurn =
+      report.days[0].bmr_calories + report.days[0].movement_calories;
+    expect(report.total_burned_calories).toBe(2 * baseBurn);
+    expect(report.total_deficit_calories).toBe(3000 - 2 * baseBurn);
   });
 
   it('includes burned calories and deficit', async () => {
@@ -126,7 +131,9 @@ describe('browser weekly nutrition report', () => {
     );
 
     expect(report.days[1]).toMatchObject({ manual_burn_calories: 300 });
-    expect(report.days[1].burned_calories).toBe(report.days[1].bmr_calories + 300);
+    expect(report.days[1].burned_calories).toBe(
+      report.days[1].bmr_calories + report.days[1].movement_calories + 300
+    );
     expect(report.days[1].net_calories).toBe(2000 - report.days[1].burned_calories);
     expect(report.days[2]).toMatchObject({ workout_calories: 400, net_calories: null });
     expect(report.total_burned_calories).toBe(report.days[1].burned_calories);
@@ -134,6 +141,77 @@ describe('browser weekly nutrition report', () => {
     expect(report.estimated_weight_change_kg).toBe(
       Math.round((report.total_deficit_calories / 7700) * 100) / 100 || 0
     );
+  });
+
+  it('uses the same 28-day movement calibration as self-hosted mode', async () => {
+    const { data: profileData } = await requestJson('/api/profiles');
+    const profile = profileData.profiles[0];
+    const profileId = profile.id as string;
+    const goals = profile.nutrition_goals;
+    const dates = Array.from({ length: 28 }, (_, index) => {
+      const date = new Date(2026, 1, 2 + index, 12);
+      return date.toISOString().slice(0, 10);
+    });
+
+    for (const dateKey of dates) {
+      await requestJson('/api/nutrition/logs', 'POST', {
+        profile_id: profileId,
+        date_key: dateKey,
+        food_name: 'Daily intake',
+        calories: 2000,
+      });
+      await requestJson('/api/calorie-burns', 'POST', {
+        profile_id: profileId,
+        date_key: dateKey,
+        title: 'Recorded activity',
+        calories: 100,
+      });
+    }
+
+    for (const measurement of [
+      { date_key: '2026-02-02', weight_kg: 75 },
+      { date_key: '2026-02-09', weight_kg: 74.93 },
+      { date_key: '2026-02-16', weight_kg: 74.86 },
+      { date_key: '2026-02-23', weight_kg: 74.79 },
+    ]) {
+      await requestJson('/api/measurements', 'POST', {
+        profile_id: profileId,
+        ...measurement,
+      });
+    }
+
+    await requestJson('/api/nutrition/logs', 'POST', {
+      profile_id: profileId,
+      date_key: '2026-03-03',
+      food_name: 'Report day intake',
+      calories: 1900,
+    });
+    await requestJson('/api/calorie-burns', 'POST', {
+      profile_id: profileId,
+      date_key: '2026-03-03',
+      title: 'Report day activity',
+      calories: 300,
+    });
+
+    const { data: report } = await requestJson(
+      `/api/nutrition/report?profileId=${profileId}&date=2026-03-05`
+    );
+    const { data: daily } = await requestJson(
+      `/api/nutrition/logs?profileId=${profileId}&date=2026-03-02`
+    );
+    const bmr = calculateBmr({
+      weight_kg: 74.79,
+      height_cm: goals.height_cm,
+      age: new Date().getFullYear() - goals.birth_year,
+      sex: goals.sex,
+    });
+    const calibratedMovement = Math.round(2000 + 0.01 * 7700 - 100 - bmr);
+
+    expect(report.calorie_estimate_source).toBe('weight_trend');
+    expect(report.days[1].movement_calories).toBe(calibratedMovement);
+    expect(report.days[1].burned_calories).toBe(bmr + calibratedMovement + 300);
+    expect(daily.energy_balance.calorie_estimate_source).toBe('weight_trend');
+    expect(daily.energy_balance.base_burn_calories).toBe(bmr + calibratedMovement);
   });
 });
 

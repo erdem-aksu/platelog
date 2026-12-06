@@ -5,11 +5,18 @@ import { Calculator, Target, X } from 'lucide-react';
 import { ViewportPortal } from '@/components/ViewportPortal';
 import {
   ACTIVITY_LABELS,
+  DAILY_MOVEMENT_LABELS,
   GOAL_MODE_LABELS,
   calculateTdeeSuggestion,
   normalizeNutritionGoals,
 } from '@/lib/nutrition';
-import type { ActivityLevel, BiologicalSex, GoalMode, NutritionGoals } from '@/lib/types';
+import type {
+  ActivityLevel,
+  BiologicalSex,
+  DailyMovementLevel,
+  GoalMode,
+  NutritionGoals,
+} from '@/lib/types';
 
 interface NutritionGoalsModalProps {
   open: boolean;
@@ -40,6 +47,9 @@ export function NutritionGoalsModal({
   const [birthYear, setBirthYear] = useState(String(goals.birth_year ?? 1995));
   const [sex, setSex] = useState<BiologicalSex>(goals.sex);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(goals.activity_level);
+  const [dailyMovementLevel, setDailyMovementLevel] = useState<DailyMovementLevel>(
+    goals.daily_movement_level
+  );
   const [goalMode, setGoalMode] = useState<GoalMode>(goals.goal_mode);
   const [tdeeInfo, setTdeeInfo] = useState<{ bmr: number; tdee: number } | null>(null);
   const [macroMode, setMacroMode] = useState<'grams' | 'percent'>('grams');
@@ -78,6 +88,7 @@ export function NutritionGoalsModal({
     setBirthYear(String(goals.birth_year ?? 1995));
     setSex(goals.sex);
     setActivityLevel(goals.activity_level);
+    setDailyMovementLevel(goals.daily_movement_level);
     setGoalMode(goals.goal_mode);
     setTdeeInfo(null);
     syncPercentagesFromGrams(goals.protein_g, goals.carbs_g, goals.fat_g);
@@ -179,6 +190,7 @@ export function NutritionGoalsModal({
         birth_year: birthYear.trim() ? Number(birthYear) : null,
         sex,
         activity_level: activityLevel,
+        daily_movement_level: dailyMovementLevel,
         goal_mode: goalMode,
       });
       await onSave(normalized);
@@ -293,6 +305,28 @@ export function NutritionGoalsModal({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] text-muted">
+                Egzersiz Dışı Günlük Hareket
+              </label>
+              <select
+                value={dailyMovementLevel}
+                onChange={(e) => setDailyMovementLevel(e.target.value as DailyMovementLevel)}
+                className="w-full rounded-lg border border-strong bg-input px-2.5 py-1.5 text-xs text-fg"
+              >
+                {Object.entries(DAILY_MOVEMENT_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[10px] leading-relaxed text-muted">
+                Bu düzey egzersiz dışı hareketi tahmin eder. Raporlarda kaydedilen antrenman ve
+                aktiviteler ayrıca eklenir; yeterli kayıt olduğunda tahmin kilo eğilimine göre
+                kalibre edilir.
+              </p>
             </div>
 
             <button

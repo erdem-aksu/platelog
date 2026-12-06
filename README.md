@@ -43,6 +43,7 @@
 - **Open Food Facts TR & Kamera ile Barkod Tarama:** Paketli ürünleri barkod okutarak veya aratarak anında yerel kütüphaneye kaydetme.
 - **Tarif Oluşturucu & Su Takibi:** Çok malzemeli tariflerden otomatik 100 g / porsiyon makro hesabı, günlük hidrasyon takibi, önceki günden öğün kopyalama.
 - **7 Günlük Hareketli Ortalama Kilo Trendi:** Günlük dalgalanmaları yumuşatan trend çizgisi, haftalık değişim hızı, hedef tarih tahmini ve haftalık kalori–kilo korelasyonu.
+- **Kalori Harcama Tahmini:** Egzersiz dışı günlük hareket düzeyiyle BMR üzerine tahmin eklenir; 28 günde en az 21 beslenme günü ve 21 güne yayılan 4 tartım varsa kilo eğilimine göre kalibre edilir. Kaydedilen antrenman ve aktiviteler ayrıca hesaplanır.
 
 ### Yerleşik AI / MCP Sunucusu *(Self-Hosted)*
 - Next.js içinde yerleşik **Streamable HTTP MCP** uç noktası (`/api/mcp`) ile AI asistanlar (Claude, Cursor, Antigravity vb.) rutin, antrenman geçmişi, egzersiz kütüphanesi, profil, kilo ve beslenme kayıtlarını **38 araç** üzerinden okuyup güncelleyebilir. MCP sunucusu yalnızca self-hosted modda çalışır; browser modu etkilenmez.

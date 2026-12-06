@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { getLocalDateKey } from './nutrition';
+import { getLocalDateKey, normalizeNutritionGoals } from './nutrition';
 import {
   addCalorieBurn,
   addHydration,
@@ -139,6 +139,9 @@ const NutritionGoalsSchema = z.object({
   birth_year: z.number().int().nullable(),
   sex: z.enum(['male', 'female']),
   activity_level: z.enum(['sedentary', 'light', 'moderate', 'active', 'very_active']),
+  daily_movement_level: z
+    .enum(['mostly_sitting', 'light', 'moderate', 'high', 'very_high'])
+    .optional(),
   goal_mode: z.enum(['cut', 'maintain', 'bulk']),
 });
 
@@ -999,7 +1002,12 @@ export function createPlateLogMcpServer(): McpServer {
       },
     },
     async (input) => {
-      const profile = createProfile(input);
+      const profile = createProfile({
+        ...input,
+        nutrition_goals: input.nutrition_goals
+          ? normalizeNutritionGoals(input.nutrition_goals)
+          : undefined,
+      });
       return jsonText({ profile });
     }
   );
@@ -1021,7 +1029,19 @@ export function createPlateLogMcpServer(): McpServer {
     },
     async ({ profile_id, ...patch }) => {
       const pid = requireProfileId(profile_id);
-      const profile = updateProfile(pid, patch);
+      const currentGoals = patch.nutrition_goals
+        ? getProfiles().find((item) => item.id === pid)?.nutrition_goals
+        : undefined;
+      const nutritionGoals = patch.nutrition_goals
+        ? normalizeNutritionGoals({
+            ...patch.nutrition_goals,
+            daily_movement_level:
+              patch.nutrition_goals.daily_movement_level ??
+              currentGoals?.daily_movement_level ??
+              'mostly_sitting',
+          })
+        : undefined;
+      const profile = updateProfile(pid, { ...patch, nutrition_goals: nutritionGoals });
       if (!profile) return jsonText({ error: 'Profil bulunamadı.' });
       return jsonText({ profile });
     }

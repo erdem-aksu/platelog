@@ -2,6 +2,7 @@ import type {
   ActivityLevel,
   BiologicalSex,
   BodyMeasurement,
+  DailyMovementLevel,
   FoodCategory,
   FoodItem,
   FoodServing,
@@ -24,6 +25,7 @@ export const DEFAULT_NUTRITION_GOALS: NutritionGoals = {
   birth_year: 1995,
   sex: 'male',
   activity_level: 'moderate',
+  daily_movement_level: 'mostly_sitting',
   goal_mode: 'maintain',
 };
 
@@ -65,6 +67,14 @@ export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
   very_active: 'Ekstra Aktif (Ağır iş / çift idman)',
 };
 
+export const DAILY_MOVEMENT_LABELS: Record<DailyMovementLevel, string> = {
+  mostly_sitting: 'Çoğunlukla oturarak (masa başı)',
+  light: 'Hafif hareketli (kısa yürüyüşler / ev işleri)',
+  moderate: 'Günün önemli kısmı ayakta veya yürüyerek',
+  high: 'Gün boyu hareketli iş / uzun yürüyüşler',
+  very_high: 'Çok yoğun fiziksel iş',
+};
+
 export const GOAL_MODE_LABELS: Record<GoalMode, string> = {
   cut: 'Yağ Yakımı (-400 kcal)',
   maintain: 'Kilo Koruma',
@@ -77,6 +87,14 @@ const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
   moderate: 1.55,
   active: 1.725,
   very_active: 1.9,
+};
+
+const DAILY_MOVEMENT_MULTIPLIERS: Record<DailyMovementLevel, number> = {
+  mostly_sitting: 1.2,
+  light: 1.3,
+  moderate: 1.4,
+  high: 1.5,
+  very_high: 1.6,
 };
 
 function roundTo(value: number, decimals = 1): number {
@@ -108,6 +126,14 @@ export function normalizeNutritionGoals(raw: unknown): NutritionGoals {
     obj.goal_mode === 'cut' || obj.goal_mode === 'maintain' || obj.goal_mode === 'bulk'
       ? obj.goal_mode
       : 'maintain';
+  const dailyMovementLevel: DailyMovementLevel =
+    obj.daily_movement_level === 'mostly_sitting' ||
+    obj.daily_movement_level === 'light' ||
+    obj.daily_movement_level === 'moderate' ||
+    obj.daily_movement_level === 'high' ||
+    obj.daily_movement_level === 'very_high'
+      ? obj.daily_movement_level
+      : 'mostly_sitting';
 
   const targetWeightRaw =
     obj.target_weight_kg === null || obj.target_weight_kg === undefined || obj.target_weight_kg === ''
@@ -142,6 +168,7 @@ export function normalizeNutritionGoals(raw: unknown): NutritionGoals {
         : null,
     sex,
     activity_level: activityLevel,
+    daily_movement_level: dailyMovementLevel,
     goal_mode: goalMode,
   };
 }
@@ -252,6 +279,66 @@ export function calculateBmr(params: {
   const age = clampPositive(params.age, 30, 14, 95);
   const sexOffset = params.sex === 'female' ? -161 : 5;
   return Math.round(10 * weight + 6.25 * height - 5 * age + sexOffset);
+}
+
+export function calculateDailyMovementCalories(bmr: number, level: DailyMovementLevel): number {
+  const safeBmr = clampPositive(bmr, 0, 0, 10000);
+  return Math.round(safeBmr * (DAILY_MOVEMENT_MULTIPLIERS[level] - 1));
+}
+
+export function calculateCalibratedMovementCalories(params: {
+  asOfDateKey: string;
+  bmr: number;
+  intakeRows: Array<{ date_key: string; calories: number }>;
+  weightRows: Array<{ date_key: string; weight_kg: number }>;
+  exerciseCalories: number;
+}): number | null {
+  const windowDays = 28;
+  const windowStart = shiftDateKey(params.asOfDateKey, -(windowDays - 1));
+  const intakeByDate = new Map<string, number>();
+  for (const row of params.intakeRows) {
+    if (row.date_key < windowStart || row.date_key > params.asOfDateKey) continue;
+    intakeByDate.set(row.date_key, (intakeByDate.get(row.date_key) ?? 0) + row.calories);
+  }
+  const loggedIntake = [...intakeByDate.values()].filter((calories) => calories > 0);
+  if (loggedIntake.length < 21) return null;
+
+  const weightRows = params.weightRows
+    .filter(
+      (row) =>
+        row.date_key >= windowStart &&
+        row.date_key <= params.asOfDateKey &&
+        Number.isFinite(row.weight_kg)
+    )
+    .sort((a, b) => a.date_key.localeCompare(b.date_key));
+  if (
+    weightRows.length < 4 ||
+    diffDateKeysDays(weightRows[weightRows.length - 1].date_key, weightRows[0].date_key) < 21
+  ) {
+    return null;
+  }
+
+  const firstWeightDate = weightRows[0].date_key;
+  const dayOffsets = weightRows.map((row) => diffDateKeysDays(row.date_key, firstWeightDate));
+  const meanDay = dayOffsets.reduce((sum, day) => sum + day, 0) / dayOffsets.length;
+  const meanWeight = weightRows.reduce((sum, row) => sum + row.weight_kg, 0) / weightRows.length;
+  const variance = dayOffsets.reduce((sum, day) => sum + (day - meanDay) ** 2, 0);
+  if (variance <= 0) return null;
+  const weightSlopePerDay =
+    dayOffsets.reduce(
+      (sum, day, index) => sum + (day - meanDay) * (weightRows[index].weight_kg - meanWeight),
+      0
+    ) / variance;
+
+  const averageIntake = loggedIntake.reduce((sum, calories) => sum + calories, 0) / loggedIntake.length;
+  const averageExerciseCalories = Math.max(0, params.exerciseCalories) / windowDays;
+  const observedTdee = averageIntake - weightSlopePerDay * 7700;
+  const safeBmr = clampPositive(params.bmr, 0, 0, 10000);
+  const movementCalories = Math.round(observedTdee - averageExerciseCalories - safeBmr);
+  if (!Number.isFinite(movementCalories) || movementCalories < 0 || movementCalories > safeBmr) {
+    return null;
+  }
+  return movementCalories;
 }
 
 /**

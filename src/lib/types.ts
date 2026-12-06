@@ -307,6 +307,8 @@ export type FoodCategory =
 
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 
+export type DailyMovementLevel = 'mostly_sitting' | 'light' | 'moderate' | 'high' | 'very_high';
+
 export type GoalMode = 'cut' | 'maintain' | 'bulk';
 
 export type BiologicalSex = 'male' | 'female';
@@ -322,6 +324,7 @@ export interface NutritionGoals {
   birth_year: number | null;
   sex: BiologicalSex;
   activity_level: ActivityLevel;
+  daily_movement_level: DailyMovementLevel;
   goal_mode: GoalMode;
 }
 
@@ -468,6 +471,9 @@ export interface CalorieBurnLogEntry {
 export interface DailyEnergyBalance {
   bmr: number;
   sedentary_bmr: number;
+  movement_calories: number;
+  base_burn_calories: number;
+  calorie_estimate_source: 'movement_level' | 'weight_trend';
   weight_kg_used: number;
   has_weight_measurement: boolean;
   workout_calories: number;
@@ -495,6 +501,7 @@ export interface NutritionReportDay {
   carbs_g: number;
   fat_g: number;
   bmr_calories: number;
+  movement_calories: number;
   workout_calories: number;
   manual_burn_calories: number;
   burned_calories: number;
@@ -514,6 +521,7 @@ export interface NutritionWeekReport {
   total_burned_calories: number | null;
   total_deficit_calories: number | null;
   estimated_weight_change_kg: number | null;
+  calorie_estimate_source: 'movement_level' | 'weight_trend';
   goals: NutritionGoals;
 }
 
