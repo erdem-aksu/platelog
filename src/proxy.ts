@@ -7,8 +7,9 @@ import { NextResponse, type NextRequest } from 'next/server';
  * istekler (sayfalar + /api/*) kimlik doğrulaması ister. Tanımlı değilse
  * hiçbir şey yapmaz (reverse proxy Basic Auth kullananlar için).
  *
- * /api/mcp, kendi Bearer token'ı (PLATELOG_MCP_TOKEN) tanımlıysa bu
- * korumadan muaftır; böylece AI istemcileri Bearer ile bağlanabilir.
+ * OAuth etkinse OAuth/MCP uçları bu korumadan muaftır; /authorize erişimi
+ * reverse proxy/WAF üzerinden sınırlandırılmalıdır. OAuth kapalıyken, MCP
+ * ancak PLATELOG_MCP_TOKEN tanımlıysa bu korumadan muaftır.
  */
 function digest(value: string): Buffer {
   return crypto.createHash('sha256').update(value, 'utf8').digest();
@@ -23,7 +24,25 @@ export function proxy(req: NextRequest) {
   const pass = process.env.PLATELOG_BASIC_AUTH_PASSWORD ?? '';
   if (!user || !pass) return NextResponse.next();
 
-  if (req.nextUrl.pathname === '/api/mcp' && process.env.PLATELOG_MCP_TOKEN?.trim()) {
+  const pathname = req.nextUrl.pathname;
+  const oauthEnabled = Boolean(process.env.PLATELOG_OAUTH_ISSUER?.trim());
+  const oauthEndpoints = new Set([
+    '/authorize',
+    '/register',
+    '/token',
+    '/revoke',
+    '/.well-known/oauth-authorization-server',
+    '/.well-known/oauth-protected-resource',
+    '/.well-known/oauth-protected-resource/api/mcp',
+  ]);
+  if (oauthEnabled && oauthEndpoints.has(pathname)) {
+    return NextResponse.next();
+  }
+
+  if (
+    pathname === '/api/mcp' &&
+    (oauthEnabled || process.env.PLATELOG_MCP_TOKEN?.trim())
+  ) {
     return NextResponse.next();
   }
 

@@ -24,6 +24,7 @@ Bu belge, **PlateLog** kod tabanında çalışan geliştiriciler ve yapay zeka a
 - `src/lib/seed-exercises.ts` — 451 standart egzersiz (Türkçe talimatlı, medya bağımsız).
 - `src/lib/seed-foods.ts` — 196 yerleşik Türkçe besin.
 - `src/lib/mcp-server.ts` & `src/app/api/mcp/route.ts` — Self-hosted modda çalışan Streamable HTTP MCP sunucusu (37 araç, opsiyonel `PLATELOG_MCP_TOKEN` Bearer doğrulaması; browser modda aktif değildir).
+- `src/lib/oauth.ts` & `src/app/.well-known/`, `/authorize`, `/register`, `/token`, `/revoke` — Yalnızca `PLATELOG_OAUTH_ISSUER` tanımlı self-hosted kurulumlarda MCP OAuth 2.1; static browser export kapsamı dışındadır.
 - `src/components/SvgMuscleHeatmap.tsx` & `src/components/RoutineHeatmapCard.tsx` — Harici görsel bağımlılığı olmayan vektörel ön/arka kas ısı haritası.
 
 ---
@@ -34,7 +35,7 @@ Bu belge, **PlateLog** kod tabanında çalışan geliştiriciler ve yapay zeka a
 - `npx tsc --noEmit` — `.next/` dizinine dokunmadan TypeScript tip kontrolü yapar.
 - `npm run build` — Self-hosted üretim derlemesi oluşturur.
 - `npm run start` — Self-hosted üretim sunucusunu başlatır.
-- `npm run build:pages` — Statik GitHub Pages çıktısı (`out/`) üretir (`scripts/build-pages.mjs` derleme sırasında `src/app/api` dizinini geçici olarak dışarı taşır ve `finally` bloğunda geri yükler).
+- `npm run build:pages` — Statik GitHub Pages çıktısı (`out/`) üretir (`scripts/build-pages.mjs` derleme sırasında API dizinini ve yalnızca self-hosted OAuth route dosyalarını geçici olarak dışarı taşır ve `finally` bloğunda geri yükler).
 
 ---
 

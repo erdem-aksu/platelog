@@ -157,6 +157,18 @@ Self-hosted modda çalışan sunucuyu MCP destekli herhangi bir AI istemcisine b
 
 Yazma araçları profil seçimini açıkça (`profile_id`) ister; silme/arşivleme ve günlük kopyalama gibi işlemler ek `confirm: true` onayı gerektirir. MCP üzerinden egzersiz medyası için URL atanabilir; yerel dosya yüklemesi uygulama arayüzünden yapılır. AI antrenman geçmişini okuyabilir ancak antrenman kaydı oluşturamaz veya değiştiremez. `search_external_foods` sorguyu Open Food Facts'e gönderir.
 
+### İsteğe bağlı OAuth 2.1
+
+OAuth yalnızca self-hosted MCP sunucusunda etkinleştirilir; statik browser modu/GitHub Pages kullanmaz. `.env` içinde sabit, dışarıdan görünen HTTPS origin'i tanımlayıp yeniden başlat:
+
+```env
+PLATELOG_OAUTH_ISSUER=https://platelog.example.com
+```
+
+Issuer `Host` başlıklarından türetilmez. OAuth etkinleştirildiğinde `/api/mcp`, geçerli OAuth access token'ı veya ayarlanmışsa `PLATELOG_MCP_TOKEN` ister. İzin tüm MCP araçlarına erişim verir; araç bazlı OAuth kapsamı yoktur.
+
+> **Önemli:** OAuth uçları (`/authorize`, `/register`, `/token`, `/revoke` ve `/.well-known/...`) uygulama içi Basic Auth'tan muaftır. Onay sayfası için uygulama hesabı/oturumu yoktur. İnternete açık kurulumda reverse proxy veya WAF üzerinde `/authorize` GET ve POST isteklerini yalnızca güvendiğin sabit IP adreslerine aç; diğer erişimleri engelle. OAuth akışının istemci kaydı için gereken uçları dışarı açmadan önce proxy/WAF kurallarını doğrula. `/register` dinamik istemci kaydı yapar; uygulama rate limit ve toplam kayıt sınırı uygular. HTTPS kullan.
+
 ---
 
 ## Teknoloji Yığını

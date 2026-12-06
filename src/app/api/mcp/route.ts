@@ -1,26 +1,31 @@
 import crypto from 'node:crypto';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createPlateLogMcpServer } from '@/lib/mcp-server';
+import { isOAuthEnabled, protectedResourceUrl, verifyOAuthAccessToken } from '@/lib/oauth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function isAuthorized(req: Request): boolean {
+async function isAuthorized(req: Request): Promise<boolean> {
   const expected = process.env.PLATELOG_MCP_TOKEN?.trim();
-  if (!expected) return true;
+  const oauthEnabled = isOAuthEnabled();
+  if (!expected && !oauthEnabled) return true;
 
   const authHeader = req.headers.get('authorization')?.trim() || '';
   if (!authHeader.toLowerCase().startsWith('bearer ')) {
     return false;
   }
   const provided = authHeader.slice(7).trim();
-  const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  if (expected) {
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+  }
+  return oauthEnabled && verifyOAuthAccessToken(provided);
 }
 
 function unauthorizedResponse(): Response {
+  const metadataUrl = protectedResourceUrl();
   return new Response(
     JSON.stringify({
       jsonrpc: '2.0',
@@ -29,7 +34,10 @@ function unauthorizedResponse(): Response {
     }),
     {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(metadataUrl ? { 'WWW-Authenticate': `Bearer resource_metadata="${metadataUrl}"` } : {}),
+      },
     }
   );
 }
@@ -55,7 +63,7 @@ function methodNotAllowedResponse(): Response {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!isAuthorized(req)) {
+  if (!(await isAuthorized(req))) {
     return unauthorizedResponse();
   }
 
@@ -88,14 +96,14 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 export async function GET(req: Request): Promise<Response> {
-  if (!isAuthorized(req)) {
+  if (!(await isAuthorized(req))) {
     return unauthorizedResponse();
   }
   return methodNotAllowedResponse();
 }
 
 export async function DELETE(req: Request): Promise<Response> {
-  if (!isAuthorized(req)) {
+  if (!(await isAuthorized(req))) {
     return unauthorizedResponse();
   }
   return methodNotAllowedResponse();
