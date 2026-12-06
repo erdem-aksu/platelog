@@ -172,6 +172,7 @@ function routineVersionSnapshot(routine: Routine) {
     sort_order: routine.sort_order,
     exercises: routine.exercises.map((exercise) => ({
       exercise_template_id: exercise.exercise_template_id,
+      ...(typeof exercise.title === 'string' ? { title: exercise.title } : {}),
       notes: exercise.notes,
       rest_seconds: exercise.rest_seconds,
       superset_id: exercise.superset_id,
@@ -264,6 +265,7 @@ function parseRoutineVersionSnapshot(raw: unknown): ReturnType<typeof routineVer
       }
       exercises.push({
         exercise_template_id: exercise.exercise_template_id,
+        title: typeof exercise.title === 'string' ? exercise.title : undefined,
         notes: exercise.notes as string | null,
         rest_seconds: Number(exercise.rest_seconds),
         superset_id: exercise.superset_id === null ? null : Number(exercise.superset_id),
@@ -1690,6 +1692,37 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (!routine) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
 
       if (method === 'GET') {
+        const requestedVersionId = sp.get('version_id');
+        if (requestedVersionId !== null) {
+          const versionId = Number(requestedVersionId);
+          if (!Number.isSafeInteger(versionId) || versionId <= 0) {
+            return jsonResponse({ error: 'Geçerli bir rutin sürümü gerekli.' }, 400);
+          }
+          const version = state.routineVersions.find(
+            (item) => item.id === versionId && item.routine_id === routineId
+          );
+          const snapshot = version ? parseRoutineVersionSnapshot(version.snapshot_json) : null;
+          if (!version || !snapshot) {
+            return jsonResponse({ error: 'Rutin sürümü bulunamadı.' }, 404);
+          }
+          const exerciseTitles = new Map(state.exercises.map((exercise) => [exercise.id, exercise.title]));
+          return jsonResponse({
+            version: {
+              id: version.id,
+              version_number: version.version_number,
+              title: version.title,
+              exercise_count: version.exercise_count,
+              created_at: version.created_at,
+              snapshot: {
+                ...snapshot,
+                exercises: snapshot.exercises.map((exercise) => ({
+                  ...exercise,
+                  title: exercise.title || exerciseTitles.get(exercise.exercise_template_id),
+                })),
+              },
+            },
+          });
+        }
         const versions = state.routineVersions
           .filter((version) => version.routine_id === routineId)
           .sort((a, b) => b.version_number - a.version_number || b.id - a.id)

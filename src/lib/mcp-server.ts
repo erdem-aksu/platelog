@@ -44,6 +44,7 @@ import {
   updateProfile,
   updateExercise,
   updateRoutine,
+  updateRoutineExercise,
 } from './queries';
 import {
   lookupExternalBarcode,
@@ -79,6 +80,21 @@ const RoutineExerciseSchema = z.object({
   superset_id: z.number().int().nullable().optional(),
   sets: z.array(SetSchema),
 });
+
+const RoutineSetPatchSchema = z.object({
+  set_id: z.number().int().positive(),
+  type: z.enum(['normal', 'warmup', 'dropset', 'failure']).optional(),
+  weight_kg: z.number().nullable().optional(),
+  reps: z.number().int().nullable().optional(),
+  rep_range_start: z.number().int().nullable().optional(),
+  rep_range_end: z.number().int().nullable().optional(),
+  duration_seconds: z.number().int().nullable().optional(),
+  distance_meters: z.number().nullable().optional(),
+  custom_metric: z.number().nullable().optional(),
+}).refine(
+  (patch) => Object.keys(patch).some((key) => key !== 'set_id'),
+  'En az bir set alanı güncellenmelidir.'
+);
 
 const FoodCategorySchema = z.enum([
   'protein',
@@ -262,6 +278,57 @@ export function createPlateLogMcpServer(): McpServer {
       const routine = updateRoutine(routine_id, { title, notes, exercises });
       if (!routine) return jsonText({ error: 'Rutin bulunamadı.' });
       return jsonText({ routine });
+    }
+  );
+
+  server.registerTool(
+    'update_routine_exercise',
+    {
+      description:
+        'Bir rutindeki tek bir hareketi ve seçilen set alanlarını kısmi günceller. ID değerlerini get_routine yanıtından al; gönderilmeyen alanlar korunur.',
+      inputSchema: {
+        routine_id: z.string().trim().min(1),
+        profile_id: z.string().trim().min(1),
+        routine_exercise_id: z.number().int().positive(),
+        notes: z.string().nullable().optional(),
+        rest_seconds: z.number().int().min(0).optional(),
+        sets: z.array(RoutineSetPatchSchema).min(1).refine(
+          (patches) => new Set(patches.map((patch) => patch.set_id)).size === patches.length,
+          'Bir sette en fazla bir patch gönderilebilir.'
+        ).optional(),
+      },
+    },
+    async ({ routine_id, profile_id, routine_exercise_id, notes, rest_seconds, sets }) => {
+      const pid = requireProfileId(profile_id);
+      const routine = getRoutine(routine_id);
+      if (!routine) return jsonText({ error: 'Rutin bulunamadı.' });
+      if (routine.profile_id !== pid) return jsonText({ error: 'Rutin bu profile ait değil.' });
+      if (notes === undefined && rest_seconds === undefined && !sets?.length) {
+        return jsonText({ error: 'En az bir hareket veya set alanı gönderilmelidir.' });
+      }
+
+      const result = updateRoutineExercise(routine_id, routine_exercise_id, {
+        notes,
+        rest_seconds,
+        sets,
+      });
+      if (!result.ok) {
+        const messages = {
+          routine_not_found: 'Rutin bulunamadı.',
+          exercise_not_found: 'Hareket bu rutinde bulunamadı.',
+          set_not_found: 'Set bu harekete ait değil.',
+          duplicate_set_id: 'Aynı set birden fazla kez gönderildi.',
+          empty_patch: 'En az bir hareket veya set alanı gönderilmelidir.',
+        } satisfies Record<typeof result.reason, string>;
+        return jsonText({ error: messages[result.reason] });
+      }
+
+      const exercise = result.routine.exercises.find((item) => item.id === routine_exercise_id);
+      return jsonText({
+        routine_id,
+        routine_exercise: exercise,
+        changed: result.changed,
+      });
     }
   );
 

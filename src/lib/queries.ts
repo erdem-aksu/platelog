@@ -564,6 +564,7 @@ const routineVersionSnapshotSchema = z.object({
   exercises: z.array(
     z.object({
       exercise_template_id: z.string().min(1),
+      title: z.string().optional(),
       notes: z.string().nullable(),
       rest_seconds: z.number(),
       superset_id: z.number().nullable(),
@@ -583,7 +584,7 @@ const routineVersionSnapshotSchema = z.object({
   ),
 });
 
-type RoutineVersionSnapshot = z.infer<typeof routineVersionSnapshotSchema>;
+export type RoutineVersionSnapshot = z.infer<typeof routineVersionSnapshotSchema>;
 
 function createRoutineVersionSnapshot(routine: Routine): RoutineVersionSnapshot {
   return {
@@ -592,6 +593,7 @@ function createRoutineVersionSnapshot(routine: Routine): RoutineVersionSnapshot 
     sort_order: routine.sort_order,
     exercises: routine.exercises.map((exercise) => ({
       exercise_template_id: exercise.exercise_template_id,
+      title: exercise.title,
       notes: exercise.notes,
       rest_seconds: exercise.rest_seconds,
       superset_id: exercise.superset_id,
@@ -785,6 +787,113 @@ export function updateRoutine(
   return getRoutine(id);
 }
 
+export interface RoutineSetFieldPatch {
+  set_id: number;
+  type?: SetType;
+  weight_kg?: number | null;
+  reps?: number | null;
+  rep_range_start?: number | null;
+  rep_range_end?: number | null;
+  duration_seconds?: number | null;
+  distance_meters?: number | null;
+  custom_metric?: number | null;
+}
+
+export type RoutineExercisePatchResult =
+  | { ok: true; routine: Routine; changed: boolean }
+  | {
+      ok: false;
+      reason:
+        | 'routine_not_found'
+        | 'exercise_not_found'
+        | 'set_not_found'
+        | 'duplicate_set_id'
+        | 'empty_patch';
+    };
+
+export function updateRoutineExercise(
+  routineId: string,
+  routineExerciseId: number,
+  input: {
+    notes?: string | null;
+    rest_seconds?: number;
+    sets?: RoutineSetFieldPatch[];
+  }
+): RoutineExercisePatchResult {
+  const db = getDb();
+  const setFields = [
+    'type',
+    'weight_kg',
+    'reps',
+    'rep_range_start',
+    'rep_range_end',
+    'duration_seconds',
+    'distance_meters',
+    'custom_metric',
+  ] as const;
+
+  return withTransaction(db, () => {
+    const existing = getRoutine(routineId);
+    if (!existing) return { ok: false, reason: 'routine_not_found' };
+    const exercise = existing.exercises.find((item) => item.id === routineExerciseId);
+    if (!exercise) return { ok: false, reason: 'exercise_not_found' };
+    if (input.notes === undefined && input.rest_seconds === undefined && !input.sets?.length) {
+      return { ok: false, reason: 'empty_patch' };
+    }
+
+    const setIds = new Set<number>();
+    for (const patch of input.sets ?? []) {
+      if (setIds.has(patch.set_id)) return { ok: false, reason: 'duplicate_set_id' };
+      setIds.add(patch.set_id);
+      if (!exercise.sets.some((set) => set.id === patch.set_id)) {
+        return { ok: false, reason: 'set_not_found' };
+      }
+      if (setFields.every((field) => patch[field] === undefined)) {
+        return { ok: false, reason: 'empty_patch' };
+      }
+    }
+
+    const before = JSON.stringify(createRoutineVersionSnapshot(existing));
+    const exerciseFields: string[] = [];
+    const exerciseValues: unknown[] = [];
+    if (input.notes !== undefined) {
+      exerciseFields.push('notes = ?');
+      exerciseValues.push(input.notes);
+    }
+    if (input.rest_seconds !== undefined) {
+      exerciseFields.push('rest_seconds = ?');
+      exerciseValues.push(input.rest_seconds);
+    }
+    if (exerciseFields.length > 0) {
+      db.prepare(
+        `UPDATE routine_exercises SET ${exerciseFields.join(', ')} WHERE id = ? AND routine_id = ?`
+      ).run(...exerciseValues, routineExerciseId, routineId);
+    }
+
+    for (const patch of input.sets ?? []) {
+      const fields = setFields.filter((field) => patch[field] !== undefined);
+      db.prepare(
+        `UPDATE routine_sets SET ${fields.map((field) => `${field} = ?`).join(', ')}
+         WHERE id = ? AND routine_exercise_id = ?`
+      ).run(...fields.map((field) => patch[field]), patch.set_id, routineExerciseId);
+    }
+
+    const updated = getRoutine(routineId);
+    if (!updated) throw new Error(`Rutin güncellemeden sonra bulunamadı: ${routineId}`);
+    const changed = JSON.stringify(createRoutineVersionSnapshot(updated)) !== before;
+    if (changed) {
+      db.prepare('UPDATE routines SET updated_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        routineId
+      );
+      insertRoutineVersion(db, existing);
+    }
+    const result = getRoutine(routineId);
+    if (!result) throw new Error(`Rutin güncellemeden sonra bulunamadı: ${routineId}`);
+    return { ok: true, routine: result, changed };
+  });
+}
+
 export interface RoutineVersionSummary {
   id: number;
   version_number: number;
@@ -809,6 +918,41 @@ export function listRoutineVersions(routineId: string): RoutineVersionSummary[] 
       exercise_count: Number(row.exercise_count),
       created_at: String(row.created_at),
     }));
+}
+
+export interface RoutineVersionDetails extends RoutineVersionSummary {
+  snapshot: RoutineVersionSnapshot;
+}
+
+export function getRoutineVersionDetails(
+  routineId: string,
+  versionId: number
+): RoutineVersionDetails | null {
+  const row = getDb()
+    .prepare(
+      `SELECT id, version_number, title, exercise_count, snapshot_json, created_at
+       FROM routine_versions
+       WHERE routine_id = ? AND id = ?`
+    )
+    .get(routineId, versionId);
+  if (!row) return null;
+
+  const snapshot = routineVersionSnapshotSchema.parse(JSON.parse(String(row.snapshot_json)));
+  const getExerciseTitle = getDb().prepare('SELECT title FROM exercise_templates WHERE id = ?');
+  for (const exercise of snapshot.exercises) {
+    if (exercise.title) continue;
+    const template = getExerciseTitle.get(exercise.exercise_template_id);
+    if (typeof template?.title === 'string') exercise.title = template.title;
+  }
+
+  return {
+    id: Number(row.id),
+    version_number: Number(row.version_number),
+    title: String(row.title),
+    exercise_count: Number(row.exercise_count),
+    created_at: String(row.created_at),
+    snapshot,
+  };
 }
 
 export interface RoutineVersionBackup {

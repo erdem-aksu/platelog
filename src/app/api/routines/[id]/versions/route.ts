@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  getRoutineVersionDetails,
   getRoutine,
   listRoutineVersions,
   restoreRoutineVersion,
@@ -7,13 +8,25 @@ import {
 import { errorResponse } from '@/lib/http';
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await context.params;
     if (!getRoutine(id)) {
       return NextResponse.json({ error: 'Rutin bulunamadı.' }, { status: 404 });
+    }
+    const requestedVersionId = new URL(req.url).searchParams.get('version_id');
+    if (requestedVersionId !== null) {
+      const versionId = Number(requestedVersionId);
+      if (!Number.isSafeInteger(versionId) || versionId <= 0) {
+        return NextResponse.json({ error: 'Geçerli bir rutin sürümü gerekli.' }, { status: 400 });
+      }
+      const version = getRoutineVersionDetails(id, versionId);
+      if (!version) {
+        return NextResponse.json({ error: 'Rutin sürümü bulunamadı.' }, { status: 404 });
+      }
+      return NextResponse.json({ version });
     }
     return NextResponse.json({ versions: listRoutineVersions(id) });
   } catch (err) {

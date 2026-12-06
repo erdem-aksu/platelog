@@ -85,6 +85,35 @@ describe('routine version history', () => {
     expect(queries.listRoutineVersions(routine.id)).toHaveLength(0);
   });
 
+  it('partially updates a routine set without overwriting omitted fields', () => {
+    const exercise = queries.createExercise({ title: 'Partial update exercise' });
+    const routine = createRoutine('Partial update routine', exercise.id);
+    const routineExercise = routine.exercises[0];
+    const set = routineExercise.sets[0];
+    if (routineExercise.id === undefined || set.id === undefined) {
+      throw new Error('Expected persisted routine exercise and set IDs.');
+    }
+
+    const result = queries.updateRoutineExercise(routine.id, routineExercise.id, {
+      sets: [{ set_id: set.id!, reps: 10 }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.routine.exercises[0]).toMatchObject({
+      rest_seconds: 90,
+      sets: [{ weight_kg: 12, reps: 10 }],
+    });
+    expect(result.changed).toBe(true);
+    expect(queries.listRoutineVersions(routine.id)).toHaveLength(1);
+
+    const invalid = queries.updateRoutineExercise(routine.id, routineExercise.id, {
+      sets: [{ set_id: set.id + 100000, reps: 12 }],
+    });
+    expect(invalid).toEqual({ ok: false, reason: 'set_not_found' });
+    expect(queries.getRoutine(routine.id)?.exercises[0].sets[0].reps).toBe(10);
+  });
+
   it('keeps only the latest 30 versions per routine', () => {
     const routine = createRoutine('Capped routine v0');
     for (let version = 1; version <= 31; version++) {

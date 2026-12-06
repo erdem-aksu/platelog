@@ -57,9 +57,10 @@ describe('MCP tool registration', () => {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(37);
+      expect(tools).toHaveLength(38);
       const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
 
+      expect(toolsByName.has('update_routine_exercise')).toBe(true);
       expect(toolsByName.has('update_food_entry')).toBe(true);
       expect(toolsByName.has('log_hydration')).toBe(true);
       expect(toolsByName.has('save_recipe')).toBe(true);
@@ -67,10 +68,61 @@ describe('MCP tool registration', () => {
       expect(toolsByName.has('update_profile')).toBe(true);
       expect(toolsByName.has('delete_profile')).toBe(false);
 
-      for (const name of ['log_food_entry', 'log_hydration', 'update_profile', 'update_routine']) {
+      for (const name of [
+        'log_food_entry',
+        'log_hydration',
+        'update_profile',
+        'update_routine',
+        'update_routine_exercise',
+      ]) {
         expect(toolsByName.get(name)?.inputSchema.required).toContain('profile_id');
       }
       expect(toolsByName.get('delete_hydration_entry')?.inputSchema.required).toContain('confirm');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('updates selected routine set fields through MCP without replacing the exercise', async () => {
+    const queries = await import('../../src/lib/queries');
+    const exerciseTemplate = queries.createExercise({ title: 'MCP partial update exercise' });
+    const routine = queries.createRoutine({
+      profile_id: profileId,
+      title: 'MCP partial update routine',
+      exercises: [{
+        exercise_template_id: exerciseTemplate.id,
+        rest_seconds: 90,
+        sets: [{ type: 'normal', weight_kg: 40, reps: 8 }],
+      }],
+    });
+    const routineExercise = routine.exercises[0];
+    const set = routineExercise.sets[0];
+    const server = createPlateLogMcpServer();
+    const client = new Client({ name: 'platelog-test', version: '1.0.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const result = readToolJson(await client.callTool({
+        name: 'update_routine_exercise',
+        arguments: {
+          routine_id: routine.id,
+          profile_id: profileId,
+          routine_exercise_id: routineExercise.id,
+          rest_seconds: 120,
+          sets: [{ set_id: set.id, reps: 10 }],
+        },
+      }));
+
+      expect(result.changed).toBe(true);
+      expect(result.routine_exercise).toMatchObject({
+        id: routineExercise.id,
+        rest_seconds: 120,
+        sets: [{ id: set.id, weight_kg: 40, reps: 10 }],
+      });
+      expect(queries.listRoutineVersions(routine.id)).toHaveLength(1);
     } finally {
       await client.close();
       await server.close();

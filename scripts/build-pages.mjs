@@ -4,28 +4,34 @@ import path from 'node:path';
 
 const root = process.cwd();
 const apiDir = path.join(root, 'src', 'app', 'api');
-const backupDir = path.join(root, '._tmp_api_backup');
 const oauthRouteFiles = [
   path.join(root, 'src', 'app', '.well-known', '[...segments]', 'route.ts'),
   ...['authorize', 'register', 'revoke', 'token'].map((name) =>
     path.join(root, 'src', 'app', name, 'route.ts')
   ),
 ];
-const oauthRouteBackupSuffix = '.pages-build-backup';
+const routeBackupSuffix = '.pages-build-backup';
+const serverRouteFiles = [];
 const outDir = path.join(root, 'out');
 const nextDir = path.join(root, '.next');
 
-let movedApi = false;
-const movedOAuthRoutes = [];
+function collectRouteFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) return collectRouteFiles(entryPath);
+    return entry.isFile() && entry.name === 'route.ts' ? [entryPath] : [];
+  });
+}
+
+serverRouteFiles.push(...collectRouteFiles(apiDir), ...oauthRouteFiles);
+const movedRouteFiles = [];
 
 try {
-  if (fs.existsSync(backupDir)) {
-    throw new Error(`Önceki yarım kalmış yedek klasörü bulundu: ${backupDir}. Lütfen kontrol edin.`);
-  }
-  for (const routeFile of oauthRouteFiles) {
-    const backupPath = `${routeFile}${oauthRouteBackupSuffix}`;
+  for (const routeFile of serverRouteFiles) {
+    const backupPath = `${routeFile}${routeBackupSuffix}`;
     if (fs.existsSync(backupPath)) {
-      throw new Error(`Önceki yarım kalmış OAuth route yedeği bulundu: ${backupPath}. Lütfen kontrol edin.`);
+      throw new Error(`Önceki yarım kalmış route yedeği bulundu: ${backupPath}. Lütfen kontrol edin.`);
     }
   }
 
@@ -34,16 +40,11 @@ try {
     fs.rmSync(nextDir, { recursive: true, force: true });
   }
 
-  if (fs.existsSync(apiDir)) {
-    fs.renameSync(apiDir, backupDir);
-    movedApi = true;
-  }
-
-  for (const routeFile of oauthRouteFiles) {
+  for (const routeFile of serverRouteFiles) {
     if (!fs.existsSync(routeFile)) continue;
-    const backupPath = `${routeFile}${oauthRouteBackupSuffix}`;
+    const backupPath = `${routeFile}${routeBackupSuffix}`;
     fs.renameSync(routeFile, backupPath);
-    movedOAuthRoutes.push({ backupPath, routeFile });
+    movedRouteFiles.push({ backupPath, routeFile });
   }
 
   const env = {
@@ -62,10 +63,7 @@ try {
     fs.writeFileSync(path.join(outDir, '.nojekyll'), '', 'utf8');
   }
 } finally {
-  if (movedApi && fs.existsSync(backupDir)) {
-    fs.renameSync(backupDir, apiDir);
-  }
-  for (const { backupPath, routeFile } of movedOAuthRoutes.reverse()) {
+  for (const { backupPath, routeFile } of movedRouteFiles.reverse()) {
     if (fs.existsSync(backupPath)) {
       fs.renameSync(backupPath, routeFile);
     }

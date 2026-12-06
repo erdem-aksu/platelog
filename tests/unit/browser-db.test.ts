@@ -18,10 +18,16 @@ describe('browser routine version history', () => {
   it('records, restores, and backs up routine versions', async () => {
     const { data: profileData } = await requestJson('/api/profiles');
     const profileId = profileData.profiles[0].id as string;
+    const { data: exercisesData } = await requestJson('/api/exercises?limit=1');
+    const exercise = exercisesData.exercises[0] as { id: string; title: string };
     const { data: createdData } = await requestJson('/api/routines', 'POST', {
       profile_id: profileId,
       title: 'Rutin v1',
-      exercises: [],
+      exercises: [{
+        exercise_template_id: exercise.id,
+        rest_seconds: 60,
+        sets: [{ type: 'normal', weight_kg: 20, reps: 8 }],
+      }],
     });
     const routineId = createdData.routine.id as string;
 
@@ -29,6 +35,11 @@ describe('browser routine version history', () => {
     const { data: versionsData } = await requestJson(`/api/routines/${routineId}/versions`);
     expect(versionsData.versions).toHaveLength(1);
     expect(versionsData.versions[0]).toMatchObject({ version_number: 1, title: 'Rutin v1' });
+    const { data: versionData } = await requestJson(
+      `/api/routines/${routineId}/versions?version_id=${versionsData.versions[0].id}`
+    );
+    expect(versionData.version.snapshot.title).toBe('Rutin v1');
+    expect(versionData.version.snapshot.exercises[0].title).toBe(exercise.title);
 
     const { response: restoreResponse } = await requestJson(
       `/api/routines/${routineId}/versions`,

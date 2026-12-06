@@ -7,9 +7,6 @@
 /.next/
 /out/
 
-# temporary pages build backup
-/._tmp_api_backup/
-
 # local database & uploads
 /data/
 
