@@ -2,28 +2,53 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getLocalDateKey } from './nutrition';
 import {
+  addCalorieBurn,
+  addHydration,
   addNutritionLog,
+  archiveOrDeleteFood,
+  createCustomFood,
+  createOrUpdateRecipe,
+  deleteBodyMeasurement,
+  deleteCalorieBurnEntry,
+  deleteHydrationEntry,
+  deleteNutritionLog,
   findFoodByBarcode,
+  copyNutritionDayOrMeal,
+  getDailyCalorieBurns,
+  getDailyHydration,
   getDailyNutrition,
   getNutritionMonthlyCorrelation,
   getNutritionWeeklyCorrelation,
   listBodyMeasurements,
   searchFoods,
+  upsertCachedExternalFood,
+  updateFood,
+  updateNutritionLog,
   upsertBodyMeasurement,
 } from './nutrition-queries';
 import {
   auditProgression,
+  createExercise,
+  createProfile,
   createRoutine,
+  deleteExercise,
   deleteRoutine,
+  getExercise,
   getProfiles,
   getRoutine,
   listExercises,
   listRoutines,
   listWorkouts,
+  reorderRoutines,
   resolveProfileId,
+  updateProfile,
   updateExercise,
   updateRoutine,
 } from './queries';
+import {
+  lookupExternalBarcode,
+  searchExternalFoods,
+} from './openfoodfacts';
 
 function jsonText(obj: unknown) {
   return {
@@ -42,6 +67,11 @@ const SetSchema = z.object({
   custom_metric: z.number().nullable().optional(),
 });
 
+const ExerciseMediaUrlSchema = z.string().trim().min(1).refine(
+  (value) => value.startsWith('/api/uploads/') || /^https?:\/\//i.test(value),
+  'Görsel/video adresi http(s) URL veya /api/uploads/... olmalıdır.'
+);
+
 const RoutineExerciseSchema = z.object({
   exercise_template_id: z.string(),
   notes: z.string().nullable().optional(),
@@ -50,6 +80,85 @@ const RoutineExerciseSchema = z.object({
   sets: z.array(SetSchema),
 });
 
+const FoodCategorySchema = z.enum([
+  'protein',
+  'dairy',
+  'grain',
+  'fruit',
+  'vegetable',
+  'fat',
+  'legume',
+  'meal',
+  'drink',
+  'snack',
+  'other',
+]);
+
+const FoodServingSchema = z.object({
+  label: z.string().trim().min(1),
+  grams: z.number().positive(),
+});
+
+const RecipeItemSchema = z.object({
+  ingredient_food_id: z.string().nullable().optional(),
+  ingredient_name: z.string().trim().min(1),
+  serving_label: z.string().optional(),
+  serving_qty: z.number().positive().optional(),
+  grams: z.number().positive(),
+  calories: z.number().min(0),
+  protein_g: z.number().min(0),
+  carbs_g: z.number().min(0),
+  fat_g: z.number().min(0),
+  fiber_g: z.number().min(0).optional(),
+});
+
+const NutritionGoalsSchema = z.object({
+  calorie_target: z.number().min(0),
+  protein_g: z.number().min(0),
+  carbs_g: z.number().min(0),
+  fat_g: z.number().min(0),
+  water_ml: z.number().min(0),
+  target_weight_kg: z.number().positive().nullable(),
+  height_cm: z.number().positive().nullable(),
+  birth_year: z.number().int().nullable(),
+  sex: z.enum(['male', 'female']),
+  activity_level: z.enum(['sedentary', 'light', 'moderate', 'active', 'very_active']),
+  goal_mode: z.enum(['cut', 'maintain', 'bulk']),
+});
+
+const PlateInventorySchema = z.array(z.object({
+  weight_kg: z.number().positive(),
+  count: z.number().int().min(0),
+  bore: z.enum(['wide', 'narrow']).optional(),
+}));
+
+const BarInventorySchema = z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  bar_weight_kg: z.number().min(0),
+  bore: z.enum(['all', 'wide', 'narrow']),
+  single_sided: z.boolean().optional(),
+  max_load_kg: z.number().positive().nullable().optional(),
+  supports_pair: z.boolean().optional(),
+}));
+
+const StationPresetsSchema = z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  bar_id: z.string(),
+  quantity: z.number().int().positive(),
+  plates_per_side: z.array(z.number().min(0)),
+  usage: z.string().nullable().optional(),
+}));
+
+function requireProfileId(profileId: string): string {
+  const id = profileId.trim();
+  if (!getProfiles().some((profile) => profile.id === id)) {
+    throw new Error(`Profil bulunamadı: ${id}`);
+  }
+  return id;
+}
+
 export function createPlateLogMcpServer(): McpServer {
   const server = new McpServer({
     name: 'platelog',
@@ -57,22 +166,26 @@ export function createPlateLogMcpServer(): McpServer {
   });
 
   // 1. list_profiles
-  server.tool(
+  server.registerTool(
     'list_profiles',
-    'Tüm sporcu profillerini, kayıtlı plaka, bar, istasyon ve beslenme hedeflerini listeler.',
-    {},
+    {
+      description: 'Tüm sporcu profillerini, kayıtlı plaka, bar, istasyon ve beslenme hedeflerini listeler.',
+      inputSchema: {},
+    },
     async () => {
       return jsonText({ profiles: getProfiles() });
     }
   );
 
   // 2. list_routines
-  server.tool(
+  server.registerTool(
     'list_routines',
-    'Rutinleri listeler. profile_id verilirse yalnızca o profile ait rutinleri döner.',
     {
-      profile_id: z.string().optional(),
-      include_exercises: z.boolean().optional().default(false),
+      description: 'Rutinleri listeler. profile_id verilirse yalnızca o profile ait rutinleri döner.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        include_exercises: z.boolean().optional().default(false),
+      },
     },
     async ({ profile_id, include_exercises }) => {
       const routines = listRoutines(profile_id?.trim() || undefined);
@@ -91,10 +204,12 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 3. get_routine
-  server.tool(
+  server.registerTool(
     'get_routine',
-    'Belirli bir rutinin tüm egzersizlerini, plaka notlarını ve setlerini getirir.',
-    { routine_id: z.string() },
+    {
+      description: 'Belirli bir rutinin tüm egzersizlerini, plaka notlarını ve setlerini getirir.',
+      inputSchema: { routine_id: z.string() },
+    },
     async ({ routine_id }) => {
       const routine = getRoutine(routine_id);
       if (!routine) return jsonText({ error: 'Rutin bulunamadı.' });
@@ -103,17 +218,19 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 4. create_routine
-  server.tool(
+  server.registerTool(
     'create_routine',
-    'Belirtilen profil için yeni bir antrenman rutini oluşturur.',
     {
-      profile_id: z.string().optional(),
-      title: z.string(),
-      notes: z.string().nullable().optional(),
-      exercises: z.array(RoutineExerciseSchema),
+      description: 'Belirtilen profil için yeni bir antrenman rutini oluşturur.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        title: z.string(),
+        notes: z.string().nullable().optional(),
+        exercises: z.array(RoutineExerciseSchema),
+      },
     },
     async ({ profile_id, title, notes, exercises }) => {
-      const pid = resolveProfileId(profile_id);
+      const pid = requireProfileId(profile_id);
       const routine = createRoutine({
         profile_id: pid,
         title,
@@ -125,16 +242,23 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 5. update_routine
-  server.tool(
+  server.registerTool(
     'update_routine',
-    'Mevcut bir rutinin başlığını, notlarını veya egzersiz/set/ağırlık/plaka notu listesini günceller.',
     {
-      routine_id: z.string(),
-      title: z.string().optional(),
-      notes: z.string().nullable().optional(),
-      exercises: z.array(RoutineExerciseSchema).optional(),
+      description: 'Mevcut bir rutinin başlığını, notlarını veya egzersiz/set/ağırlık/plaka notu listesini günceller.',
+      inputSchema: {
+        routine_id: z.string(),
+        profile_id: z.string().trim().min(1),
+        title: z.string().optional(),
+        notes: z.string().nullable().optional(),
+        exercises: z.array(RoutineExerciseSchema).optional(),
+      },
     },
-    async ({ routine_id, title, notes, exercises }) => {
+    async ({ routine_id, profile_id, title, notes, exercises }) => {
+      const pid = requireProfileId(profile_id);
+      const existing = getRoutine(routine_id);
+      if (!existing) return jsonText({ error: 'Rutin bulunamadı.' });
+      if (existing.profile_id !== pid) return jsonText({ error: 'Rutin bu profile ait değil.' });
       const routine = updateRoutine(routine_id, { title, notes, exercises });
       if (!routine) return jsonText({ error: 'Rutin bulunamadı.' });
       return jsonText({ routine });
@@ -142,11 +266,21 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 6. delete_routine
-  server.tool(
+  server.registerTool(
     'delete_routine',
-    'Belirtilen rutini veritabanından siler.',
-    { routine_id: z.string() },
-    async ({ routine_id }) => {
+    {
+      description: 'Belirtilen rutini veritabanından siler.',
+      inputSchema: {
+        routine_id: z.string(),
+        profile_id: z.string().trim().min(1),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ routine_id, profile_id }) => {
+      const pid = requireProfileId(profile_id);
+      const existing = getRoutine(routine_id);
+      if (!existing) return jsonText({ error: 'Rutin bulunamadı.' });
+      if (existing.profile_id !== pid) return jsonText({ error: 'Rutin bu profile ait değil.' });
       const ok = deleteRoutine(routine_id);
       if (!ok) return jsonText({ error: 'Rutin bulunamadı.' });
       return jsonText({ deleted: true, routine_id });
@@ -154,21 +288,24 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 7. search_exercises
-  server.tool(
+  server.registerTool(
     'search_exercises',
-    'Egzersiz kütüphanesinde başlık, kas grubu (birincil/ikincil) veya ekipmana göre arama yapar.',
     {
-      query: z.string().optional(),
-      muscle: z.string().optional(),
-      equipment: z.string().optional(),
-      limit: z.number().int().min(1).max(100).default(25),
+      description: 'Egzersiz kütüphanesinde başlık, kas grubu (birincil/ikincil) veya ekipmana göre arama yapar.',
+      inputSchema: {
+        query: z.string().optional(),
+        muscle: z.string().optional(),
+        equipment: z.string().optional(),
+        include_archived: z.boolean().default(false),
+        limit: z.number().int().min(1).max(100).default(25),
+      },
     },
-    async ({ query, muscle, equipment, limit }) => {
+    async ({ query, muscle, equipment, include_archived, limit }) => {
       const exercises = listExercises({
         q: query,
         muscle,
         equipment,
-        includeArchived: false,
+        includeArchived: include_archived,
         limit,
       });
       return jsonText({ exercises });
@@ -176,13 +313,15 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 8. update_exercise_instructions
-  server.tool(
+  server.registerTool(
     'update_exercise_instructions',
-    'Bir egzersizin kısa açıklamasını ve adım adım yapılış talimatlarını günceller.',
     {
-      exercise_id: z.string(),
-      description: z.string().nullable().optional(),
-      instructions: z.array(z.string()).optional(),
+      description: 'Bir egzersizin kısa açıklamasını ve adım adım yapılış talimatlarını günceller.',
+      inputSchema: {
+        exercise_id: z.string(),
+        description: z.string().nullable().optional(),
+        instructions: z.array(z.string()).optional(),
+      },
     },
     async ({ exercise_id, description, instructions }) => {
       const exercise = updateExercise(exercise_id, {
@@ -195,12 +334,14 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 9. get_recent_workouts
-  server.tool(
+  server.registerTool(
     'get_recent_workouts',
-    'Belirli bir profile ait son tamamlanan antrenman kayıtlarını döner.',
     {
-      profile_id: z.string().optional(),
-      limit: z.number().int().min(1).max(50).default(10),
+      description: 'Belirli bir profile ait son tamamlanan antrenman kayıtlarını döner.',
+      inputSchema: {
+        profile_id: z.string().optional(),
+        limit: z.number().int().min(1).max(50).default(10),
+      },
     },
     async ({ profile_id, limit }) => {
       const resolvedId = resolveProfileId(profile_id);
@@ -210,11 +351,13 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 10. audit_progression
-  server.tool(
+  server.registerTool(
     'audit_progression',
-    'Son antrenmanları rutin hedefleriyle karşılaştırarak plaka/istasyon uyumlu kilo artışı, düşüş ve tekrar tavanı denetimi yapar.',
     {
-      profile_id: z.string().optional(),
+      description: 'Son antrenmanları rutin hedefleriyle karşılaştırarak plaka/istasyon uyumlu kilo artışı, düşüş ve tekrar tavanı denetimi yapar.',
+      inputSchema: {
+        profile_id: z.string().optional(),
+      },
     },
     async ({ profile_id }) => {
       const resolvedId = resolveProfileId(profile_id);
@@ -224,13 +367,15 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 11. get_weight_history
-  server.tool(
+  server.registerTool(
     'get_weight_history',
-    'Profilin kilo ve vücut ölçümü geçmişini ve 7 günlük hareketli ortalama trendini döner.',
     {
-      profile_id: z.string().optional(),
-      days: z.number().int().min(1).max(3650).optional(),
-      limit: z.number().int().min(1).max(365).default(30),
+      description: 'Profilin kilo ve vücut ölçümü geçmişini ve 7 günlük hareketli ortalama trendini döner.',
+      inputSchema: {
+        profile_id: z.string().optional(),
+        days: z.number().int().min(1).max(3650).optional(),
+        limit: z.number().int().min(1).max(365).default(30),
+      },
     },
     async ({ profile_id, days, limit }) => {
       const resolvedId = resolveProfileId(profile_id);
@@ -250,19 +395,21 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 12. log_weight
-  server.tool(
+  server.registerTool(
     'log_weight',
-    'Belirtilen profil ve tarih (varsayılan bugün) için kilo / tartı kaydı ekler veya günceller.',
     {
-      profile_id: z.string().optional(),
-      weight_kg: z.number().min(20).max(350),
-      date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      body_fat_pct: z.number().nullable().optional(),
-      waist_cm: z.number().nullable().optional(),
-      notes: z.string().nullable().optional(),
+      description: 'Belirtilen profil ve tarih (varsayılan bugün) için kilo / tartı kaydı ekler veya günceller.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        weight_kg: z.number().min(20).max(350),
+        date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        body_fat_pct: z.number().nullable().optional(),
+        waist_cm: z.number().nullable().optional(),
+        notes: z.string().nullable().optional(),
+      },
     },
     async ({ profile_id, weight_kg, date_key, body_fat_pct, waist_cm, notes }) => {
-      const resolvedId = resolveProfileId(profile_id);
+      const resolvedId = requireProfileId(profile_id);
       const measurement = upsertBodyMeasurement({
         profile_id: resolvedId,
         weight_kg,
@@ -276,14 +423,16 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   // 13. search_foods
-  server.tool(
+  server.registerTool(
     'search_foods',
-    'Yerel besin ve tarif kütüphanesinde Türkçe karakter duyarsız veya barkoda göre arama yapar.',
     {
-      query: z.string().optional(),
-      category: z.string().optional(),
-      barcode: z.string().optional(),
-      limit: z.number().int().min(1).max(100).default(25),
+      description: 'Yerel besin ve tarif kütüphanesinde Türkçe karakter duyarsız veya barkoda göre arama yapar.',
+      inputSchema: {
+        query: z.string().optional(),
+        category: z.string().optional(),
+        barcode: z.string().optional(),
+        limit: z.number().int().min(1).max(100).default(25),
+      },
     },
     async ({ query, category, barcode, limit }) => {
       if (barcode?.trim()) {
@@ -300,13 +449,55 @@ export function createPlateLogMcpServer(): McpServer {
     }
   );
 
-  // 14. get_daily_nutrition
-  server.tool(
-    'get_daily_nutrition',
-    'Belirtilen tarih ve profil için günlük kalori, makro toplamları, öğün kayıtları ve su tüketimini döner.',
+  // 14. create_custom_food
+  server.registerTool(
+    'create_custom_food',
     {
-      profile_id: z.string().optional(),
-      date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      description: 'Besin kütüphanesine özel besin ekler. Besin değerleri 100 g veya 100 ml içindir.',
+      inputSchema: {
+        name: z.string().trim().min(1),
+        brand: z.string().nullable().optional(),
+        barcode: z.string().nullable().optional(),
+        category: z.enum([
+          'protein',
+          'dairy',
+          'grain',
+          'fruit',
+          'vegetable',
+          'fat',
+          'legume',
+          'meal',
+          'drink',
+          'snack',
+          'other',
+        ]).default('other'),
+        base_unit: z.enum(['g', 'ml']).default('g'),
+        calories_per_100: z.number().min(0).default(0),
+        protein_per_100: z.number().min(0).default(0),
+        carbs_per_100: z.number().min(0).default(0),
+        fat_per_100: z.number().min(0).default(0),
+        fiber_per_100: z.number().min(0).default(0),
+        servings: z.array(z.object({
+          label: z.string().trim().min(1),
+          grams: z.number().positive(),
+        })).default([]),
+      },
+    },
+    async (args) => {
+      const food = createCustomFood(args);
+      return jsonText({ food });
+    }
+  );
+
+  // 15. get_daily_nutrition
+  server.registerTool(
+    'get_daily_nutrition',
+    {
+      description: 'Belirtilen tarih ve profil için günlük kalori, makro toplamları, öğün kayıtları ve su tüketimini döner. Tarih belirtilmezse bugünü kullanır.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
     },
     async ({ profile_id, date_key }) => {
       const resolvedId = resolveProfileId(profile_id);
@@ -315,28 +506,30 @@ export function createPlateLogMcpServer(): McpServer {
     }
   );
 
-  // 15. log_food_entry
-  server.tool(
+  // 16. log_food_entry
+  server.registerTool(
     'log_food_entry',
-    'Öğüne besin ekler. food_id verilirse gram/porsiyona göre makroları otomatik hesaplar; food_id yoksa doğrudan verilen kalori ve makrolarla hızlı giriş yapar.',
     {
-      profile_id: z.string().optional(),
-      date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).default('breakfast'),
-      food_id: z.string().optional(),
-      food_name: z.string().optional(),
-      grams: z.number().positive().optional(),
-      serving_label: z.string().optional(),
-      serving_qty: z.number().positive().optional(),
-      calories: z.number().min(0).optional(),
-      protein_g: z.number().min(0).optional(),
-      carbs_g: z.number().min(0).optional(),
-      fat_g: z.number().min(0).optional(),
-      fiber_g: z.number().min(0).optional(),
-      notes: z.string().optional(),
+      description: 'Günlük öğün kaydı ekler; tarih belirtilmezse bugüne kaydeder. food_id verilirse gram/porsiyona göre makroları otomatik hesaplar; food_id yoksa besin adı ve makrolarla hızlı giriş yapar.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).default('breakfast'),
+        food_id: z.string().optional(),
+        food_name: z.string().optional(),
+        grams: z.number().positive().optional(),
+        serving_label: z.string().optional(),
+        serving_qty: z.number().positive().optional(),
+        calories: z.number().min(0).optional(),
+        protein_g: z.number().min(0).optional(),
+        carbs_g: z.number().min(0).optional(),
+        fat_g: z.number().min(0).optional(),
+        fiber_g: z.number().min(0).optional(),
+        notes: z.string().optional(),
+      },
     },
     async (args) => {
-      const resolvedId = resolveProfileId(args.profile_id);
+      const resolvedId = requireProfileId(args.profile_id);
       const entry = addNutritionLog({
         profile_id: resolvedId,
         date_key: args.date_key,
@@ -357,19 +550,429 @@ export function createPlateLogMcpServer(): McpServer {
     }
   );
 
-  // 16. get_nutrition_summary
-  server.tool(
+  // 17. get_nutrition_summary
+  server.registerTool(
     'get_nutrition_summary',
-    'Son haftalara ait ortalama kalori, protein uyumu, su tüketimi ve kilo trend değişim özetini döner.',
     {
-      profile_id: z.string().optional(),
-      weeks: z.number().int().min(1).max(12).default(4),
+      description: 'Son haftalara ait ortalama kalori, protein uyumu, su tüketimi ve kilo trend değişim özetini döner.',
+      inputSchema: {
+        profile_id: z.string().optional(),
+        weeks: z.number().int().min(1).max(12).default(4),
+      },
     },
     async ({ profile_id, weeks }) => {
       const resolvedId = resolveProfileId(profile_id);
       const summary = getNutritionWeeklyCorrelation(resolvedId, weeks);
       const months = getNutritionMonthlyCorrelation(resolvedId, 6);
       return jsonText({ profile_id: resolvedId, weeks: summary, months });
+    }
+  );
+
+  server.registerTool(
+    'get_daily_activity_logs',
+    {
+      description: 'Seçilen profil ve tarih için su tüketimini ve manuel kalori yakım kayıtlarını döner.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+    },
+    async ({ profile_id, date_key }) => {
+      const pid = requireProfileId(profile_id);
+      const date = date_key || getLocalDateKey();
+      return jsonText({
+        profile_id: pid,
+        date_key: date,
+        hydration: getDailyHydration(pid, date),
+        calorie_burns: getDailyCalorieBurns(pid, date),
+      });
+    }
+  );
+
+  server.registerTool(
+    'log_hydration',
+    {
+      description: 'Seçilen profile su tüketimi ekler; tarih belirtilmezse bugünü kullanır.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        amount_ml: z.number().int().min(1).max(5000),
+        date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+    },
+    async ({ profile_id, amount_ml, date_key }) => {
+      const pid = requireProfileId(profile_id);
+      const entry = addHydration({ profile_id: pid, amount_ml, date_key });
+      return jsonText({ profile_id: pid, entry });
+    }
+  );
+
+  server.registerTool(
+    'delete_hydration_entry',
+    {
+      description: 'Su tüketimi kaydını siler. Kaydın yanlış profile ait olmadığını kontrol edin.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        entry_id: z.number().int().positive(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ profile_id, entry_id }) => {
+      const pid = requireProfileId(profile_id);
+      const deleted = deleteHydrationEntry(entry_id, pid);
+      return jsonText({ profile_id: pid, deleted, entry_id });
+    }
+  );
+
+  server.registerTool(
+    'log_calorie_burn',
+    {
+      description: 'Seçilen profile manuel aktivite/kalori yakım kaydı ekler; tarih belirtilmezse bugünü kullanır.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        title: z.string().trim().min(1).max(120),
+        calories: z.number().int().min(1).max(10000),
+        date_key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        duration_minutes: z.number().int().min(1).max(1440).nullable().optional(),
+        notes: z.string().nullable().optional(),
+      },
+    },
+    async ({ profile_id, ...input }) => {
+      const pid = requireProfileId(profile_id);
+      const entry = addCalorieBurn({ ...input, profile_id: pid });
+      return jsonText({ profile_id: pid, entry });
+    }
+  );
+
+  server.registerTool(
+    'delete_calorie_burn_entry',
+    {
+      description: 'Manuel aktivite/kalori yakım kaydını siler.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        entry_id: z.number().int().positive(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ profile_id, entry_id }) => {
+      const pid = requireProfileId(profile_id);
+      const deleted = deleteCalorieBurnEntry(entry_id, pid);
+      return jsonText({ profile_id: pid, deleted, entry_id });
+    }
+  );
+
+  server.registerTool(
+    'update_food_entry',
+    {
+      description: 'Günlük besin kaydını günceller. grams değiştirilirse besinin makroları otomatik yeniden hesaplanır.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        entry_id: z.number().int().positive(),
+        meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).optional(),
+        serving_label: z.string().optional(),
+        serving_qty: z.number().positive().optional(),
+        grams: z.number().positive().optional(),
+        calories: z.number().min(0).optional(),
+        protein_g: z.number().min(0).optional(),
+        carbs_g: z.number().min(0).optional(),
+        fat_g: z.number().min(0).optional(),
+        fiber_g: z.number().min(0).optional(),
+        notes: z.string().nullable().optional(),
+      },
+    },
+    async ({ profile_id, entry_id, ...patch }) => {
+      const pid = requireProfileId(profile_id);
+      const entry = updateNutritionLog(entry_id, pid, patch);
+      if (!entry) return jsonText({ error: 'Besin kaydı bulunamadı.' });
+      return jsonText({ profile_id: pid, entry });
+    }
+  );
+
+  server.registerTool(
+    'delete_food_entry',
+    {
+      description: 'Günlük besin/öğün kaydını siler.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        entry_id: z.number().int().positive(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ profile_id, entry_id }) => {
+      const pid = requireProfileId(profile_id);
+      const deleted = deleteNutritionLog(entry_id, pid);
+      return jsonText({ profile_id: pid, deleted, entry_id });
+    }
+  );
+
+  server.registerTool(
+    'copy_nutrition_day',
+    {
+      description: 'Bir tarihteki tüm öğünleri veya seçilen öğün türünü başka bir tarihe kopyalar.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        from_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        to_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).optional(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ profile_id, ...input }) => {
+      const pid = requireProfileId(profile_id);
+      const result = copyNutritionDayOrMeal({ ...input, profile_id: pid });
+      return jsonText({ profile_id: pid, ...result });
+    }
+  );
+
+  server.registerTool(
+    'delete_body_measurement',
+    {
+      description: 'Profilin kilo/vücut ölçümü kaydını siler.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        measurement_id: z.number().int().positive(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ profile_id, measurement_id }) => {
+      const pid = requireProfileId(profile_id);
+      const deleted = deleteBodyMeasurement(measurement_id, pid);
+      return jsonText({ profile_id: pid, deleted, measurement_id });
+    }
+  );
+
+  server.registerTool(
+    'save_recipe',
+    {
+      description: 'Besin kütüphanesinde yeni bir tarif oluşturur veya recipe_id verilirse mevcut tarifi günceller.',
+      inputSchema: {
+        recipe_id: z.string().optional(),
+        name: z.string().trim().min(1),
+        portions: z.number().int().min(1).max(50).optional(),
+        category: FoodCategorySchema.default('meal'),
+        items: z.array(RecipeItemSchema).min(1),
+      },
+    },
+    async ({ recipe_id, ...input }) => {
+      const recipe = createOrUpdateRecipe({ ...input, id: recipe_id });
+      return jsonText({ food: recipe });
+    }
+  );
+
+  server.registerTool(
+    'update_food',
+    {
+      description: 'Besin veya tarif kütüphanesi kaydını günceller; is_archived=false ile arşivden çıkarabilir.',
+      inputSchema: {
+        food_id: z.string(),
+        name: z.string().trim().min(1).optional(),
+        brand: z.string().nullable().optional(),
+        barcode: z.string().nullable().optional(),
+        category: FoodCategorySchema.optional(),
+        base_unit: z.enum(['g', 'ml']).optional(),
+        calories_per_100: z.number().min(0).optional(),
+        protein_per_100: z.number().min(0).optional(),
+        carbs_per_100: z.number().min(0).optional(),
+        fat_per_100: z.number().min(0).optional(),
+        fiber_per_100: z.number().min(0).optional(),
+        servings: z.array(FoodServingSchema).optional(),
+        is_archived: z.boolean().optional(),
+      },
+    },
+    async ({ food_id, ...patch }) => {
+      const food = updateFood(food_id, patch);
+      if (!food) return jsonText({ error: 'Besin bulunamadı.' });
+      return jsonText({ food });
+    }
+  );
+
+  server.registerTool(
+    'archive_or_delete_food',
+    {
+      description: 'Besini arşivler veya kullanımda değilse siler; kayıtlı öğünlerde/tariflerde kullanılan besinler arşivlenir.',
+      inputSchema: {
+        food_id: z.string(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ food_id }) => {
+      const result = archiveOrDeleteFood(food_id);
+      if (result.action === 'not_found') return jsonText({ error: 'Besin bulunamadı.' });
+      return jsonText({ food_id, ...result });
+    }
+  );
+
+  server.registerTool(
+    'search_external_foods',
+    {
+      description: 'Open Food Facts üzerinden ürün adıyla veya barkodla besin arar. Sorgu harici servise gönderilir.',
+      inputSchema: {
+        query: z.string().trim().min(2).optional(),
+        barcode: z.string().trim().min(1).optional(),
+      },
+    },
+    async ({ query, barcode }) => {
+      if (!query && !barcode) {
+        return jsonText({ error: 'query veya barcode gereklidir.' });
+      }
+      if (barcode) {
+        const localFood = findFoodByBarcode(barcode);
+        if (localFood) return jsonText({ local_food: localFood, candidates: [] });
+        const candidate = await lookupExternalBarcode(barcode);
+        return jsonText({ local_food: null, candidates: candidate ? [candidate] : [] });
+      }
+      if (!query) return jsonText({ error: 'query veya barcode gereklidir.' });
+      const candidates = await searchExternalFoods(query);
+      return jsonText({ local_food: null, candidates });
+    }
+  );
+
+  server.registerTool(
+    'import_external_food',
+    {
+      description: 'Open Food Facts arama sonucunda seçilen besini yerel kütüphaneye ekler.',
+      inputSchema: {
+        candidate: z.object({
+          external_id: z.string(),
+          name: z.string().trim().min(1),
+          brand: z.string().nullable(),
+          barcode: z.string().nullable(),
+          category: FoodCategorySchema,
+          base_unit: z.enum(['g', 'ml']),
+          calories_per_100: z.number().min(0),
+          protein_per_100: z.number().min(0),
+          carbs_per_100: z.number().min(0),
+          fat_per_100: z.number().min(0),
+          fiber_per_100: z.number().min(0),
+          servings: z.array(FoodServingSchema),
+        }),
+      },
+    },
+    async ({ candidate }) => {
+      const food = upsertCachedExternalFood(candidate);
+      return jsonText({ food });
+    }
+  );
+
+  server.registerTool(
+    'create_exercise',
+    {
+      description: 'Hareket kütüphanesine özel hareket ekler. Görsel/video için URL verilebilir.',
+      inputSchema: {
+        title: z.string().trim().min(1),
+        type: z.string().optional(),
+        primary_muscle_group: z.string().optional(),
+        secondary_muscle_groups: z.array(z.string()).optional(),
+        equipment: z.string().optional(),
+        description: z.string().nullable().optional(),
+        instructions: z.array(z.string()).optional(),
+        thumbnail_url: ExerciseMediaUrlSchema.nullable().optional(),
+        video_url: ExerciseMediaUrlSchema.nullable().optional(),
+      },
+    },
+    async (input) => {
+      const exercise = createExercise(input);
+      return jsonText({ exercise });
+    }
+  );
+
+  server.registerTool(
+    'update_exercise',
+    {
+      description: 'Hareket bilgisini veya görsel/video URL’lerini günceller; is_archived ile arşivleyip arşivden çıkarabilir.',
+      inputSchema: {
+        exercise_id: z.string(),
+        title: z.string().trim().min(1).optional(),
+        type: z.string().optional(),
+        primary_muscle_group: z.string().optional(),
+        secondary_muscle_groups: z.array(z.string()).optional(),
+        equipment: z.string().optional(),
+        description: z.string().nullable().optional(),
+        instructions: z.array(z.string()).optional(),
+        thumbnail_url: ExerciseMediaUrlSchema.nullable().optional(),
+        video_url: ExerciseMediaUrlSchema.nullable().optional(),
+        is_archived: z.boolean().optional(),
+      },
+    },
+    async ({ exercise_id, ...patch }) => {
+      const exercise = updateExercise(exercise_id, patch);
+      if (!exercise) return jsonText({ error: 'Hareket bulunamadı.' });
+      return jsonText({ exercise });
+    }
+  );
+
+  server.registerTool(
+    'delete_custom_exercise',
+    {
+      description: 'Kullanılmayan özel hareketi siler. Rutinde/geçmiş antrenmanda kullanılan hareketler silinemez.',
+      inputSchema: {
+        exercise_id: z.string(),
+        confirm: z.literal(true),
+      },
+    },
+    async ({ exercise_id }) => {
+      const exercise = getExercise(exercise_id);
+      if (!exercise) return jsonText({ error: 'Hareket bulunamadı.' });
+      const deleted = deleteExercise(exercise_id);
+      return jsonText({ deleted, exercise_id });
+    }
+  );
+
+  server.registerTool(
+    'create_profile',
+    {
+      description: 'Yeni sporcu profili oluşturur.',
+      inputSchema: {
+        name: z.string().trim().min(1),
+        avatar_color: z.string().optional(),
+        theme: z.enum(['light', 'dark']).optional(),
+        plate_inventory: PlateInventorySchema.optional(),
+        bar_inventory: BarInventorySchema.optional(),
+        station_presets: StationPresetsSchema.optional(),
+        nutrition_goals: NutritionGoalsSchema.optional(),
+      },
+    },
+    async (input) => {
+      const profile = createProfile(input);
+      return jsonText({ profile });
+    }
+  );
+
+  server.registerTool(
+    'update_profile',
+    {
+      description: 'Profil adını, temasını, plaka/bar envanterini, istasyon presetlerini veya beslenme hedeflerini günceller.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        name: z.string().trim().min(1).optional(),
+        avatar_color: z.string().optional(),
+        theme: z.enum(['light', 'dark']).optional(),
+        plate_inventory: PlateInventorySchema.optional(),
+        bar_inventory: BarInventorySchema.optional(),
+        station_presets: StationPresetsSchema.optional(),
+        nutrition_goals: NutritionGoalsSchema.optional(),
+      },
+    },
+    async ({ profile_id, ...patch }) => {
+      const pid = requireProfileId(profile_id);
+      const profile = updateProfile(pid, patch);
+      if (!profile) return jsonText({ error: 'Profil bulunamadı.' });
+      return jsonText({ profile });
+    }
+  );
+
+  server.registerTool(
+    'reorder_routines',
+    {
+      description: 'Seçilen profile ait rutinlerin sıralamasını verilen ID listesine göre değiştirir.',
+      inputSchema: {
+        profile_id: z.string().trim().min(1),
+        routine_ids: z.array(z.string()).min(1),
+      },
+    },
+    async ({ profile_id, routine_ids }) => {
+      const pid = requireProfileId(profile_id);
+      const routines = reorderRoutines(pid, routine_ids);
+      return jsonText({ profile_id: pid, routines });
     }
   );
 
