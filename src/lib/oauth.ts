@@ -149,13 +149,16 @@ function escapeHtml(value: string): string {
   });
 }
 
+// No form-action: Chrome checks it across the whole redirect chain after a
+// form POST, which would block the 303 to the client's redirect_uri (e.g. Gemini).
+// The form only posts to /authorize itself and redirect_uri is client-validated.
 function htmlResponse(content: string, status = 200): Response {
   return new Response(content, {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://oauth-redirect.googleusercontent.com https://oauth-redirect-sandbox.googleusercontent.com https://oauth-redirect-test.googleusercontent.com; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
     },

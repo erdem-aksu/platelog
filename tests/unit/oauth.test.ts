@@ -75,9 +75,7 @@ describe('MCP OAuth', () => {
     }).toString();
     const consent = await authorizeOAuthClient(new Request(authorizationUrl));
     const html = await consent.text();
-    expect(consent.headers.get('content-security-policy')).toContain(
-      'https://oauth-redirect.googleusercontent.com'
-    );
+    expect(consent.headers.get('content-security-policy')).not.toContain('form-action');
     const requestId = html.match(/name="request_id" value="([^"]+)"/)?.[1];
     const csrf = html.match(/name="csrf" value="([^"]+)"/)?.[1];
     const approval = await authorizeOAuthClient(new Request(`${issuer}/authorize`, {

@@ -55,6 +55,32 @@ const nextConfig: NextConfig = {
                 { key: 'Service-Worker-Allowed', value: '/' },
               ],
             },
+            // Must stay last: for matching paths the last header wins, and this
+            // overrides the catch-all CSP above (which would also override the
+            // CSP set by the /authorize route handler). No form-action here so
+            // Chrome does not block the post-consent 303 redirect chain to the
+            // client's redirect_uri. Keep in sync with htmlResponse() in src/lib/oauth.ts.
+            {
+              source: '/authorize',
+              headers: [
+                {
+                  key: 'Content-Security-Policy',
+                  value: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+                },
+                { key: 'Referrer-Policy', value: 'no-referrer' },
+              ],
+            },
+            // Uploaded media is served inline; keep the route's sandbox CSP
+            // (the catch-all CSP above would otherwise replace it).
+            {
+              source: '/api/uploads/:filename',
+              headers: [
+                {
+                  key: 'Content-Security-Policy',
+                  value: "default-src 'none'; sandbox",
+                },
+              ],
+            },
           ];
         },
       }
