@@ -80,6 +80,51 @@ export const DEFAULT_STATION_PRESETS: StationPreset[] = [
   },
 ];
 
+export const COMMERCIAL_PLATE_INVENTORY: PlateInventoryItem[] = [
+  { weight_kg: 20, count: 8, bore: 'wide' },
+  { weight_kg: 15, count: 4, bore: 'wide' },
+  { weight_kg: 10, count: 4, bore: 'wide' },
+  { weight_kg: 5, count: 4, bore: 'wide' },
+  { weight_kg: 2.5, count: 4, bore: 'wide' },
+  { weight_kg: 1.25, count: 4, bore: 'wide' },
+];
+
+export const COMMERCIAL_BAR_INVENTORY: BarInventoryItem[] = [
+  {
+    id: 'barbell',
+    name: 'Olimpik Barbell',
+    bar_weight_kg: 20,
+    bore: 'wide',
+  },
+  {
+    id: 'zbar',
+    name: 'Olimpik EZ-Bar',
+    bar_weight_kg: 10,
+    bore: 'wide',
+  },
+  {
+    id: 'dumbbell',
+    name: 'Hazır Dambıl',
+    bar_weight_kg: 0,
+    bore: 'all',
+    supports_pair: true,
+  },
+];
+
+export const COMMERCIAL_STATION_PRESETS: StationPreset[] = [];
+
+export function isDumbbellBar(bar: Pick<BarInventoryItem, 'id' | 'name' | 'supports_pair'>): boolean {
+  const lower = bar.name.toLocaleLowerCase('tr-TR');
+  return (
+    bar.id === 'dumbbell' ||
+    bar.id === 'thin_db' ||
+    bar.id === 'thick_db' ||
+    Boolean(bar.supports_pair) ||
+    lower.includes('dambıl') ||
+    lower.includes('dumbbell')
+  );
+}
+
 function fmtKgNum(val: number): string {
   const r = Math.round(val * 100) / 100;
   return Number.isInteger(r) ? String(r) : Number(r.toFixed(2)).toString();

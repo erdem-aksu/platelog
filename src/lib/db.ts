@@ -23,11 +23,22 @@ PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 5000;
 
+CREATE TABLE IF NOT EXISTS gyms (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  plate_inventory TEXT,
+  bar_inventory TEXT,
+  station_presets TEXT,
+  fixed_dumbbells INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS profiles (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   avatar_color TEXT NOT NULL DEFAULT '#3b82f6',
   theme TEXT NOT NULL DEFAULT 'light',
+  active_gym_id TEXT REFERENCES gyms(id) ON DELETE SET NULL,
   plate_inventory TEXT,
   bar_inventory TEXT,
   station_presets TEXT,
@@ -325,6 +336,9 @@ export function initSchema(db: SqliteDatabase): void {
   if (!pColNames.has('theme')) {
     db.exec("ALTER TABLE profiles ADD COLUMN theme TEXT NOT NULL DEFAULT 'light'");
   }
+  if (!pColNames.has('active_gym_id')) {
+    db.exec('ALTER TABLE profiles ADD COLUMN active_gym_id TEXT REFERENCES gyms(id) ON DELETE SET NULL');
+  }
   if (!pColNames.has('plate_inventory')) {
     db.exec('ALTER TABLE profiles ADD COLUMN plate_inventory TEXT');
   }
@@ -361,6 +375,20 @@ export function initSchema(db: SqliteDatabase): void {
   }
   ensureSeedExercises(db);
   runMigrations(db);
+  const gymCountRow = db.prepare('SELECT COUNT(*) AS cnt FROM gyms').get();
+  if (Number(gymCountRow?.cnt ?? 0) === 0) {
+    db.prepare(
+      `INSERT OR IGNORE INTO gyms (id, name, fixed_dumbbells, created_at)
+       VALUES (?, ?, 0, ?)`
+    ).run('home', 'Ev Salonu', new Date().toISOString());
+  }
+  const fallbackGymRow = db.prepare('SELECT id FROM gyms ORDER BY created_at ASC LIMIT 1').get();
+  if (fallbackGymRow?.id) {
+    db.prepare(
+      `UPDATE profiles SET active_gym_id = ?
+       WHERE active_gym_id IS NULL OR active_gym_id NOT IN (SELECT id FROM gyms)`
+    ).run(String(fallbackGymRow.id));
+  }
   const routineVersionColumns = new Set(
     db.prepare('PRAGMA table_info(routine_versions)').all().map((column) => String(column.name))
   );

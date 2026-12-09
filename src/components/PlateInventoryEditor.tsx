@@ -3,17 +3,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
   Check,
   Disc,
   Dumbbell,
+  Edit2,
   Layers,
   Minus,
   Plus,
   RotateCcw,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
+import { useDialog } from '@/components/DialogProvider';
 import { formatKg, safeUuid } from '@/lib/labels';
 import {
   DEFAULT_BAR_INVENTORY,
@@ -119,8 +123,16 @@ function fromStationDrafts(drafts: StationDraftRow[]): StationPreset[] {
 }
 
 export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorProps) {
+  const { confirm } = useDialog();
   const {
+    profiles,
+    gyms,
     activeProfile,
+    activeGym,
+    setProfileActiveGym,
+    createGym,
+    updateGym,
+    deleteGym,
     setProfilePlateInventory,
     setProfileBarInventory,
     setProfileStationPresets,
@@ -132,6 +144,19 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
   const [newPlateBore, setNewPlateBore] = useState<PlateBoreType>('wide');
   const [savedNotice, setSavedNotice] = useState(false);
   const timerRef = useRef<number | null>(null);
+
+  const [addingGym, setAddingGym] = useState(false);
+  const [newGymName, setNewGymName] = useState('');
+  const [newGymPreset, setNewGymPreset] = useState<'commercial' | 'home' | 'copy'>('commercial');
+  const [renamingGym, setRenamingGym] = useState(false);
+  const [gymNameInput, setGymNameInput] = useState('');
+
+  const sharedProfileNames = useMemo(() => {
+    if (!activeGym) return [];
+    return profiles
+      .filter((p) => p.active_gym_id === activeGym.id)
+      .map((p) => p.name);
+  }, [profiles, activeGym]);
 
   const inventory = useMemo(
     () => activeProfile?.plate_inventory ?? DEFAULT_PLATE_INVENTORY,
@@ -380,6 +405,63 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
     persistStations(next);
   }
 
+  async function handleCreateGym(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newGymName.trim();
+    if (!name) return;
+    const created = await createGym({
+      name,
+      preset: newGymPreset === 'copy' ? undefined : newGymPreset,
+      copy_from_gym_id: newGymPreset === 'copy' ? activeGym?.id : undefined,
+      activate: true,
+    });
+    if (created) {
+      setNewGymName('');
+      setAddingGym(false);
+      flashSaved();
+    }
+  }
+
+  async function handleDetachProfileFromSharedGym() {
+    if (!activeGym || !activeProfile || sharedProfileNames.length <= 1) return;
+    const newName = `${activeProfile.name} Salonu`;
+    const ok = await confirm({
+      title: 'Ortak Salondan Ayrıl',
+      message: `"${activeProfile.name}" profili "${activeGym.name}" paylaşımından ayrılıp mevcut ekipmanın bağımsız bir kopyasını ("${newName}") alsın mı? Diğer profiller "${activeGym.name}" salonunu kullanmaya devam eder.`,
+      confirmLabel: 'Ayır',
+    });
+    if (!ok) return;
+    const created = await createGym({
+      name: newName,
+      copy_from_gym_id: activeGym.id,
+      activate: true,
+    });
+    if (created) {
+      flashSaved();
+    }
+  }
+
+  async function handleRenameGym(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeGym || !gymNameInput.trim()) return;
+    await updateGym(activeGym.id, { name: gymNameInput.trim() });
+    setRenamingGym(false);
+    flashSaved();
+  }
+
+  async function handleDeleteGym() {
+    if (!activeGym || gyms.length <= 1) return;
+    const ok = await confirm({
+      title: 'Salonu Sil',
+      message: `"${activeGym.name}" salonunu silmek istediğinize emin misiniz? Bu salonu kullanan profiller diğer salona aktarılır.`,
+      confirmLabel: 'Sil',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const deleted = await deleteGym(activeGym.id);
+    if (deleted) flashSaved();
+  }
+
   return (
     <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -392,7 +474,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
             <Layers className="h-4 w-4 shrink-0 text-accent-text" />
           )}
           <h2 className="truncate text-xs font-bold uppercase tracking-wider text-muted">
-            Ekipman & Plaka ({activeProfile?.name || 'Profil'})
+            Ekipman & Plaka ({activeGym?.name || activeProfile?.name || 'Salon'})
           </h2>
         </div>
 
@@ -413,6 +495,160 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
             </button>
           )}
         </div>
+      </div>
+
+      {/* Shared Gym Switcher & Settings */}
+      <div className="rounded-xl border border-line bg-subtle/40 p-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-accent-text" />
+            {renamingGym && activeGym ? (
+              <form onSubmit={handleRenameGym} className="flex flex-1 items-center gap-1">
+                <input
+                  type="text"
+                  value={gymNameInput}
+                  onChange={(e) => setGymNameInput(e.target.value)}
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-input px-2 py-1 text-xs font-semibold text-fg outline-none focus:border-accent"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-accent px-2 py-1 text-[11px] font-bold text-white"
+                >
+                  Kaydet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenamingGym(false)}
+                  className="rounded-lg bg-card px-2 py-1 text-[11px] text-muted"
+                >
+                  İptal
+                </button>
+              </form>
+            ) : (
+              <select
+                value={activeGym?.id || activeProfile?.active_gym_id || 'home'}
+                onChange={(e) => {
+                  setProfileActiveGym(e.target.value);
+                  flashSaved();
+                }}
+                aria-label="Aktif salon veya alan seç"
+                className="min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-bold text-fg outline-none focus:border-accent"
+              >
+                {gyms.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {!renamingGym && activeGym && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setGymNameInput(activeGym.name);
+                  setRenamingGym(true);
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-muted hover:text-fg"
+                title="Salon adını düzenle"
+              >
+                <Edit2 className="h-3 w-3" />
+              </button>
+              {gyms.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteGym}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-muted hover:text-red-500"
+                  title="Salonu sil"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAddingGym((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg bg-card border border-line px-2 py-1 text-[11px] font-bold text-accent-text hover:border-accent/50"
+              >
+                <Plus className="h-3 w-3" />
+                Salon
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-muted">
+            <Users className="h-3 w-3 shrink-0" />
+            {sharedProfileNames.length > 1 ? (
+              <>
+                <span>
+                  Ortak kullananlar:{' '}
+                  <strong className="text-fg-secondary">{sharedProfileNames.join(', ')}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDetachProfileFromSharedGym}
+                  className="rounded-md border border-line bg-card px-1.5 py-0.5 text-[10px] font-bold text-accent-text hover:border-accent/50"
+                  title="Bu profil için mevcut ekipmanın bağımsız bir kopyasını oluştur ve ortaklıktan ayır"
+                >
+                  Bu profili ayır
+                </button>
+              </>
+            ) : (
+              <span>
+                Kullanan: <strong className="text-fg-secondary">{sharedProfileNames[0] || activeProfile?.name}</strong>
+              </span>
+            )}
+          </div>
+
+          {activeGym && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-fg-secondary">
+              <input
+                type="checkbox"
+                checked={Boolean(activeGym.fixed_dumbbells)}
+                onChange={(e) => {
+                  updateGym(activeGym.id, { fixed_dumbbells: e.target.checked });
+                  flashSaved();
+                }}
+                className="h-3.5 w-3.5 rounded border-line accent-accent"
+              />
+              <span>Hazır Döküm Dambıl</span>
+            </label>
+          )}
+        </div>
+
+        {addingGym && (
+          <form onSubmit={handleCreateGym} className="space-y-2 border-t border-line pt-2">
+            <input
+              type="text"
+              value={newGymName}
+              onChange={(e) => setNewGymName(e.target.value)}
+              placeholder="Salon adı (örn. Ticari Salon)"
+              className="w-full rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs font-semibold text-fg outline-none focus:border-accent"
+              autoFocus
+            />
+            <div className="grid grid-cols-12 gap-1.5">
+              <select
+                value={newGymPreset}
+                onChange={(e) => setNewGymPreset(e.target.value as 'commercial' | 'home' | 'copy')}
+                className="col-span-8 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
+              >
+                <option value="commercial">Ticari Salon (20 kg Bar + Hazır Dambıl)</option>
+                <option value="copy">Mevcut Salondan Kopyala</option>
+                <option value="home">Ev Salonu (Varsayılan Plaka & İstasyon)</option>
+              </select>
+              <button
+                type="submit"
+                className="col-span-4 rounded-lg bg-accent px-2 py-1.5 text-[11px] font-bold text-white hover:opacity-90"
+              >
+                Oluştur
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       {/* Plates | Bars | Stations Tabs */}

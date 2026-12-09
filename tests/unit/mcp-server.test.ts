@@ -57,7 +57,7 @@ describe('MCP tool registration', () => {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(38);
+      expect(tools).toHaveLength(41);
       const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
 
       expect(toolsByName.has('update_routine_exercise')).toBe(true);
@@ -66,6 +66,9 @@ describe('MCP tool registration', () => {
       expect(toolsByName.has('save_recipe')).toBe(true);
       expect(toolsByName.has('update_exercise')).toBe(true);
       expect(toolsByName.has('update_profile')).toBe(true);
+      expect(toolsByName.has('list_gyms')).toBe(true);
+      expect(toolsByName.has('create_gym')).toBe(true);
+      expect(toolsByName.has('update_gym')).toBe(true);
       expect(toolsByName.has('delete_profile')).toBe(false);
 
       for (const name of [
@@ -78,6 +81,28 @@ describe('MCP tool registration', () => {
         expect(toolsByName.get(name)?.inputSchema.required).toContain('profile_id');
       }
       expect(toolsByName.get('delete_hydration_entry')?.inputSchema.required).toContain('confirm');
+
+      const updateProfileProps = Object.keys(
+        (toolsByName.get('update_profile')?.inputSchema.properties as Record<string, unknown>) ?? {}
+      );
+      expect(updateProfileProps).toContain('active_gym_id');
+      expect(updateProfileProps).not.toContain('plate_inventory');
+      expect(updateProfileProps).not.toContain('bar_inventory');
+      expect(updateProfileProps).not.toContain('station_presets');
+      expect(updateProfileProps).not.toContain('fixed_dumbbells');
+
+      const updateGymProps = Object.keys(
+        (toolsByName.get('update_gym')?.inputSchema.properties as Record<string, unknown>) ?? {}
+      );
+      expect(updateGymProps).toEqual(
+        expect.arrayContaining([
+          'gym_id',
+          'plate_inventory',
+          'bar_inventory',
+          'station_presets',
+          'fixed_dumbbells',
+        ])
+      );
     } finally {
       await client.close();
       await server.close();
@@ -172,11 +197,75 @@ describe('MCP tool registration', () => {
         name: 'log_hydration',
         arguments: { profile_id: profileId, amount_ml: 350 },
       });
+      await client.callTool({
+        name: 'log_calorie_burn',
+        arguments: { profile_id: profileId, title: 'Yürüyüş', calories: 200 },
+      });
       const activityResult = readToolJson(await client.callTool({
         name: 'get_daily_activity_logs',
         arguments: { profile_id: profileId },
       }));
       expect(activityResult.hydration).toMatchObject({ total_ml: 350 });
+
+      const summaryResult = readToolJson(await client.callTool({
+        name: 'get_nutrition_summary',
+        arguments: { profile_id: profileId, weeks: 1 },
+      }));
+      const latestWeek = (summaryResult.weeks as Array<Record<string, unknown>>)[0];
+      expect(latestWeek).toMatchObject({
+        days_logged: 1,
+        avg_calories: 185,
+        avg_water_ml: 350,
+        total_intake_calories: 185,
+        calorie_estimate_source: 'movement_level',
+      });
+      expect(typeof latestWeek.total_burned_calories).toBe('number');
+      expect(latestWeek.total_burned_calories as number).toBeGreaterThan(200);
+      expect(latestWeek.total_deficit_calories).toBe(
+        (latestWeek.total_intake_calories as number) - (latestWeek.total_burned_calories as number)
+      );
+      expect(latestWeek.avg_burned_calories).toBe(latestWeek.total_burned_calories);
+      expect(typeof latestWeek.estimated_weight_change_kg).toBe('number');
+
+      const createdGymResult = readToolJson(await client.callTool({
+        name: 'create_gym',
+        arguments: {
+          name: 'MCP Ticari Salon',
+          preset: 'commercial',
+          profile_id: profileId,
+        },
+      }));
+      const createdGym = createdGymResult.gym as { id: string; fixed_dumbbells: boolean };
+      expect(createdGym.fixed_dumbbells).toBe(true);
+
+      const gymsResult = readToolJson(await client.callTool({
+        name: 'list_gyms',
+        arguments: {},
+      }));
+      expect(JSON.stringify(gymsResult)).toContain('MCP Ticari Salon');
+
+      const updatedGymResult = readToolJson(await client.callTool({
+        name: 'update_gym',
+        arguments: {
+          gym_id: createdGym.id,
+          name: 'MCP Ticari Salon 2',
+          fixed_dumbbells: false,
+        },
+      }));
+      expect(updatedGymResult.gym).toMatchObject({
+        id: createdGym.id,
+        name: 'MCP Ticari Salon 2',
+        fixed_dumbbells: false,
+      });
+
+      const profilesResult = readToolJson(await client.callTool({
+        name: 'list_profiles',
+        arguments: {},
+      }));
+      const mcpProfile = (profilesResult.profiles as Array<Record<string, unknown>>).find(
+        (p) => p.id === profileId
+      );
+      expect(mcpProfile?.active_gym_id).toBe(createdGym.id);
     } finally {
       await client.close();
       await server.close();

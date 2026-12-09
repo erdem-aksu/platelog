@@ -6,6 +6,7 @@ import {
   getProfiles,
   importBackupData,
   listExercises,
+  listGyms,
   listRoutines,
   listWorkouts,
 } from '@/lib/queries';
@@ -13,6 +14,7 @@ import { errorResponse } from '@/lib/http';
 
 export async function GET() {
   try {
+    const gyms = listGyms();
     const profiles = getProfiles();
     const exercises = listExercises({ includeArchived: true });
     const routines = listRoutines();
@@ -24,6 +26,7 @@ export async function GET() {
 
     const payload = {
       exported_at: new Date().toISOString(),
+      gyms,
       profiles,
       exercises,
       routines,
@@ -56,6 +59,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Geçersiz yedek dosyası.' }, { status: 400 });
     }
     const hasKnownKey =
+      Array.isArray(body.gyms) ||
       Array.isArray(body.profiles) ||
       Array.isArray(body.exercises) ||
       Array.isArray(body.routines) ||
@@ -76,6 +80,7 @@ export async function POST(req: Request) {
     backupDatabase({ force: true });
 
     const summary = importBackupData({
+      gyms: body.gyms,
       profiles: body.profiles,
       exercises: body.exercises,
       routines: body.routines,

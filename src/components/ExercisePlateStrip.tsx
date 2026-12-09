@@ -12,6 +12,7 @@ import {
   formatBarOptionLabel,
   getPlateStyle,
   inferBarId,
+  isDumbbellBar,
 } from '@/lib/plates';
 
 interface ExercisePlateStripProps {
@@ -109,6 +110,14 @@ export function ExercisePlateStrip({
   );
 
   if (distinctWeights.length === 0 || activeWeight <= 0) {
+    return null;
+  }
+
+  const fixedDumbbells = Boolean(activeProfile?.fixed_dumbbells);
+  if (
+    fixedDumbbells &&
+    ((equipment || '').toLowerCase() === 'dumbbell' || isDumbbellBar(calc.bar))
+  ) {
     return null;
   }
 

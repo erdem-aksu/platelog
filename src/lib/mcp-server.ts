@@ -29,6 +29,7 @@ import {
 import {
   auditProgression,
   createExercise,
+  createGym,
   createProfile,
   createRoutine,
   deleteExercise,
@@ -37,10 +38,12 @@ import {
   getProfiles,
   getRoutine,
   listExercises,
+  listGyms,
   listRoutines,
   listWorkouts,
   reorderRoutines,
   resolveProfileId,
+  updateGym,
   updateProfile,
   updateExercise,
   updateRoutine,
@@ -188,7 +191,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'list_profiles',
     {
-      description: 'Tüm sporcu profillerini, kayıtlı plaka, bar, istasyon ve beslenme hedeflerini listeler.',
+      description: 'Tüm sporcu profillerini, bağlı oldukları salonu (active_gym_id), aktif ekipman bilgilerini ve beslenme hedeflerini listeler.',
       inputSchema: {},
     },
     async () => {
@@ -624,7 +627,8 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_nutrition_summary',
     {
-      description: 'Son haftalara ait ortalama kalori, protein uyumu, su tüketimi ve kilo trend değişim özetini döner.',
+      description:
+        'Son haftalara ait ortalama kalori/makro, haftalık toplam alınan/harcanan kalori, net kalori açığı (total_deficit_calories; negatif değer açık anlamına gelir), tahmini kilo değişimi, protein uyumu, su tüketimi ve kilo trend değişim özetini döner.',
       inputSchema: {
         profile_id: z.string().optional(),
         weeks: z.number().int().min(1).max(12).default(4),
@@ -988,16 +992,70 @@ export function createPlateLogMcpServer(): McpServer {
   );
 
   server.registerTool(
+    'list_gyms',
+    {
+      description: 'Paylaşımlı salonları/ekipman alanlarını, plaka, bar, sabit istasyon ve hazır dambıl ayarlarıyla listeler.',
+      inputSchema: {},
+    },
+    async () => {
+      return jsonText({ gyms: listGyms() });
+    }
+  );
+
+  server.registerTool(
+    'create_gym',
+    {
+      description: 'Yeni paylaşımlı salon/ekipman alanı oluşturur. preset="commercial" ile 20 kg olimpik bar ve hazır dambıl şablonu seçilebilir veya copy_from_gym_id ile mevcut bir salonun ekipmanı kopyalanabilir; profile_id verilirse o profil için aktif hale getirir.',
+      inputSchema: {
+        name: z.string().trim().min(1),
+        preset: z.enum(['home', 'commercial']).optional(),
+        copy_from_gym_id: z.string().trim().min(1).optional(),
+        plate_inventory: PlateInventorySchema.optional(),
+        bar_inventory: BarInventorySchema.optional(),
+        station_presets: StationPresetsSchema.optional(),
+        fixed_dumbbells: z.boolean().optional(),
+        profile_id: z.string().trim().min(1).optional(),
+      },
+    },
+    async ({ profile_id, ...input }) => {
+      const pid = profile_id ? requireProfileId(profile_id) : undefined;
+      const gym = createGym(input);
+      if (pid) {
+        updateProfile(pid, { active_gym_id: gym.id });
+      }
+      return jsonText({ gym, activated_for_profile_id: pid ?? null });
+    }
+  );
+
+  server.registerTool(
+    'update_gym',
+    {
+      description: 'Paylaşımlı bir salonun adını, plaka/bar envanterini, sabit istasyonlarını veya hazır dambıl ayarını günceller.',
+      inputSchema: {
+        gym_id: z.string().trim().min(1),
+        name: z.string().trim().min(1).optional(),
+        plate_inventory: PlateInventorySchema.optional(),
+        bar_inventory: BarInventorySchema.optional(),
+        station_presets: StationPresetsSchema.optional(),
+        fixed_dumbbells: z.boolean().optional(),
+      },
+    },
+    async ({ gym_id, ...patch }) => {
+      const gym = updateGym(gym_id, patch);
+      if (!gym) return jsonText({ error: 'Salon bulunamadı.' });
+      return jsonText({ gym });
+    }
+  );
+
+  server.registerTool(
     'create_profile',
     {
-      description: 'Yeni sporcu profili oluşturur.',
+      description: 'Yeni sporcu profili oluşturur. active_gym_id belirtilmezse varsayılan salonu paylaşır; salon ekipmanı için create_gym/update_gym kullanılır.',
       inputSchema: {
         name: z.string().trim().min(1),
         avatar_color: z.string().optional(),
         theme: z.enum(['light', 'dark']).optional(),
-        plate_inventory: PlateInventorySchema.optional(),
-        bar_inventory: BarInventorySchema.optional(),
-        station_presets: StationPresetsSchema.optional(),
+        active_gym_id: z.string().trim().min(1).optional(),
         nutrition_goals: NutritionGoalsSchema.optional(),
       },
     },
@@ -1015,15 +1073,13 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_profile',
     {
-      description: 'Profil adını, temasını, plaka/bar envanterini, istasyon presetlerini veya beslenme hedeflerini günceller.',
+      description: 'Profil adını, temasını, aktif salonunu (active_gym_id) veya beslenme hedeflerini günceller. Plaka, bar ve istasyon düzenlemeleri için update_gym kullanın.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
         name: z.string().trim().min(1).optional(),
         avatar_color: z.string().optional(),
         theme: z.enum(['light', 'dark']).optional(),
-        plate_inventory: PlateInventorySchema.optional(),
-        bar_inventory: BarInventorySchema.optional(),
-        station_presets: StationPresetsSchema.optional(),
+        active_gym_id: z.string().trim().min(1).optional(),
         nutrition_goals: NutritionGoalsSchema.optional(),
       },
     },

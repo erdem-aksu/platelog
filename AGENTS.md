@@ -20,11 +20,11 @@ Bu belge, **PlateLog** kod tabanında çalışan geliştiriciler ve yapay zeka a
 - `src/lib/api-client.ts` — `apiFetch`, `IS_BROWSER_STORAGE`, `BASE_PATH`, `withBasePath`. Tüm istemci `/api/*` çağrıları bu sarmalayıcı üzerinden yapılmalıdır.
 - `src/lib/browser-db.ts` — Tarayıcı modu için eksiksiz IndexedDB API yönlendiricisi (Node testleri için bellek içi fallback destekli).
 - `src/lib/demo-seed.ts` — Tarayıcı modu ilk açılışında yüklenen örnek profil, 3 rutin, 6 antrenman, kilo trendi ve beslenme kayıtları.
-- `src/lib/plates.ts` — Sınırlı dinamik programlama (bounded DP) tabanlı plaka hesaplama motoru, bar/plaka envanteri ve sabit istasyon algoritması.
+- `src/lib/plates.ts` — Sınırlı dinamik programlama (bounded DP) tabanlı plaka hesaplama motoru, bar/plaka envanteri ve sabit istasyon algoritması. Envanterler paylaşımlı salon (`gyms`) kayıtlarında tutulur; her profil `active_gym_id` ile aktif salona bağlanır.
 - `src/lib/seed-exercises.ts` — 451 standart egzersiz (Türkçe talimatlı, medya bağımsız).
 - `src/lib/seed-foods.ts` — 196 yerleşik Türkçe besin.
 - `src/lib/nutrition-queries.ts` & `src/lib/browser-db.ts` — Kalori harcama tahmini hem SQLite hem IndexedDB modunda aynı hesaplamayı kullanır; ortak hareket ve kalibrasyon yardımcıları `src/lib/nutrition.ts` içindedir.
-- `src/lib/mcp-server.ts` & `src/app/api/mcp/route.ts` — Self-hosted modda çalışan Streamable HTTP MCP sunucusu (38 araç, opsiyonel `PLATELOG_MCP_TOKEN` Bearer doğrulaması; browser modda aktif değildir).
+- `src/lib/mcp-server.ts` & `src/app/api/mcp/route.ts` — Self-hosted modda çalışan Streamable HTTP MCP sunucusu (41 araç, opsiyonel `PLATELOG_MCP_TOKEN` Bearer doğrulaması; browser modda aktif değildir).
 - `src/lib/oauth.ts` & `src/app/.well-known/`, `/authorize`, `/register`, `/token`, `/revoke` — Yalnızca `PLATELOG_OAUTH_ISSUER` tanımlı self-hosted kurulumlarda MCP OAuth 2.1; static browser export kapsamı dışındadır.
 - `src/lib/routine-version-diff.ts` & `src/components/RoutineVersionHistoryModal.tsx` — Kayıtlı rutin sürümlerini mevcut rutinle karşılaştırır.
 - `src/components/SvgMuscleHeatmap.tsx` & `src/components/RoutineHeatmapCard.tsx` — Harici görsel bağımlılığı olmayan vektörel ön/arka kas ısı haritası.

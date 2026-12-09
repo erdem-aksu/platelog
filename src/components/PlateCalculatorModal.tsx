@@ -14,6 +14,7 @@ import {
   computeStationWeight,
   formatBarOptionLabel,
   getPlateStyle,
+  isDumbbellBar,
 } from '@/lib/plates';
 
 interface PlateCalculatorModalProps {
@@ -31,7 +32,7 @@ export function PlateCalculatorModal({
   initialWeight = 40,
   initialBarId = 'barbell',
 }: PlateCalculatorModalProps) {
-  const { activeProfile } = useProfile();
+  const { activeProfile, activeGym } = useProfile();
   const [tab, setTab] = useState<'calc' | 'stations'>('calc');
   const [barId, setBarId] = useState<string>(initialBarId);
   const [targetWeight, setTargetWeight] = useState<string>(String(initialWeight));
@@ -290,6 +291,15 @@ export function PlateCalculatorModal({
                 </div>
               )}
 
+              {activeProfile?.fixed_dumbbells && isDumbbellBar(selectedBar) && (
+                <div className="flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent-soft p-3 text-xs text-accent-text">
+                  <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span className="font-medium">
+                    Bu salonda <strong>Hazır Döküm Dambıl</strong> modu açık; antrenman ve rutin ekranlarında dambıl hareketleri için plaka çizimi gizlenir.
+                  </span>
+                </div>
+              )}
+
               <div className="rounded-2xl border border-line bg-subtle/40 p-3 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-bold text-fg-secondary">
@@ -297,7 +307,7 @@ export function PlateCalculatorModal({
                       ? 'Uyumlu Geniş Delikli Plakalar'
                       : selectedBar.bore === 'narrow'
                         ? 'Uyumlu Dar Delikli Plakalar'
-                        : `Kayıtlı Envanter (${activeProfile?.name || 'Profil'})`}
+                        : `Kayıtlı Envanter (${activeGym?.name || activeProfile?.name || 'Salon'})`}
                   </span>
                   <span className="text-muted">
                     Maks: {formatKg(calculation.maxPossibleWeight)} kg

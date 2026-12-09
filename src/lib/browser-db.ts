@@ -22,6 +22,9 @@ import {
   shiftDateKey,
 } from './nutrition';
 import {
+  COMMERCIAL_BAR_INVENTORY,
+  COMMERCIAL_PLATE_INVENTORY,
+  COMMERCIAL_STATION_PRESETS,
   DEFAULT_BAR_INVENTORY,
   DEFAULT_PLATE_INVENTORY,
   DEFAULT_STATION_PRESETS,
@@ -54,6 +57,7 @@ import type {
   FoodCategory,
   FoodItem,
   FoodServing,
+  Gym,
   HeatmapWorkoutExerciseItem,
   HydrationLogEntry,
   MealType,
@@ -146,6 +150,7 @@ async function getState(): Promise<BrowserDbState> {
         if (!Array.isArray(stored.routineVersions)) {
           stored.routineVersions = [];
         }
+        ensureBrowserGyms(stored);
         memoryState = stored;
         return stored;
       }
@@ -697,9 +702,10 @@ function formatWorkoutSetReps(s: WorkoutSet): string {
 
 function computeAuditProgression(state: BrowserDbState, profileId: string): AuditItem[] {
   const profile = state.profiles.find((p) => p.id === profileId);
-  const plateInventory = profile?.plate_inventory || DEFAULT_PLATE_INVENTORY;
-  const barInventory = profile?.bar_inventory || DEFAULT_BAR_INVENTORY;
-  const stationPresets = profile?.station_presets || DEFAULT_STATION_PRESETS;
+  const effective = profile ? effectiveProfile(state, profile) : undefined;
+  const plateInventory = effective?.plate_inventory || DEFAULT_PLATE_INVENTORY;
+  const barInventory = effective?.bar_inventory || DEFAULT_BAR_INVENTORY;
+  const stationPresets = effective?.station_presets || DEFAULT_STATION_PRESETS;
 
   const routines = state.routines
     .filter((r) => r.profile_id === profileId)
@@ -1078,6 +1084,24 @@ function computeNutritionCorrelation(state: BrowserDbState, profileId: string, w
     hydMap.set(h.date_key, (hydMap.get(h.date_key) ?? 0) + h.amount_ml);
   }
 
+  const workoutBurnByDate = new Map<string, number>();
+  for (const w of state.workouts) {
+    if (w.profile_id !== profileId || w.calories_burned === null || w.calories_burned === undefined) {
+      continue;
+    }
+    const localKey = getLocalDateKey(new Date(w.start_time));
+    if (localKey < startMonday) continue;
+    workoutBurnByDate.set(
+      localKey,
+      (workoutBurnByDate.get(localKey) ?? 0) + Math.round(Number(w.calories_burned))
+    );
+  }
+  const manualBurnByDate = new Map<string, number>();
+  for (const b of state.calorieBurnLogs) {
+    if (b.profile_id !== profileId || b.date_key < startMonday) continue;
+    manualBurnByDate.set(b.date_key, (manualBurnByDate.get(b.date_key) ?? 0) + b.calories);
+  }
+
   const allWeightPoints = getMeasurementsSummary(state, profileId).points;
   const buckets: WeeklyCorrelationBucket[] = [];
 
@@ -1085,14 +1109,33 @@ function computeNutritionCorrelation(state: BrowserDbState, profileId: string, w
     const weekStart = shiftDateKey(startMonday, w * 7);
     const weekEnd = shiftDateKey(weekStart, 6);
     const label = `${formatTurkishShortDate(weekStart)} - ${formatTurkishShortDate(weekEnd)}`;
+    const calibrationEndDate = shiftDateKey(weekStart, -1);
+    const calibrationBmr = getBmrForDate(state, profileId, calibrationEndDate, goals).bmr;
+    const movementEstimate = getMovementCalorieEstimate(
+      state,
+      profileId,
+      calibrationEndDate,
+      goals,
+      calibrationBmr
+    );
     const weekDays: Array<{ kcal: number; pro: number; carb: number; fat: number }> = [];
+    const weekBurned: number[] = [];
     const weekHyd: number[] = [];
 
     for (let d = 0; d < 7; d++) {
       const k = shiftDateKey(weekStart, d);
       if (k > todayKey) break;
       const entry = dayMap.get(k);
-      if (entry && entry.kcal > 0) weekDays.push(entry);
+      if (entry && entry.kcal > 0) {
+        weekDays.push(entry);
+        const bmrCalories = getBmrForDate(state, profileId, k, goals).bmr;
+        weekBurned.push(
+          bmrCalories +
+            movementEstimate.calories +
+            (workoutBurnByDate.get(k) ?? 0) +
+            Math.round(manualBurnByDate.get(k) ?? 0)
+        );
+      }
       const h = hydMap.get(k);
       if (h && h > 0) weekHyd.push(h);
     }
@@ -1125,15 +1168,41 @@ function computeNutritionCorrelation(state: BrowserDbState, profileId: string, w
       }
     }
 
+    const hasLoggedDays = daysLogged > 0;
+    const totalIntakeCalories = hasLoggedDays
+      ? weekDays.reduce((s, x) => s + Math.round(x.kcal), 0)
+      : null;
+    const totalBurnedCalories = hasLoggedDays
+      ? weekBurned.reduce((s, x) => s + x, 0)
+      : null;
+    const totalDeficitCalories =
+      totalIntakeCalories !== null && totalBurnedCalories !== null
+        ? totalIntakeCalories - totalBurnedCalories
+        : null;
+    const avgBurnedCalories =
+      hasLoggedDays && totalBurnedCalories !== null
+        ? Math.round(totalBurnedCalories / daysLogged)
+        : null;
+    const estimatedWeightChangeKg =
+      totalDeficitCalories === null
+        ? null
+        : roundTo(totalDeficitCalories / KCAL_PER_KG, 2);
+
     buckets.push({
       week_start: weekStart,
       label,
       days_logged: daysLogged,
       avg_calories: avgCalories,
+      avg_burned_calories: avgBurnedCalories,
       avg_protein_g: avgProtein,
       avg_carbs_g: avgCarbs,
       avg_fat_g: avgFat,
       avg_water_ml: avgWater,
+      total_intake_calories: totalIntakeCalories,
+      total_burned_calories: totalBurnedCalories,
+      total_deficit_calories: totalDeficitCalories,
+      estimated_weight_change_kg: estimatedWeightChangeKg,
+      calorie_estimate_source: movementEstimate.source,
       avg_weight_kg: avgWeight,
       trend_delta_kg: trendDelta,
       protein_adherence_pct: proteinAdherence,
@@ -1411,6 +1480,209 @@ async function parseJsonBody(init?: RequestInit): Promise<Record<string, unknown
   return {};
 }
 
+function defaultGymFromProfile(profile: Profile | undefined, nowIso: string): Gym {
+  return {
+    id: 'home',
+    name: 'Ev Salonu',
+    plate_inventory: (profile?.plate_inventory || DEFAULT_PLATE_INVENTORY).map((p) => ({ ...p })),
+    bar_inventory: (profile?.bar_inventory || DEFAULT_BAR_INVENTORY).map((b) => ({ ...b })),
+    station_presets: (profile?.station_presets || DEFAULT_STATION_PRESETS).map((s) => ({
+      ...s,
+      plates_per_side: [...s.plates_per_side],
+    })),
+    fixed_dumbbells: profile?.fixed_dumbbells ?? false,
+    created_at: nowIso,
+  };
+}
+
+function ensureBrowserGyms(state: BrowserDbState): Gym[] {
+  if (!Array.isArray(state.gyms) || state.gyms.length === 0) {
+    state.gyms = [defaultGymFromProfile(state.profiles[0], new Date().toISOString())];
+  }
+  const ids = new Set(state.gyms.map((g) => g.id));
+  const fallbackId = state.gyms[0].id;
+  for (const p of state.profiles) {
+    if (!p.active_gym_id || !ids.has(p.active_gym_id)) {
+      p.active_gym_id = fallbackId;
+    }
+  }
+  return state.gyms;
+}
+
+function effectiveProfile(state: BrowserDbState, profile: Profile): Profile {
+  const gym = state.gyms?.find((g) => g.id === profile.active_gym_id);
+  if (!gym) return profile;
+  return {
+    ...profile,
+    active_gym_id: gym.id,
+    plate_inventory: gym.plate_inventory,
+    bar_inventory: gym.bar_inventory,
+    station_presets: gym.station_presets,
+    fixed_dumbbells: gym.fixed_dumbbells,
+  };
+}
+
+function mirrorGymOntoProfiles(state: BrowserDbState, gym: Gym): void {
+  for (const p of state.profiles) {
+    if (p.active_gym_id === gym.id) {
+      p.plate_inventory = gym.plate_inventory;
+      p.bar_inventory = gym.bar_inventory;
+      p.station_presets = gym.station_presets;
+      p.fixed_dumbbells = gym.fixed_dumbbells;
+    }
+  }
+}
+
+function cloneGymInventories(gym: Gym) {
+  return {
+    plate_inventory: gym.plate_inventory.map((p) => ({ ...p })),
+    bar_inventory: gym.bar_inventory.map((b) => ({ ...b })),
+    station_presets: gym.station_presets.map((s) => ({
+      ...s,
+      plates_per_side: [...s.plates_per_side],
+    })),
+  };
+}
+
+function createGymInState(
+  state: BrowserDbState,
+  input: {
+    name: string;
+    preset?: unknown;
+    copy_from_gym_id?: unknown;
+    plate_inventory?: unknown;
+    bar_inventory?: unknown;
+    station_presets?: unknown;
+    fixed_dumbbells?: unknown;
+  }
+): { gym: Gym } | { error: string } {
+  const name = input.name.trim();
+  if (!name) return { error: 'Salon adı gerekli.' };
+  const copyId = typeof input.copy_from_gym_id === 'string' ? input.copy_from_gym_id.trim() : '';
+  const source = copyId ? state.gyms.find((g) => g.id === copyId) : undefined;
+  if (copyId && !source) return { error: `Kaynak salon bulunamadı: ${copyId}` };
+
+  const isCommercial = input.preset === 'commercial';
+  const baseSlug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'salon';
+  let id = `${baseSlug}-${Math.random().toString(16).slice(2, 6)}`;
+  while (state.gyms.some((g) => g.id === id)) {
+    id = `${baseSlug}-${Math.random().toString(16).slice(2, 8)}`;
+  }
+
+  const defaults = source
+    ? cloneGymInventories(source)
+    : isCommercial
+      ? {
+          plate_inventory: COMMERCIAL_PLATE_INVENTORY.map((p) => ({ ...p })),
+          bar_inventory: COMMERCIAL_BAR_INVENTORY.map((b) => ({ ...b })),
+          station_presets: COMMERCIAL_STATION_PRESETS.map((s) => ({
+            ...s,
+            plates_per_side: [...s.plates_per_side],
+          })),
+        }
+      : {
+          plate_inventory: DEFAULT_PLATE_INVENTORY.map((p) => ({ ...p })),
+          bar_inventory: DEFAULT_BAR_INVENTORY.map((b) => ({ ...b })),
+          station_presets: DEFAULT_STATION_PRESETS.map((s) => ({
+            ...s,
+            plates_per_side: [...s.plates_per_side],
+          })),
+        };
+
+  const plateInventory = Array.isArray(input.plate_inventory)
+    ? normalizePlateInventory(input.plate_inventory)
+    : defaults.plate_inventory;
+  const normalizedBars = Array.isArray(input.bar_inventory)
+    ? normalizeBarInventory(input.bar_inventory)
+    : [];
+  const barInventory = normalizedBars.length > 0 ? normalizedBars : defaults.bar_inventory;
+  const stationPresets = Array.isArray(input.station_presets)
+    ? normalizeStationPresets(input.station_presets)
+    : defaults.station_presets;
+  const fixedDumbbells =
+    typeof input.fixed_dumbbells === 'boolean'
+      ? input.fixed_dumbbells
+      : source
+        ? source.fixed_dumbbells
+        : isCommercial;
+
+  const gym: Gym = {
+    id,
+    name,
+    plate_inventory: plateInventory,
+    bar_inventory: barInventory,
+    station_presets: stationPresets,
+    fixed_dumbbells: fixedDumbbells,
+    created_at: new Date().toISOString(),
+  };
+  state.gyms.push(gym);
+  return { gym };
+}
+
+function updateGymInState(
+  state: BrowserDbState,
+  id: string,
+  input: {
+    name?: unknown;
+    plate_inventory?: unknown;
+    bar_inventory?: unknown;
+    station_presets?: unknown;
+    fixed_dumbbells?: unknown;
+  }
+): Gym | null {
+  const existing = state.gyms.find((g) => g.id === id);
+  if (!existing) return null;
+  if (typeof input.name === 'string' && input.name.trim()) {
+    existing.name = input.name.trim();
+  }
+  if (Array.isArray(input.plate_inventory)) {
+    existing.plate_inventory = normalizePlateInventory(input.plate_inventory);
+  }
+  if (Array.isArray(input.bar_inventory)) {
+    const normalizedBars = normalizeBarInventory(input.bar_inventory);
+    existing.bar_inventory =
+      normalizedBars.length > 0 ? normalizedBars : DEFAULT_BAR_INVENTORY.map((b) => ({ ...b }));
+  }
+  if (Array.isArray(input.station_presets)) {
+    existing.station_presets = normalizeStationPresets(input.station_presets);
+  }
+  if (typeof input.fixed_dumbbells === 'boolean') {
+    existing.fixed_dumbbells = input.fixed_dumbbells;
+  }
+  return existing;
+}
+
+function deleteGymFromState(
+  state: BrowserDbState,
+  id: string
+): { ok: true } | { error: string; status: number } {
+  if (state.gyms.length <= 1) {
+    return { error: 'En az bir salon/alan bulunmalıdır.', status: 400 };
+  }
+  const idx = state.gyms.findIndex((g) => g.id === id);
+  if (idx === -1) return { error: 'Salon bulunamadı.', status: 404 };
+  const fallback = [...state.gyms]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .find((g) => g.id !== id);
+  state.gyms.splice(idx, 1);
+  if (fallback) {
+    for (const p of state.profiles) {
+      if (p.active_gym_id === id) {
+        p.active_gym_id = fallback.id;
+        p.plate_inventory = fallback.plate_inventory;
+        p.bar_inventory = fallback.bar_inventory;
+        p.station_presets = fallback.station_presets;
+        p.fixed_dumbbells = fallback.fixed_dumbbells;
+      }
+    }
+  }
+  return { ok: true };
+}
+
 export async function handleBrowserApi(input: string, init?: RequestInit): Promise<Response> {
   try {
     const method = (init?.method || 'GET').toUpperCase();
@@ -1418,11 +1690,75 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
     const pathname = url.pathname;
     const sp = url.searchParams;
     const state = await getState();
+    ensureBrowserGyms(state);
+
+    // ---- Gyms ----
+    if (pathname === '/api/gyms') {
+      if (method === 'GET') {
+        const gyms = [...state.gyms].sort((a, b) => a.created_at.localeCompare(b.created_at));
+        return jsonResponse({ gyms });
+      }
+      if (method === 'POST') {
+        const body = await parseJsonBody(init);
+        if (!body?.name || typeof body.name !== 'string' || !body.name.trim()) {
+          return jsonResponse({ error: 'Salon adı gerekli.' }, 400);
+        }
+        const result = createGymInState(state, {
+          name: body.name,
+          preset: body.preset,
+          copy_from_gym_id: body.copy_from_gym_id,
+          plate_inventory: body.plate_inventory,
+          bar_inventory: body.bar_inventory,
+          station_presets: body.station_presets,
+          fixed_dumbbells: body.fixed_dumbbells,
+        });
+        if ('error' in result) return jsonResponse({ error: result.error }, 400);
+        const gym = result.gym;
+        const profileIdRaw = body.profile_id;
+        if (typeof profileIdRaw === 'string' && profileIdRaw.trim()) {
+          const prof = state.profiles.find((p) => p.id === profileIdRaw.trim());
+          if (prof) {
+            prof.active_gym_id = gym.id;
+            prof.plate_inventory = gym.plate_inventory;
+            prof.bar_inventory = gym.bar_inventory;
+            prof.station_presets = gym.station_presets;
+            prof.fixed_dumbbells = gym.fixed_dumbbells;
+          }
+        }
+        await persistState(state);
+        return jsonResponse({ gym }, 201);
+      }
+    }
+
+    const gymMatch = /^\/api\/gyms\/([^/]+)$/.exec(pathname);
+    if (gymMatch) {
+      const gymId = decodeURIComponent(gymMatch[1]);
+      if (method === 'PATCH') {
+        const body = await parseJsonBody(init);
+        const gym = updateGymInState(state, gymId, {
+          name: body?.name,
+          plate_inventory: body?.plate_inventory,
+          bar_inventory: body?.bar_inventory,
+          station_presets: body?.station_presets,
+          fixed_dumbbells: body?.fixed_dumbbells,
+        });
+        if (!gym) return jsonResponse({ error: 'Salon bulunamadı.' }, 404);
+        mirrorGymOntoProfiles(state, gym);
+        await persistState(state);
+        return jsonResponse({ gym });
+      }
+      if (method === 'DELETE') {
+        const result = deleteGymFromState(state, gymId);
+        if ('error' in result) return jsonResponse({ error: result.error }, result.status);
+        await persistState(state);
+        return jsonResponse({ ok: true });
+      }
+    }
 
     // ---- Profiles ----
     if (pathname === '/api/profiles') {
       if (method === 'GET') {
-        return jsonResponse({ profiles: state.profiles });
+        return jsonResponse({ profiles: state.profiles.map((p) => effectiveProfile(state, p)) });
       }
       if (method === 'POST') {
         const body = await parseJsonBody(init);
@@ -1438,6 +1774,12 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           name,
           avatar_color: typeof body.avatar_color === 'string' ? body.avatar_color : '#8b5cf6',
           theme,
+          active_gym_id:
+            typeof body.active_gym_id === 'string' &&
+            state.gyms.some((g) => g.id === body.active_gym_id)
+              ? body.active_gym_id
+              : state.gyms[0]?.id ?? 'home',
+          fixed_dumbbells: typeof body.fixed_dumbbells === 'boolean' ? body.fixed_dumbbells : false,
           plate_inventory: Array.isArray(body.plate_inventory)
             ? normalizePlateInventory(body.plate_inventory)
             : DEFAULT_PLATE_INVENTORY.map((p) => ({ ...p })),
@@ -1456,7 +1798,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         };
         state.profiles.push(profile);
         await persistState(state);
-        return jsonResponse({ profile }, 201);
+        return jsonResponse({ profile: effectiveProfile(state, profile) }, 201);
       }
     }
 
@@ -1468,24 +1810,43 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         if (idx === -1) return jsonResponse({ error: 'Profil bulunamadı.' }, 404);
         const body = await parseJsonBody(init);
         const existing = state.profiles[idx];
-        const nextBars =
-          body.bar_inventory !== undefined
-            ? normalizeBarInventory(body.bar_inventory)
-            : existing.bar_inventory;
+        let targetGym = existing.active_gym_id
+          ? state.gyms.find((g) => g.id === existing.active_gym_id)
+          : undefined;
+        if (body.active_gym_id !== undefined) {
+          const requestedId =
+            typeof body.active_gym_id === 'string' ? body.active_gym_id.trim() : '';
+          const requested = state.gyms.find((g) => g.id === requestedId);
+          if (!requested) {
+            return jsonResponse({ error: `Salon bulunamadı: ${requestedId}` }, 400);
+          }
+          targetGym = requested;
+        }
+        if (!targetGym) targetGym = state.gyms[0];
+        if (
+          targetGym &&
+          (body.plate_inventory !== undefined ||
+            body.bar_inventory !== undefined ||
+            body.station_presets !== undefined ||
+            body.fixed_dumbbells !== undefined)
+        ) {
+          updateGymInState(state, targetGym.id, {
+            plate_inventory: body.plate_inventory,
+            bar_inventory: body.bar_inventory,
+            station_presets: body.station_presets,
+            fixed_dumbbells: body.fixed_dumbbells,
+          });
+        }
         const updated: Profile = {
           ...existing,
           name: body.name !== undefined ? String(body.name).trim() || existing.name : existing.name,
           avatar_color: typeof body.avatar_color === 'string' ? body.avatar_color : existing.avatar_color,
           theme: body.theme === 'light' || body.theme === 'dark' ? body.theme : existing.theme,
-          plate_inventory:
-            body.plate_inventory !== undefined
-              ? normalizePlateInventory(body.plate_inventory)
-              : existing.plate_inventory,
-          bar_inventory: nextBars.length > 0 ? nextBars : DEFAULT_BAR_INVENTORY.map((b) => ({ ...b })),
-          station_presets:
-            body.station_presets !== undefined
-              ? normalizeStationPresets(body.station_presets)
-              : existing.station_presets,
+          active_gym_id: targetGym?.id ?? existing.active_gym_id,
+          plate_inventory: targetGym?.plate_inventory ?? existing.plate_inventory,
+          bar_inventory: targetGym?.bar_inventory ?? existing.bar_inventory,
+          station_presets: targetGym?.station_presets ?? existing.station_presets,
+          fixed_dumbbells: targetGym?.fixed_dumbbells ?? existing.fixed_dumbbells,
           nutrition_goals:
             body.nutrition_goals !== undefined
               ? normalizeNutritionGoals(body.nutrition_goals)
@@ -2238,6 +2599,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const payload = {
           exported_at: new Date().toISOString(),
           profiles: state.profiles,
+          gyms: state.gyms,
           exercises: state.exercises,
           routines: state.routines.map((r) => hydrateRoutine(state, r)),
           routineVersions: state.routineVersions,
@@ -2257,6 +2619,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const body = await parseJsonBody(init);
         const now = new Date().toISOString();
         const summary = {
+          gyms: 0,
           profiles: 0,
           exercises: 0,
           routines: 0,
@@ -2267,6 +2630,36 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           hydrationLogs: 0,
           calorieBurnLogs: 0,
         };
+
+        if (Array.isArray(body.gyms)) {
+          for (const raw of body.gyms) {
+            if (!raw || typeof raw !== 'object') continue;
+            const g = raw as Record<string, unknown>;
+            const gid = typeof g.id === 'string' ? g.id.trim() : '';
+            const gname = typeof g.name === 'string' ? g.name.trim() : '';
+            if (!gid || !gname) continue;
+            const backupGym: Gym = {
+              id: gid,
+              name: gname,
+              plate_inventory: Array.isArray(g.plate_inventory)
+                ? normalizePlateInventory(g.plate_inventory)
+                : DEFAULT_PLATE_INVENTORY.map((x) => ({ ...x })),
+              bar_inventory:
+                Array.isArray(g.bar_inventory) && normalizeBarInventory(g.bar_inventory).length > 0
+                  ? normalizeBarInventory(g.bar_inventory)
+                  : DEFAULT_BAR_INVENTORY.map((x) => ({ ...x })),
+              station_presets: Array.isArray(g.station_presets)
+                ? normalizeStationPresets(g.station_presets)
+                : DEFAULT_STATION_PRESETS.map((x) => ({ ...x, plates_per_side: [...x.plates_per_side] })),
+              fixed_dumbbells: typeof g.fixed_dumbbells === 'boolean' ? g.fixed_dumbbells : false,
+              created_at: typeof g.created_at === 'string' && g.created_at ? g.created_at : now,
+            };
+            const gidx = state.gyms.findIndex((x) => x.id === gid);
+            if (gidx >= 0) state.gyms[gidx] = backupGym;
+            else state.gyms.push(backupGym);
+            summary.gyms++;
+          }
+        }
 
         if (Array.isArray(body.profiles)) {
           for (const raw of body.profiles) {
@@ -2280,6 +2673,12 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
               name,
               avatar_color: typeof p.avatar_color === 'string' ? p.avatar_color : '#3b82f6',
               theme: p.theme === 'dark' ? 'dark' : 'light',
+              active_gym_id:
+                typeof p.active_gym_id === 'string' &&
+                state.gyms.some((x) => x.id === p.active_gym_id)
+                  ? p.active_gym_id
+                  : state.gyms[0]?.id ?? 'home',
+              fixed_dumbbells: typeof p.fixed_dumbbells === 'boolean' ? p.fixed_dumbbells : false,
               plate_inventory: Array.isArray(p.plate_inventory)
                 ? normalizePlateInventory(p.plate_inventory)
                 : DEFAULT_PLATE_INVENTORY.map((x) => ({ ...x })),

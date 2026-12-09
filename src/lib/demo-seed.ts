@@ -11,6 +11,7 @@ import type {
   CalorieBurnLogEntry,
   ExerciseTemplate,
   FoodItem,
+  Gym,
   HydrationLogEntry,
   NutritionLogEntry,
   Profile,
@@ -24,6 +25,7 @@ export interface BrowserDbState {
   isDemoData: boolean;
   nextIntId: number;
   profiles: Profile[];
+  gyms: Gym[];
   exercises: ExerciseTemplate[];
   routines: Routine[];
   workouts: Workout[];
@@ -91,6 +93,8 @@ function makeDefaultProfile(nowIso: string, demo: boolean): Profile {
     name: demo ? 'Örnek Sporcu' : 'Sporcu',
     avatar_color: '#0ea5e9',
     theme: 'light',
+    active_gym_id: 'home',
+    fixed_dumbbells: false,
     plate_inventory: DEFAULT_PLATE_INVENTORY.map((p) => ({ ...p })),
     bar_inventory: DEFAULT_BAR_INVENTORY.map((b) => ({ ...b })),
     station_presets: DEFAULT_STATION_PRESETS.map((s) => ({
@@ -115,6 +119,21 @@ function makeDefaultProfile(nowIso: string, demo: boolean): Profile {
   };
 }
 
+function makeDefaultGym(nowIso: string, source?: Profile): Gym {
+  return {
+    id: 'home',
+    name: 'Ev Salonu',
+    plate_inventory: (source?.plate_inventory || DEFAULT_PLATE_INVENTORY).map((p) => ({ ...p })),
+    bar_inventory: (source?.bar_inventory || DEFAULT_BAR_INVENTORY).map((b) => ({ ...b })),
+    station_presets: (source?.station_presets || DEFAULT_STATION_PRESETS).map((s) => ({
+      ...s,
+      plates_per_side: [...s.plates_per_side],
+    })),
+    fixed_dumbbells: source?.fixed_dumbbells ?? false,
+    created_at: nowIso,
+  };
+}
+
 export function createCleanBrowserState(): BrowserDbState {
   const nowIso = new Date().toISOString();
   return {
@@ -122,6 +141,7 @@ export function createCleanBrowserState(): BrowserDbState {
     isDemoData: false,
     nextIntId: 1,
     profiles: [makeDefaultProfile(nowIso, false)],
+    gyms: [makeDefaultGym(nowIso)],
     exercises: buildSeedExerciseTemplates(nowIso),
     routines: [],
     workouts: [],
@@ -522,6 +542,7 @@ export function createDemoBrowserState(): BrowserDbState {
     isDemoData: true,
     nextIntId: nextId,
     profiles: [profile],
+    gyms: [makeDefaultGym(nowIso, profile)],
     exercises,
     routines,
     workouts,

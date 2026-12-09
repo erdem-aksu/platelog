@@ -1523,6 +1523,38 @@ export function getNutritionWeeklyCorrelation(
     )
     .all(pid, startMonday);
 
+  const burnRows = db
+    .prepare(
+      `SELECT date_key, COALESCE(SUM(calories), 0) AS calories
+       FROM calorie_burn_logs
+       WHERE profile_id = ? AND date_key BETWEEN ? AND ?
+       GROUP BY date_key`
+    )
+    .all(pid, startMonday, todayKey);
+  const manualBurnByDate = new Map(
+    burnRows.map((row) => [String(row.date_key), Math.round(Number(row.calories ?? 0))])
+  );
+
+  const workoutRows = db
+    .prepare(
+      `SELECT start_time, calories_burned
+       FROM workouts
+       WHERE profile_id = ? AND start_time >= ? AND start_time <= ?
+         AND calories_burned IS NOT NULL`
+    )
+    .all(
+      pid,
+      `${shiftDateKey(startMonday, -1)}T00:00:00`,
+      `${shiftDateKey(todayKey, 2)}T23:59:59`
+    );
+  const workoutBurnByDate = new Map<string, number>();
+  for (const row of workoutRows) {
+    const localKey = getLocalDateKey(new Date(String(row.start_time)));
+    if (localKey < startMonday || localKey > todayKey) continue;
+    const cals = Math.round(Number(row.calories_burned ?? 0));
+    workoutBurnByDate.set(localKey, (workoutBurnByDate.get(localKey) ?? 0) + cals);
+  }
+
   const weightSummary = listBodyMeasurements(pid);
   const allWeightPoints = weightSummary.points;
 
@@ -1547,7 +1579,23 @@ export function getNutritionWeeklyCorrelation(
     const weekEnd = shiftDateKey(weekStart, 6);
     const label = `${formatTurkishShortDate(weekStart)} - ${formatTurkishShortDate(weekEnd)}`;
 
-    const weekDays: Array<{ kcal: number; pro: number; carb: number; fat: number }> = [];
+    const calibrationEndDate = shiftDateKey(weekStart, -1);
+    const calibrationBmr = getBmrForDate(db, pid, calibrationEndDate, goals).bmr;
+    const movementEstimate = getMovementCalorieEstimate(
+      db,
+      pid,
+      calibrationEndDate,
+      goals,
+      calibrationBmr
+    );
+
+    const weekDays: Array<{
+      kcal: number;
+      pro: number;
+      carb: number;
+      fat: number;
+      burned: number;
+    }> = [];
     const weekHyd: number[] = [];
 
     for (let d = 0; d < 7; d++) {
@@ -1555,7 +1603,16 @@ export function getNutritionWeeklyCorrelation(
       if (k > todayKey) break;
       const entry = dayMap.get(k);
       if (entry && entry.kcal > 0) {
-        weekDays.push(entry);
+        const bmrCalories = getBmrForDate(db, pid, k, goals).bmr;
+        const workoutCalories = workoutBurnByDate.get(k) ?? 0;
+        const manualBurnCalories = manualBurnByDate.get(k) ?? 0;
+        const burned =
+          bmrCalories + movementEstimate.calories + workoutCalories + manualBurnCalories;
+        weekDays.push({
+          ...entry,
+          kcal: Math.round(entry.kcal),
+          burned,
+        });
       }
       const h = hydMap.get(k);
       if (h && h > 0) {
@@ -1564,9 +1621,29 @@ export function getNutritionWeeklyCorrelation(
     }
 
     const daysLogged = weekDays.length;
+    const hasLoggedDays = daysLogged > 0;
+    const totalIntakeCalories = hasLoggedDays
+      ? weekDays.reduce((s, x) => s + x.kcal, 0)
+      : null;
+    const totalBurnedCalories = hasLoggedDays
+      ? weekDays.reduce((s, x) => s + x.burned, 0)
+      : null;
+    const totalDeficitCalories =
+      totalIntakeCalories !== null && totalBurnedCalories !== null
+        ? totalIntakeCalories - totalBurnedCalories
+        : null;
+    const avgBurnedCalories =
+      hasLoggedDays && totalBurnedCalories !== null
+        ? Math.round(totalBurnedCalories / daysLogged)
+        : null;
+    const estimatedWeightChangeKg =
+      totalDeficitCalories === null
+        ? null
+        : roundTo(totalDeficitCalories / KCAL_PER_KG, 2);
+
     const avgCalories =
-      daysLogged > 0
-        ? Math.round(weekDays.reduce((s, x) => s + x.kcal, 0) / daysLogged)
+      hasLoggedDays && totalIntakeCalories !== null
+        ? Math.round(totalIntakeCalories / daysLogged)
         : 0;
     const avgProtein =
       daysLogged > 0
@@ -1620,10 +1697,16 @@ export function getNutritionWeeklyCorrelation(
       label,
       days_logged: daysLogged,
       avg_calories: avgCalories,
+      avg_burned_calories: avgBurnedCalories,
       avg_protein_g: avgProtein,
       avg_carbs_g: avgCarbs,
       avg_fat_g: avgFat,
       avg_water_ml: avgWater,
+      total_intake_calories: totalIntakeCalories,
+      total_burned_calories: totalBurnedCalories,
+      total_deficit_calories: totalDeficitCalories,
+      estimated_weight_change_kg: estimatedWeightChangeKg,
+      calorie_estimate_source: movementEstimate.source,
       avg_weight_kg: avgWeight,
       trend_delta_kg: trendDelta,
       protein_adherence_pct: proteinAdherence,

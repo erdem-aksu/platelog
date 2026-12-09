@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   calculateBmr,
   calculateDailyMovementCalories,
+  getLocalDateKey,
+  shiftDateKey,
 } from '../../src/lib/nutrition';
 
 const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platelog-test-'));
@@ -452,6 +454,64 @@ describe('weekly nutrition report', () => {
     expect(report.avg_carbs_g).toBeNull();
     expect(report.avg_fat_g).toBeNull();
   });
+
+  it('includes weekly expenditure, deficit, and estimated weight change in nutrition summary', () => {
+    const profile = queries.createProfile({
+      id: 'nutrition-weekly-summary-test',
+      name: 'Weekly summary test',
+    });
+    const todayKey = getLocalDateKey();
+    const yesterdayKey = shiftDateKey(todayKey, -1);
+
+    nutritionQueries.addNutritionLog({
+      profile_id: profile.id,
+      date_key: todayKey,
+      food_name: 'Summary test meal',
+      calories: 1800,
+      protein_g: 140,
+      carbs_g: 150,
+      fat_g: 60,
+    });
+    nutritionQueries.addCalorieBurn({
+      profile_id: profile.id,
+      date_key: todayKey,
+      title: 'Bisiklet',
+      calories: 250,
+    });
+    // Ensure a workout on an unlogged day (only if yesterday is in the same week, or just verify alignment with getNutritionWeekReport)
+    nutritionQueries.addCalorieBurn({
+      profile_id: profile.id,
+      date_key: yesterdayKey,
+      title: 'Yürüyüş',
+      calories: 150,
+    });
+
+    const summary = nutritionQueries.getNutritionWeeklyCorrelation(profile.id, 2);
+    const report = nutritionQueries.getNutritionWeekReport(profile.id, todayKey);
+    const previousWeek = summary[0];
+    const currentWeek = summary[1];
+
+    expect(previousWeek).toMatchObject({
+      days_logged: 0,
+      total_intake_calories: null,
+      total_burned_calories: null,
+      total_deficit_calories: null,
+      avg_burned_calories: null,
+      estimated_weight_change_kg: null,
+    });
+
+    expect(currentWeek).toMatchObject({
+      week_start: report.week_start,
+      days_logged: report.days_logged,
+      avg_calories: report.avg_calories,
+      total_intake_calories: report.total_intake_calories,
+      total_burned_calories: report.total_burned_calories,
+      total_deficit_calories: report.total_deficit_calories,
+      avg_burned_calories: Math.round((report.total_burned_calories ?? 0) / report.days_logged),
+      estimated_weight_change_kg: report.estimated_weight_change_kg,
+      calorie_estimate_source: report.calorie_estimate_source,
+    });
+  });
 });
 
 describe('JSON backup restore', () => {
@@ -562,5 +622,150 @@ describe('getPreviousSetsForExercises', () => {
 
     const generalPrev = queries.getPreviousSetsForExercises(profile.id, [exerciseA.id]);
     expect(generalPrev[exerciseA.id][0]).toMatchObject({ weight_kg: 17, reps: 12 });
+  });
+});
+
+describe('shared gyms and multi-gym selection', () => {
+  it('shares the default home gym across profiles and reflects updates on both', () => {
+    const p1 = queries.createProfile({ id: 'gym-share-a', name: 'Sporcu A' });
+    const p2 = queries.createProfile({ id: 'gym-share-b', name: 'Sporcu B' });
+
+    expect(p1.active_gym_id).toBe(p2.active_gym_id);
+
+    queries.updateGym(p1.active_gym_id, {
+      plate_inventory: [{ weight_kg: 10, count: 4, bore: 'wide' }],
+      fixed_dumbbells: false,
+    });
+
+    const refreshed = queries.getProfiles();
+    const rp1 = refreshed.find((p) => p.id === p1.id)!;
+    const rp2 = refreshed.find((p) => p.id === p2.id)!;
+    expect(rp1.plate_inventory).toEqual([{ weight_kg: 10, count: 4, bore: 'wide' }]);
+    expect(rp2.plate_inventory).toEqual([{ weight_kg: 10, count: 4, bore: 'wide' }]);
+
+    // Detach Sporcu B by cloning Sporcu A's gym
+    const detachedGym = queries.createGym({
+      name: `${rp2.name} Salonu`,
+      copy_from_gym_id: rp2.active_gym_id,
+    });
+    queries.updateProfile(rp2.id, { active_gym_id: detachedGym.id });
+    queries.updateGym(detachedGym.id, {
+      plate_inventory: [{ weight_kg: 15, count: 2, bore: 'wide' }],
+    });
+
+    const afterDetach = queries.getProfiles();
+    expect(afterDetach.find((p) => p.id === p1.id)!.plate_inventory).toEqual([
+      { weight_kg: 10, count: 4, bore: 'wide' },
+    ]);
+    expect(afterDetach.find((p) => p.id === p2.id)!.plate_inventory).toEqual([
+      { weight_kg: 15, count: 2, bore: 'wide' },
+    ]);
+  });
+
+  it('supports switching one profile to a commercial gym preset without affecting others', () => {
+    const homeProfile = queries.createProfile({ id: 'gym-home-user', name: 'Home User' });
+    const gymUser = queries.createProfile({ id: 'gym-commercial-user', name: 'Gym User' });
+
+    const commercialGym = queries.createGym({
+      name: 'Ticari Salon',
+      preset: 'commercial',
+    });
+
+    expect(commercialGym.fixed_dumbbells).toBe(true);
+    expect(commercialGym.station_presets).toEqual([]);
+    expect(commercialGym.bar_inventory.find((b) => b.id === 'barbell')?.bar_weight_kg).toBe(20);
+
+    queries.updateProfile(gymUser.id, { active_gym_id: commercialGym.id });
+
+    const profiles = queries.getProfiles();
+    const updatedHome = profiles.find((p) => p.id === homeProfile.id)!;
+    const updatedCommercial = profiles.find((p) => p.id === gymUser.id)!;
+
+    expect(updatedHome.active_gym_id).not.toBe(commercialGym.id);
+    expect(updatedHome.fixed_dumbbells).toBe(false);
+    expect(updatedCommercial.active_gym_id).toBe(commercialGym.id);
+    expect(updatedCommercial.fixed_dumbbells).toBe(true);
+
+    // Deleting the commercial gym moves its profile back to a remaining gym
+    expect(queries.deleteGym(commercialGym.id)).toBe(true);
+    const afterDelete = queries.getProfiles().find((p) => p.id === gymUser.id)!;
+    expect(afterDelete.active_gym_id).toBeTruthy();
+    expect(afterDelete.active_gym_id).not.toBe(commercialGym.id);
+  });
+
+  it('uses fixed dumbbell step progression in auditProgression when fixed_dumbbells is enabled', () => {
+    const commercialGym = queries.createGym({
+      name: 'Audit Ticari Salon',
+      preset: 'commercial',
+    });
+    const profile = queries.createProfile({
+      id: 'gym-audit-fixed-db',
+      name: 'Fixed DB User',
+      active_gym_id: commercialGym.id,
+    });
+    const dbEx = queries.createExercise({
+      title: 'Dambıl Curl',
+      equipment: 'dumbbell',
+    });
+    const routine = queries.createRoutine({
+      profile_id: profile.id,
+      title: 'Kol',
+      exercises: [
+        {
+          exercise_template_id: dbEx.id,
+          sets: [{ type: 'normal', weight_kg: 12.5, rep_range_start: 8, rep_range_end: 10 }],
+        },
+      ],
+    });
+    queries.createWorkout({
+      profile_id: profile.id,
+      routine_id: routine.id,
+      title: 'Kol',
+      start_time: '2026-03-08T10:00:00.000Z',
+      end_time: '2026-03-08T10:45:00.000Z',
+      exercises: [
+        {
+          exercise_template_id: dbEx.id,
+          sets: [{ type: 'normal', weight_kg: 12.5, reps: 11, completed: true }],
+        },
+      ],
+    });
+
+    const audit = queries.auditProgression(profile.id);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      tag: 'KİLO ARTIR',
+      recommended_weight_kg: 15,
+      recommended_plate_hint: 'Hazır döküm dambıl (+1 / +2.5 kg adım)',
+    });
+  });
+
+  it('migrates legacy profiles with null equipment to share the primary home gym', async () => {
+    const db = dbModule.getDb();
+    const { gymsMigration } = await import('../../src/lib/migrations/20261206_003_gyms');
+
+    // Simulate pre-gym database state
+    db.exec('UPDATE profiles SET active_gym_id = NULL');
+    db.exec('DELETE FROM gyms');
+    db.prepare(
+      'UPDATE profiles SET plate_inventory = ?, bar_inventory = NULL, station_presets = NULL WHERE id = ?'
+    ).run(JSON.stringify([{ weight_kg: 5, count: 6, bore: 'wide' }]), 'sporcu-1');
+    const brother = db
+      .prepare('SELECT id FROM profiles WHERE id = ?')
+      .get('gym-share-a');
+    if (brother) {
+      db.prepare(
+        'UPDATE profiles SET plate_inventory = NULL, bar_inventory = NULL, station_presets = NULL WHERE id = ?'
+      ).run('gym-share-a');
+    }
+
+    gymsMigration.up(db);
+
+    const profiles = queries.getProfiles();
+    const primary = profiles.find((p) => p.id === 'sporcu-1')!;
+    const shared = profiles.find((p) => p.id === 'gym-share-a')!;
+    expect(primary.active_gym_id).toBe('home');
+    expect(shared.active_gym_id).toBe('home');
+    expect(shared.plate_inventory).toEqual([{ weight_kg: 5, count: 6, bore: 'wide' }]);
   });
 });

@@ -42,14 +42,26 @@ export interface StationPreset {
   usage?: string | null;
 }
 
+export interface Gym {
+  id: string;
+  name: string;
+  plate_inventory: PlateInventoryItem[];
+  bar_inventory: BarInventoryItem[];
+  station_presets: StationPreset[];
+  fixed_dumbbells: boolean;
+  created_at: string;
+}
+
 export interface Profile {
   id: string;
   name: string;
   avatar_color: string;
   theme: ThemeMode;
+  active_gym_id: string;
   plate_inventory: PlateInventoryItem[];
   bar_inventory: BarInventoryItem[];
   station_presets: StationPreset[];
+  fixed_dumbbells: boolean;
   nutrition_goals: NutritionGoals;
   created_at: string;
 }
@@ -530,10 +542,16 @@ export interface WeeklyCorrelationBucket {
   label: string;
   days_logged: number;
   avg_calories: number;
+  avg_burned_calories: number | null;
   avg_protein_g: number;
   avg_carbs_g: number;
   avg_fat_g: number;
   avg_water_ml: number;
+  total_intake_calories: number | null;
+  total_burned_calories: number | null;
+  total_deficit_calories: number | null;
+  estimated_weight_change_kg: number | null;
+  calorie_estimate_source: 'movement_level' | 'weight_trend';
   avg_weight_kg: number | null;
   trend_delta_kg: number | null;
   protein_adherence_pct: number;
