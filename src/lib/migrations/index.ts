@@ -2,12 +2,14 @@ import type { SqliteDatabase } from '../db';
 import type { Migration } from './types';
 import { backfillWorkoutCaloriesMigration } from './20261203_001_backfill_workout_calories';
 import { oauthMigration } from './20261206_001_oauth';
+import { netWorkoutCaloriesMigration } from './20261209_001_backfill_net_workout_calories';
 
 export type { Migration } from './types';
 
 export const MIGRATIONS: Migration[] = [
   backfillWorkoutCaloriesMigration,
   oauthMigration,
+  netWorkoutCaloriesMigration,
 ];
 
 export function runMigrations(db: SqliteDatabase): void {

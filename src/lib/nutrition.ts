@@ -383,8 +383,11 @@ export function estimateWorkoutCalories(params: {
 
   const cardioShare = activeSets > 0 ? cardioSets / activeSets : 0;
   const setsPerMin = activeSets / Math.max(1, durationMin);
-  const strengthMet = Math.min(6.0, 4.3 + Math.min(1.7, setsPerMin * 3.5));
-  const met = strengthMet * (1 - cardioShare) + 7.0 * cardioShare;
+  const strengthMet = Math.min(5.0, 4.3 + Math.min(1.7, setsPerMin * 3.5));
+  const grossMet = strengthMet * (1 - cardioShare) + 6.5 * cardioShare;
+  // Net (active) calories: daily totals add BMR separately, so subtract the
+  // resting 1 MET share to avoid double-counting it.
+  const met = Math.max(0, grossMet - 1);
 
   return Math.min(5000, Math.max(0, Math.round(met * weight * (durationMin / 60))));
 }
