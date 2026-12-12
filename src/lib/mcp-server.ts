@@ -191,6 +191,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'list_profiles',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Tüm sporcu profillerini, bağlı oldukları salonu (active_gym_id), aktif ekipman bilgilerini ve beslenme hedeflerini listeler.',
       inputSchema: {},
     },
@@ -203,6 +204,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'list_routines',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Rutinleri listeler. profile_id verilirse yalnızca o profile ait rutinleri döner.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -229,6 +231,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_routine',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Belirli bir rutinin tüm egzersizlerini, plaka notlarını ve setlerini getirir.',
       inputSchema: { routine_id: z.string() },
     },
@@ -243,6 +246,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'create_routine',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Belirtilen profil için yeni bir antrenman rutini oluşturur.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -267,6 +271,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_routine',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Mevcut bir rutinin başlığını, notlarını veya egzersiz/set/ağırlık/plaka notu listesini günceller.',
       inputSchema: {
         routine_id: z.string(),
@@ -290,6 +295,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_routine_exercise',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description:
         'Bir rutindeki tek bir hareketi ve seçilen set alanlarını kısmi günceller. ID değerlerini get_routine yanıtından al; gönderilmeyen alanlar korunur.',
       inputSchema: {
@@ -342,6 +348,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'delete_routine',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Belirtilen rutini veritabanından siler.',
       inputSchema: {
         routine_id: z.string(),
@@ -364,6 +371,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'search_exercises',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Egzersiz kütüphanesinde başlık, kas grubu (birincil/ikincil) veya ekipmana göre arama yapar.',
       inputSchema: {
         query: z.string().optional(),
@@ -389,6 +397,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_exercise_instructions',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Bir egzersizin kısa açıklamasını ve adım adım yapılış talimatlarını günceller.',
       inputSchema: {
         exercise_id: z.string(),
@@ -410,6 +419,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_recent_workouts',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Belirli bir profile ait son tamamlanan antrenman kayıtlarını döner.',
       inputSchema: {
         profile_id: z.string().optional(),
@@ -427,6 +437,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'audit_progression',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Son antrenmanları rutin hedefleriyle karşılaştırarak plaka/istasyon uyumlu kilo artışı, düşüş ve tekrar tavanı denetimi yapar.',
       inputSchema: {
         profile_id: z.string().optional(),
@@ -443,6 +454,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_weight_history',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Profilin kilo ve vücut ölçümü geçmişini ve 7 günlük hareketli ortalama trendini döner.',
       inputSchema: {
         profile_id: z.string().optional(),
@@ -471,6 +483,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'log_weight',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Belirtilen profil ve tarih (varsayılan bugün) için kilo / tartı kaydı ekler veya günceller.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -499,6 +512,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'search_foods',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Yerel besin ve tarif kütüphanesinde Türkçe karakter duyarsız veya barkoda göre arama yapar.',
       inputSchema: {
         query: z.string().optional(),
@@ -526,6 +540,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'create_custom_food',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Besin kütüphanesine özel besin ekler. Besin değerleri 100 g veya 100 ml içindir.',
       inputSchema: {
         name: z.string().trim().min(1),
@@ -566,6 +581,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_daily_nutrition',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Belirtilen tarih ve profil için günlük kalori, makro toplamları, öğün kayıtları ve su tüketimini döner. Tarih belirtilmezse bugünü kullanır.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -583,6 +599,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'log_food_entry',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Günlük öğün kaydı ekler; tarih belirtilmezse bugüne kaydeder. food_id verilirse gram/porsiyona göre makroları otomatik hesaplar; food_id yoksa besin adı ve makrolarla hızlı giriş yapar.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -627,6 +644,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_nutrition_summary',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description:
         'Son haftalara ait ortalama kalori/makro, haftalık toplam alınan/harcanan kalori, net kalori açığı (total_deficit_calories; negatif değer açık anlamına gelir), tahmini kilo değişimi, protein uyumu, su tüketimi ve kilo trend değişim özetini döner.',
       inputSchema: {
@@ -645,6 +663,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'get_daily_activity_logs',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Seçilen profil ve tarih için su tüketimini ve manuel kalori yakım kayıtlarını döner.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -666,6 +685,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'log_hydration',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Seçilen profile su tüketimi ekler; tarih belirtilmezse bugünü kullanır.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -683,6 +703,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'delete_hydration_entry',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Su tüketimi kaydını siler. Kaydın yanlış profile ait olmadığını kontrol edin.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -700,6 +721,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'log_calorie_burn',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Seçilen profile manuel aktivite/kalori yakım kaydı ekler; tarih belirtilmezse bugünü kullanır.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -720,6 +742,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'delete_calorie_burn_entry',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Manuel aktivite/kalori yakım kaydını siler.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -737,6 +760,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_food_entry',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Günlük besin kaydını günceller. grams değiştirilirse besinin makroları otomatik yeniden hesaplanır.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -764,6 +788,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'delete_food_entry',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Günlük besin/öğün kaydını siler.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -781,6 +806,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'copy_nutrition_day',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Bir tarihteki tüm öğünleri veya seçilen öğün türünü başka bir tarihe kopyalar.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -800,6 +826,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'delete_body_measurement',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Profilin kilo/vücut ölçümü kaydını siler.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -817,6 +844,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'save_recipe',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Besin kütüphanesinde yeni bir tarif oluşturur veya recipe_id verilirse mevcut tarifi günceller.',
       inputSchema: {
         recipe_id: z.string().optional(),
@@ -835,6 +863,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_food',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Besin veya tarif kütüphanesi kaydını günceller; is_archived=false ile arşivden çıkarabilir.',
       inputSchema: {
         food_id: z.string(),
@@ -862,6 +891,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'archive_or_delete_food',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Besini arşivler veya kullanımda değilse siler; kayıtlı öğünlerde/tariflerde kullanılan besinler arşivlenir.',
       inputSchema: {
         food_id: z.string(),
@@ -878,6 +908,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'search_external_foods',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       description: 'Open Food Facts üzerinden ürün adıyla veya barkodla besin arar. Sorgu harici servise gönderilir.',
       inputSchema: {
         query: z.string().trim().min(2).optional(),
@@ -903,6 +934,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'import_external_food',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       description: 'Open Food Facts arama sonucunda seçilen besini yerel kütüphaneye ekler.',
       inputSchema: {
         candidate: z.object({
@@ -930,6 +962,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'create_exercise',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Hareket kütüphanesine özel hareket ekler. Görsel/video için URL verilebilir.',
       inputSchema: {
         title: z.string().trim().min(1),
@@ -952,6 +985,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_exercise',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Hareket bilgisini veya görsel/video URL’lerini günceller; is_archived ile arşivleyip arşivden çıkarabilir.',
       inputSchema: {
         exercise_id: z.string(),
@@ -977,6 +1011,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'delete_custom_exercise',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       description: 'Kullanılmayan özel hareketi siler. Rutinde/geçmiş antrenmanda kullanılan hareketler silinemez.',
       inputSchema: {
         exercise_id: z.string(),
@@ -994,6 +1029,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'list_gyms',
     {
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Paylaşımlı salonları/ekipman alanlarını, plaka, bar, sabit istasyon ve hazır dambıl ayarlarıyla listeler.',
       inputSchema: {},
     },
@@ -1005,6 +1041,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'create_gym',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Yeni paylaşımlı salon/ekipman alanı oluşturur. preset="commercial" ile 20 kg olimpik bar ve hazır dambıl şablonu seçilebilir veya copy_from_gym_id ile mevcut bir salonun ekipmanı kopyalanabilir; profile_id verilirse o profil için aktif hale getirir.',
       inputSchema: {
         name: z.string().trim().min(1),
@@ -1030,6 +1067,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_gym',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Paylaşımlı bir salonun adını, plaka/bar envanterini, sabit istasyonlarını veya hazır dambıl ayarını günceller.',
       inputSchema: {
         gym_id: z.string().trim().min(1),
@@ -1050,6 +1088,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'create_profile',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       description: 'Yeni sporcu profili oluşturur. active_gym_id belirtilmezse varsayılan salonu paylaşır; salon ekipmanı için create_gym/update_gym kullanılır.',
       inputSchema: {
         name: z.string().trim().min(1),
@@ -1073,6 +1112,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'update_profile',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Profil adını, temasını, aktif salonunu (active_gym_id) veya beslenme hedeflerini günceller. Plaka, bar ve istasyon düzenlemeleri için update_gym kullanın.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
@@ -1106,6 +1146,7 @@ export function createPlateLogMcpServer(): McpServer {
   server.registerTool(
     'reorder_routines',
     {
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       description: 'Seçilen profile ait rutinlerin sıralamasını verilen ID listesine göre değiştirir.',
       inputSchema: {
         profile_id: z.string().trim().min(1),
