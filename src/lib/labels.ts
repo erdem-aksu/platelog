@@ -103,6 +103,27 @@ export function getWorkingSetNumbers(sets: ReadonlyArray<{ type?: string | null 
   });
 }
 
+/**
+ * Aligns the previous workout's sets to the current sets by kind, not by
+ * absolute position: warmups match warmups in order, all other sets match
+ * working sets in order. Saving a workout drops uncompleted sets (e.g. a
+ * skipped warmup), so positional matching would shift every later set by one
+ * and leave the last working set without a previous value.
+ */
+export function alignPreviousSets<T extends { type?: string | null }>(
+  currentSets: ReadonlyArray<{ type?: string | null }>,
+  previousSets: ReadonlyArray<T>
+): Array<T | undefined> {
+  const previousWarmups = previousSets.filter((s) => s.type === 'warmup');
+  const previousWorking = previousSets.filter((s) => s.type !== 'warmup');
+  let warmupIdx = 0;
+  let workingIdx = 0;
+  return currentSets.map((s) => {
+    if (s.type === 'warmup') return previousWarmups[warmupIdx++];
+    return previousWorking[workingIdx++];
+  });
+}
+
 export function getSetMetricsMode(type?: string | null): 'weight_reps' | 'reps_only' | 'duration' | 'distance_duration' {
   if (type === 'duration') return 'duration';
   if (type === 'distance_duration') return 'distance_duration';

@@ -94,6 +94,7 @@ export function PlateCalculatorModal({
     <ViewportPortal
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
       onClick={onClose}
+      onBackClose={onClose}
     >
       <div
         className="flex max-h-[90%] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-card sm:rounded-3xl"

@@ -25,7 +25,7 @@ import { RoutineHeatmapCard } from '@/components/RoutineHeatmapCard';
 import { ExercisePlateStrip } from '@/components/ExercisePlateStrip';
 import { PlateCalculatorModal } from '@/components/PlateCalculatorModal';
 import { ProfilePillSkeleton, RoutineListSkeleton, Skeleton } from '@/components/Skeleton';
-import { formatKg, getSetMetricsMode, safeUuid } from '@/lib/labels';
+import { alignPreviousSets, formatKg, getSetMetricsMode, safeUuid } from '@/lib/labels';
 import type { ActiveWorkoutDraft, Routine, WorkoutSet } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 
@@ -154,7 +154,8 @@ export default function HomePage() {
         description: routine.notes || '',
         start_time: new Date().toISOString(),
         exercises: routine.exercises.map((ex) => {
-          const prevSets = previousMap[ex.exercise_template_id] || [];
+          const prevSetsRaw = previousMap[ex.exercise_template_id] || [];
+          const alignedPrevSets = alignPreviousSets(ex.sets, prevSetsRaw);
           return {
             draft_key: uid(),
             exercise_template_id: ex.exercise_template_id,
@@ -166,9 +167,9 @@ export default function HomePage() {
             notes: ex.notes || '',
             rest_seconds: ex.rest_seconds ?? 60,
             superset_id: ex.superset_id ?? null,
-            previous_sets: prevSets,
+            previous_sets: prevSetsRaw,
             sets: ex.sets.map((s, idx) => {
-              const prev = prevSets[idx];
+              const prev = alignedPrevSets[idx];
               const weightVal =
                 s.weight_kg !== null
                   ? String(s.weight_kg)
@@ -505,6 +506,7 @@ export default function HomePage() {
         <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
           onClick={() => setSummaryRoutine(null)}
+          onBackClose={() => setSummaryRoutine(null)}
         >
           <div
             className="max-h-[90%] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-app p-4 space-y-4 sm:rounded-3xl"

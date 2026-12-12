@@ -440,6 +440,7 @@ export function ExerciseDetailModal({
       <ViewportPortal
         className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
         onClick={onClose}
+        onBackClose={onClose}
       >
         <div
           className="flex max-h-[92%] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-card sm:rounded-3xl"
@@ -1089,7 +1090,10 @@ export function ExerciseDetailModal({
       </div>
       </ViewportPortal>
       {thumbnailPickerOpen && exercise?.video_url && (
-        <ViewportPortal className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
+        <ViewportPortal
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4"
+          onBackClose={() => setThumbnailPickerOpen(false)}
+        >
           <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-card p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold text-fg">Videodan küçük resim seç</h3>

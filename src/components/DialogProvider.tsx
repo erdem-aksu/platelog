@@ -150,6 +150,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
         <ViewportPortal
           className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => handleConfirmResult(false)}
+          onBackClose={() => handleConfirmResult(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="platelog-confirm-title"

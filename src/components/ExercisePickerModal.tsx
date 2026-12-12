@@ -187,7 +187,7 @@ export function ExercisePickerModal({
   }
 
   return (
-    <ViewportPortal className="fixed inset-0 z-50 flex flex-col bg-app text-fg">
+    <ViewportPortal className="fixed inset-0 z-50 flex flex-col bg-app text-fg" onBackClose={onClose}>
       <div className="flex items-center justify-between border-b border-line bg-card px-4 py-3">
         <button
           type="button"

@@ -327,7 +327,10 @@ export function FoodsLibraryTab() {
 
       {/* Custom/Edit Food Modal */}
       {foodModalOpen && (
-        <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+        <ViewportPortal
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+          onBackClose={() => setEditingFood(null)}
+        >
           <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-base font-semibold text-fg">

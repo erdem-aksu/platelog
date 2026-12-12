@@ -130,7 +130,10 @@ export function RoutineVersionHistoryModal({
   }
 
   return (
-    <ViewportPortal className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+    <ViewportPortal
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+      onBackClose={onClose}
+    >
       <div className="flex max-h-[85%] w-full max-w-md flex-col rounded-t-2xl border border-line bg-card shadow-xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div className="flex items-center gap-2">

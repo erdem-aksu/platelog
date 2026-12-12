@@ -332,6 +332,7 @@ export default function ExercisesPage() {
         <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
           onClick={() => setCreateOpen(false)}
+          onBackClose={() => setCreateOpen(false)}
         >
           <form
             onSubmit={handleCreate}

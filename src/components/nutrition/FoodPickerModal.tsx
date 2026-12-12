@@ -466,7 +466,10 @@ export function FoodPickerModal({
 
   return (
     <>
-      <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+      <ViewportPortal
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+        onBackClose={onClose}
+      >
         <div className="flex max-h-[92%] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-card shadow-xl sm:rounded-2xl">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-line px-4 py-3">

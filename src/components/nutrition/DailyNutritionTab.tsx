@@ -826,7 +826,10 @@ export function DailyNutritionTab({
 
       {/* Inline Entry Edit Modal */}
       {editingEntry && (
-        <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+        <ViewportPortal
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+          onBackClose={() => setEditingEntry(null)}
+        >
           <div className="max-h-[92%] w-full max-w-sm overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="truncate pr-2 text-sm font-semibold text-fg">
@@ -893,6 +896,7 @@ export function DailyNutritionTab({
         <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
           onClick={() => setBurnModalOpen(false)}
+          onBackClose={() => setBurnModalOpen(false)}
         >
           <div
             className="max-h-[92%] w-full max-w-sm overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl space-y-3"
@@ -1024,6 +1028,7 @@ export function DailyNutritionTab({
           <ViewportPortal
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
             onClick={() => setCalendarOpen(false)}
+            onBackClose={() => setCalendarOpen(false)}
           >
             <div
               className="max-h-[92%] w-full max-w-sm overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl space-y-3"

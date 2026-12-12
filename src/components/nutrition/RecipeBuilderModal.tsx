@@ -155,7 +155,10 @@ export function RecipeBuilderModal({
   }
 
   return (
-    <ViewportPortal className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+    <ViewportPortal
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+      onBackClose={onClose}
+    >
       <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">

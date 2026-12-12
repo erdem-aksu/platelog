@@ -35,6 +35,7 @@ import { ExercisePlateStrip } from '@/components/ExercisePlateStrip';
 import { inferBarId } from '@/lib/plates';
 import { estimateWorkoutCalories } from '@/lib/nutrition';
 import {
+  alignPreviousSets,
   calcEpley1RM,
   formatDurationSeconds,
   formatKg,
@@ -411,7 +412,7 @@ export default function ActiveWorkoutPage() {
     const s = ex.sets[setIdx];
     const nextCompleted = !s.completed;
 
-    const prevSet = ex.previous_sets[setIdx];
+    const prevSet = alignPreviousSets(ex.sets, ex.previous_sets)[setIdx];
     const patch: Partial<typeof s> = { completed: nextCompleted };
     if (nextCompleted) {
       if (s.weight_kg === '' && prevSet?.weight_kg !== null && prevSet?.weight_kg !== undefined) {
@@ -538,7 +539,10 @@ export default function ActiveWorkoutPage() {
 
   function copyPreviousToSet(exIdx: number, setIdx: number) {
     if (!draft) return;
-    const prevSet = draft.exercises[exIdx]?.previous_sets[setIdx];
+    const targetExercise = draft.exercises[exIdx];
+    const prevSet = targetExercise
+      ? alignPreviousSets(targetExercise.sets, targetExercise.previous_sets)[setIdx]
+      : undefined;
     if (!prevSet) return;
     updateSet(exIdx, setIdx, {
       weight_kg: prevSet.weight_kg !== null ? String(prevSet.weight_kg) : '',
@@ -1081,8 +1085,9 @@ export default function ActiveWorkoutPage() {
                 <div className="space-y-1.5">
                   {(() => {
                     const workingNums = getWorkingSetNumbers(ex.sets);
+                    const alignedPrevSets = alignPreviousSets(ex.sets, ex.previous_sets);
                     return ex.sets.map((s, setIdx) => {
-                    const prevSet = ex.previous_sets[setIdx];
+                    const prevSet = alignedPrevSets[setIdx];
                     const prevLabel = prevSet
                       ? mode === 'duration'
                         ? `${prevSet.duration_seconds ?? '-'}sn`
@@ -1327,6 +1332,7 @@ export default function ActiveWorkoutPage() {
         <ViewportPortal
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setFinishModalOpen(false)}
+          onBackClose={() => setFinishModalOpen(false)}
         >
           <div
             className="max-h-[calc(100%-1rem)] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card p-5 space-y-4 sm:rounded-3xl"
