@@ -1,5 +1,7 @@
 # PlateLog
 
+**English:** [README.en.md](README.en.md)
+
 ![PlateLog vitrin](https://github.com/user-attachments/assets/6c242475-983d-4d2a-b5c9-63f5392385b5)
 
 **Antrenman, akıllı plaka matematiği, beslenme ve kilo takibini tek çatı altında birleştiren; gizlilik odaklı, kurulumsuz veya self-hosted çalışabilen web & PWA uygulaması.**
@@ -46,7 +48,7 @@
 - **Kalori Harcama Tahmini:** Egzersiz dışı günlük hareket düzeyiyle BMR üzerine tahmin eklenir; 28 günde en az 21 beslenme günü ve 21 güne yayılan 4 tartım varsa kilo eğilimine göre kalibre edilir. Kaydedilen antrenman ve aktiviteler ayrıca hesaplanır.
 
 ### Yerleşik AI / MCP Sunucusu *(Self-Hosted)*
-- Next.js içinde yerleşik **Streamable HTTP MCP** uç noktası (`/api/mcp`) ile AI asistanlar (Claude, Cursor, Antigravity vb.) rutin, antrenman geçmişi, egzersiz kütüphanesi, profil, kilo ve beslenme kayıtlarını **38 araç** üzerinden okuyup güncelleyebilir. MCP sunucusu yalnızca self-hosted modda çalışır; browser modu etkilenmez.
+- Next.js içinde yerleşik **Streamable HTTP MCP** uç noktası (`/api/mcp`) ile AI asistanlar (Claude, Cursor, Antigravity vb.) rutin, antrenman geçmişi, egzersiz kütüphanesi, profil, salon/ekipman, kilo ve beslenme kayıtlarını **41 araç** üzerinden okuyup güncelleyebilir. MCP sunucusu yalnızca self-hosted modda çalışır; browser modu etkilenmez.
 
 ### Çoklu Profil, Tema & Veri Taşınabilirliği
 - Sınırsız yerel profil (her profilin kendi rutinleri, ekipman envanteri, beslenme hedefleri ve açık/koyu teması).
@@ -151,10 +153,10 @@ Self-hosted modda çalışan sunucuyu MCP destekli herhangi bir AI istemcisine b
 
 > `PLATELOG_MCP_TOKEN` ortam değişkenini tanımladığında `/api/mcp` uç noktası Bearer token doğrulaması ister (boş bırakılırsa yerel ağda doğrudan erişilebilir).
 
-**Sunulan MCP Araçları (38):**
+**Sunulan MCP Araçları (41):**
 - **Rutin & Antrenman Geçmişi:** `list_routines`, `get_routine`, `create_routine`, `update_routine`, `update_routine_exercise`, `delete_routine`, `reorder_routines`, `get_recent_workouts`, `audit_progression`
 - **Egzersiz Kütüphanesi:** `search_exercises`, `create_exercise`, `update_exercise`, `update_exercise_instructions`, `delete_custom_exercise`
-- **Profil:** `list_profiles`, `create_profile`, `update_profile`
+- **Profil & Salon/Ekipman:** `list_profiles`, `create_profile`, `update_profile`, `list_gyms`, `create_gym`, `update_gym`
 - **Kilo & Beslenme:** `get_weight_history`, `log_weight`, `delete_body_measurement`, `search_foods`, `search_external_foods`, `import_external_food`, `create_custom_food`, `update_food`, `archive_or_delete_food`, `save_recipe`, `get_daily_nutrition`, `log_food_entry`, `update_food_entry`, `delete_food_entry`, `copy_nutrition_day`, `get_daily_activity_logs`, `log_hydration`, `delete_hydration_entry`, `log_calorie_burn`, `delete_calorie_burn_entry`, `get_nutrition_summary`
 
 Yazma araçları profil seçimini açıkça (`profile_id`) ister; silme/arşivleme ve günlük kopyalama gibi işlemler ek `confirm: true` onayı gerektirir. `update_routine_exercise` yalnızca gönderilen egzersiz/set alanlarını değiştirir ve diğer alanları korur. MCP üzerinden egzersiz medyası için URL atanabilir; yerel dosya yüklemesi uygulama arayüzünden yapılır. AI antrenman geçmişini okuyabilir ancak antrenman kaydı oluşturamaz veya değiştiremez. `search_external_foods` sorguyu Open Food Facts'e gönderir.
