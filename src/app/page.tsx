@@ -4,9 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
   ArrowUpDown,
   Dumbbell,
   Edit3,
@@ -29,7 +26,9 @@ import { alignPreviousSets, displayName, formatKg, getSetMetricsMode, safeUuid }
 import type { ActiveWorkoutDraft, Routine, WorkoutSet } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 import { t } from '@/lib/i18n';
-import { WEEKDAY_NAMES, todayFirst } from '@/lib/routine-day';
+import { WEEKDAY_NAMES } from '@/lib/routine-day';
+import { RoutineRow, TodayRoutineCard } from '@/components/home/RoutineCards';
+import { summarizeRoutineHistory, type RoutineHistoryInfo } from '@/components/home/routine-history';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -50,6 +49,7 @@ export default function HomePage() {
 
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [loadedProfileId, setLoadedProfileId] = useState<string>('');
+  const [routineHistory, setRoutineHistory] = useState<Map<string, RoutineHistoryInfo>>(new Map());
   const [loading, setLoading] = useState(true);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [summaryRoutine, setSummaryRoutine] = useState<Routine | null>(null);
@@ -72,11 +72,16 @@ export default function HomePage() {
   const loadRoutines = useCallback(async (pid: string) => {
     setLoading(true);
     try {
-      const res = await apiFetch(`/api/routines?profileId=${encodeURIComponent(pid)}`, {
-        cache: 'no-store',
-      });
+      // Both commit together, so a card never changes its labels after the first paint.
+      const [res, history] = await Promise.all([
+        apiFetch(`/api/routines?profileId=${encodeURIComponent(pid)}`, { cache: 'no-store' }),
+        apiFetch(`/api/workouts?profileId=${encodeURIComponent(pid)}&limit=30`, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
       const data = await res.json();
       setRoutines(data.routines || []);
+      setRoutineHistory(summarizeRoutineHistory(history?.workouts || []));
       setLoadedProfileId(pid);
     } finally {
       setLoading(false);
@@ -273,6 +278,20 @@ export default function HomePage() {
     }
   }
 
+  function routineActions(r: Routine) {
+    return {
+      routine: r,
+      starting: startingId === r.id,
+      history: routineHistory.get(r.id),
+      onStart: () => startRoutine(r),
+      onSummary: () => setSummaryRoutine(r),
+      onDelete: () => handleDeleteRoutine(r),
+    };
+  }
+
+  const todaysRoutines = routines.filter((r) => r.weekdays.includes(weekday));
+  const otherRoutines = routines.filter((r) => !r.weekdays.includes(weekday));
+
   return (
     <div className="px-4 pt-4 space-y-5">
       <header className="flex items-center justify-between gap-2">
@@ -350,15 +369,6 @@ export default function HomePage() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={startEmptyWorkout}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-card py-3.5 text-sm font-bold text-accent-text shadow-xs transition-colors hover:border-accent/50 active:scale-[0.99]"
-      >
-        <Zap className="h-4 w-4" />
-        {t('Boş Antrenman Başlat')}
-      </button>
-
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           {loadingProfiles || loadedProfileId !== activeProfileId ? (
@@ -403,9 +413,25 @@ export default function HomePage() {
               {t('Yeni Rutin butonuna basarak ilk programını oluşturabilirsin.')}
             </p>
           </div>
+        ) : reordering ? (
+          <div className="space-y-2">
+            {routines.map((r, rIdx) => (
+              <RoutineRow
+                key={r.id}
+                {...routineActions(r)}
+                today={weekday}
+                reorder={{
+                  canUp: rIdx > 0,
+                  canDown: rIdx < routines.length - 1,
+                  onUp: () => moveRoutine(rIdx, -1),
+                  onDown: () => moveRoutine(rIdx, 1),
+                }}
+              />
+            ))}
+          </div>
         ) : (
           <div className="space-y-3">
-            {!routines.some((r) => r.weekdays.includes(weekday)) && routines.some((r) => r.weekdays.length > 0) && (
+            {todaysRoutines.length === 0 && routines.some((r) => r.weekdays.length > 0) && (
               <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3 text-xs text-fg-secondary shadow-xs">
                 <Moon className="h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
@@ -413,123 +439,32 @@ export default function HomePage() {
                 </span>
               </div>
             )}
-            {(reordering ? routines : todayFirst(routines, weekday)).map((r) => {
-              const rIdx = routines.indexOf(r);
-              const totalSets = r.exercises.reduce((acc, e) => acc + e.sets.length, 0);
-              const isToday = r.weekdays.includes(weekday);
-              return (
-                <div
-                  key={r.id}
-                  className={`rounded-2xl border bg-card p-4 space-y-3 shadow-xs ${
-                    isToday ? 'border-accent ring-2 ring-accent/25' : 'border-line'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSummaryRoutine(r)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      {isToday && (
-                        <span className="mb-1 inline-block rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                          {t('Bugün')}
-                        </span>
-                      )}
-                      <h3 className="text-base font-bold text-fg leading-snug hover:text-accent-text transition-colors">
-                        {r.title}
-                      </h3>
-                      <div className="mt-0.5 text-xs text-muted">
-                        {t('{n} hareket • {sets} set', { n: r.exercises.length, sets: totalSets })}
-                      </div>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {reordering ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={rIdx === 0}
-                            onClick={() => moveRoutine(rIdx, -1)}
-                            className="rounded-xl bg-subtle p-2 text-fg disabled:opacity-30"
-                            title={t('Yukarı Taşı')}
-                          >
-                            <ArrowUp className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={rIdx === routines.length - 1}
-                            onClick={() => moveRoutine(rIdx, 1)}
-                            className="rounded-xl bg-subtle p-2 text-fg disabled:opacity-30"
-                            title={t('Aşağı Taşı')}
-                          >
-                            <ArrowDown className="h-4 w-4" />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setSummaryRoutine(r)}
-                            className="rounded-xl bg-subtle p-2 text-accent-text hover:opacity-90"
-                            title={t('Rutin Özeti & Isı Haritası')}
-                          >
-                            <Activity className="h-4 w-4" />
-                          </button>
-                          <Link
-                            href={`/routines/edit?id=${encodeURIComponent(r.id)}`}
-                            className="rounded-xl bg-subtle p-2 text-fg-secondary hover:text-fg"
-                            title={t('Düzenle')}
-                          >
-                            <Edit3 className="h-4 w-4" />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteRoutine(r)}
-                            className="rounded-xl bg-subtle p-2 text-muted hover:text-red-500"
-                            title={t('Sil')}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
+            {todaysRoutines.map((r) => (
+              <TodayRoutineCard key={r.id} {...routineActions(r)} />
+            ))}
+            {otherRoutines.length > 0 && (
+              <div className="space-y-2">
+                {todaysRoutines.length > 0 && (
+                  <div className="px-1 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+                    {t('Diğer Rutinler')}
                   </div>
-
-                  {r.exercises.length > 0 && (
-                    <div className="space-y-1 text-xs text-muted">
-                      {r.exercises.slice(0, 4).map((ex, i) => (
-                        <div key={i} className="flex items-center justify-between gap-2 truncate">
-                          <span className="truncate">
-                            {ex.sets.length}× {ex.title}
-                          </span>
-                          {ex.sets[0]?.weight_kg ? (
-                            <span className="shrink-0 opacity-80">
-                              {ex.sets[0].weight_kg} kg
-                            </span>
-                          ) : null}
-                        </div>
-                      ))}
-                      {r.exercises.length > 4 && (
-                        <div className="text-[11px] opacity-75">
-                          {t('+{n} hareket daha...', { n: r.exercises.length - 4 })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={startingId === r.id}
-                    onClick={() => startRoutine(r)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-bold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                    {startingId === r.id ? t('Hazırlanıyor...') : t('Antrenmanı Başlat')}
-                  </button>
-                </div>
-              );
-            })}
+                )}
+                {otherRoutines.map((r) => (
+                  <RoutineRow key={r.id} {...routineActions(r)} today={weekday} />
+                ))}
+              </div>
+            )}
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={startEmptyWorkout}
+          className="mx-auto flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-accent-text hover:bg-accent-soft"
+        >
+          <Zap className="h-4 w-4" />
+          {t('Boş Antrenman Başlat')}
+        </button>
       </section>
 
       {summaryRoutine && (

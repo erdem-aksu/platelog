@@ -43,11 +43,6 @@ export function weekdaysFromTitle(title: string): number[] {
   return normalizeWeekdays(days);
 }
 
-/** Routines planned for `weekday` first; otherwise the saved order is kept. Display only. */
-export function todayFirst<T extends { weekdays: number[] }>(routines: T[], weekday: number): T[] {
-  return [...routines.filter((r) => r.weekdays.includes(weekday)), ...routines.filter((r) => !r.weekdays.includes(weekday))];
-}
-
 export function normalizeWeekdays(days: unknown): number[] {
   if (!Array.isArray(days)) return [];
   const valid = days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6);

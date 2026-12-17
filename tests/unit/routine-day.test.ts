@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeWeekdays, parseWeekdays, todayFirst, weekdaysFromTitle } from '../../src/lib/routine-day';
+import { normalizeWeekdays, parseWeekdays, weekdaysFromTitle } from '../../src/lib/routine-day';
 
 describe('weekdaysFromTitle', () => {
   it('reads Turkish and English day names', () => {
@@ -19,10 +19,5 @@ describe('weekday helpers', () => {
     expect(normalizeWeekdays([3, 1, 3, 7, -1, 2.5, '4'])).toEqual([1, 3]);
     expect(parseWeekdays('not json')).toEqual([]);
     expect(parseWeekdays('[4,1]')).toEqual([1, 4]);
-  });
-
-  it('lists todays routines first and keeps the saved order otherwise', () => {
-    const list = [{ weekdays: [1] }, { weekdays: [2] }, { weekdays: [] }, { weekdays: [2, 4] }];
-    expect(todayFirst(list, 2)).toEqual([list[1], list[3], list[0], list[2]]);
   });
 });

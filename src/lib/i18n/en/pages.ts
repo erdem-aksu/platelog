@@ -27,7 +27,6 @@ export const pages: Dictionary = {
   'Yeni Rutin butonuna basarak ilk programını oluşturabilirsin.': 'Tap New Routine to create your first program.',
   'Yukarı Taşı': 'Move Up',
   'Aşağı Taşı': 'Move Down',
-  'Rutin Özeti & Isı Haritası': 'Routine Summary & Heatmap',
   'Hazırlanıyor...': 'Preparing...',
   'Antrenmanı Başlat': 'Start Workout',
   'Hareketler & Plaka Dizilimi': 'Exercises & Plate Loading',
@@ -139,8 +138,6 @@ export const pages: Dictionary = {
   'İndiriliyor...': 'Downloading...',
   'JSON Yedeği İndir': 'Download JSON Backup',
   'JSON Geri Yükle': 'Restore JSON',
-  '{n} hareket • {sets} set': (p) =>
-    `${p.n} ${p.n === 1 ? 'exercise' : 'exercises'} • ${p.sets} ${p.sets === 1 ? 'set' : 'sets'}`,
   '+{n} hareket daha...': (p) => (p.n === 1 ? '+1 more exercise...' : `+${p.n} more exercises...`),
   '+{n} hareket daha': (p) => (p.n === 1 ? '+1 more exercise' : `+${p.n} more exercises`),
   '{name} • Toplam {total} antrenman': (p) =>

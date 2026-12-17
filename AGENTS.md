@@ -22,7 +22,7 @@ This document summarizes the architecture, the dual data layer (self-hosted SQLi
 - `src/lib/demo-seed.ts` — Sample profile, 3 routines, 6 workouts, weight trend and nutrition logs loaded on the first launch in browser mode.
 - `src/lib/validation.ts` — Zod schemas for workout and routine bodies, shared by the API routes and `browser-db.ts`.
 - `src/lib/workout-helpers.ts` — Pure helpers of the workout screen (exercise statuses, progression hints).
-- `src/lib/routine-day.ts` — Planned weekdays of routines (`routines.weekdays`), title-based fill-in and today-first ordering.
+- `src/lib/routine-day.ts` — Planned weekdays of routines (`routines.weekdays`), title-based fill-in.
 - `src/lib/alert-prefs.ts` — Per-device sound and vibration switches.
 - `src/lib/i18n/` — Turkish/English UI. `index.ts` holds `t()`, locale detection and `localeTag()`; `server.ts` holds `withLocale` for API routes; `en/` holds the English dictionaries.
 - `src/lib/plates.ts` — Plate calculation engine based on bounded dynamic programming (bounded DP), bar/plate inventory and the loaded station algorithm. Inventories are stored in shared gym (`gyms`) records; each profile is linked to its active gym through `active_gym_id`.
