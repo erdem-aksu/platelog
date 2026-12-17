@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createRoutine, listRoutines } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { createRoutineSchema, parseJsonBody } from '@/lib/validation';
 import { withLocale } from '@/lib/i18n/server';
-import { t } from '@/lib/i18n';
 
 async function handleGET(req: Request) {
   try {
@@ -17,15 +17,12 @@ async function handleGET(req: Request) {
 
 async function handlePOST(req: Request) {
   try {
-    const body = await req.json();
-    if (!body?.profile_id || !body?.title) {
-      return NextResponse.json({ error: t('profile_id ve title zorunludur.') }, { status: 400 });
-    }
+    const body = await parseJsonBody(req, createRoutineSchema);
     const routine = createRoutine({
       profile_id: body.profile_id,
       title: body.title,
       notes: body.notes ?? null,
-      exercises: Array.isArray(body.exercises) ? body.exercises : [],
+      exercises: body.exercises,
     });
     return NextResponse.json({ routine }, { status: 201 });
   } catch (err) {

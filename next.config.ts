@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
     ? {
         output: 'export' as const,
         trailingSlash: true,
+        // API route tests import files that build-pages.mjs hides during the export.
+        typescript: { tsconfigPath: 'tsconfig.pages.json' },
         ...(basePath ? { basePath, assetPrefix: basePath } : {}),
       }
     : process.env.NEXT_STANDALONE === '1'

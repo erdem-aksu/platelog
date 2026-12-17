@@ -81,6 +81,14 @@ import type {
   WorkoutSet,
 } from './types';
 import { msg, t, localeTag, foldSearch } from './i18n';
+import {
+  assertValid,
+  createRoutineSchema,
+  createWorkoutSchema,
+  updateRoutineSchema,
+  updateWorkoutSchema,
+  ValidationError,
+} from './validation';
 
 const IDB_NAME = 'platelog_local_db';
 const IDB_STORE = 'kv';
@@ -2075,10 +2083,10 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       }
       if (method === 'POST') {
         const body = await parseJsonBody(init);
+        assertValid(createRoutineSchema, body);
         const profileId = resolveProfile(state, typeof body.profile_id === 'string' ? body.profile_id : undefined);
         const title = String(body.title || '').trim();
-        if (!title) return jsonResponse({ error: t('Rutin adı zorunludur.') }, 400);
-        const now = new Date().toISOString();
+          const now = new Date().toISOString();
         const maxSort = state.routines
           .filter((r) => r.profile_id === profileId)
           .reduce((m, r) => Math.max(m, r.sort_order), -1);
@@ -2225,6 +2233,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (method === 'PUT') {
         if (idx === -1) return jsonResponse({ error: t('Rutin bulunamadı.') }, 404);
         const body = await parseJsonBody(init);
+        assertValid(updateRoutineSchema, body);
         const cur = state.routines[idx];
         const now = new Date().toISOString();
         let nextExercises = cur.exercises;
@@ -2303,13 +2312,11 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       }
       if (method === 'POST') {
         const body = await parseJsonBody(init);
+        assertValid(createWorkoutSchema, body);
         const profileId = resolveProfile(state, typeof body.profile_id === 'string' ? body.profile_id : undefined);
         const title = String(body.title || '').trim();
         const startTime = String(body.start_time || '');
         const endTime = String(body.end_time || '');
-        if (!profileId || !title || !startTime || !endTime) {
-          return jsonResponse({ error: t('profile_id, title, start_time ve end_time zorunludur.') }, 400);
-        }
         const now = new Date().toISOString();
         const exMap = new Map(state.exercises.map((e) => [e.id, e]));
         const rawExercises = Array.isArray(body.exercises) ? body.exercises : [];
@@ -2412,6 +2419,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (method === 'PUT') {
         if (idx === -1) return jsonResponse({ error: t('Antrenman bulunamadı.') }, 404);
         const body = await parseJsonBody(init);
+        assertValid(updateWorkoutSchema, body);
         const cur = state.workouts[idx];
         const exMap = new Map(state.exercises.map((e) => [e.id, e]));
         let nextExercises = cur.exercises;
@@ -3761,6 +3769,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
 
     return jsonResponse({ error: t('Tarayıcı modunda desteklenmeyen uç nokta: {method} {path}', { method, path: pathname }) }, 404);
   } catch (err) {
-    return jsonResponse({ error: (err as Error).message || t('Beklenmeyen hata') }, 500);
+    const status = err instanceof ValidationError ? err.status : 500;
+    return jsonResponse({ error: (err as Error).message || t('Beklenmeyen hata') }, status);
   }
 }

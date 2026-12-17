@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { backupDatabase } from '@/lib/db';
 import { createWorkout, listWorkouts, resolveProfileId } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { createWorkoutSchema, parseJsonBody } from '@/lib/validation';
 import { withLocale } from '@/lib/i18n/server';
-import { t } from '@/lib/i18n';
 
 async function handleGET(req: Request) {
   try {
@@ -21,13 +21,7 @@ async function handleGET(req: Request) {
 
 async function handlePOST(req: Request) {
   try {
-    const body = await req.json();
-    if (!body?.profile_id || !body?.title || !body?.start_time || !body?.end_time) {
-      return NextResponse.json(
-        { error: t('profile_id, title, start_time ve end_time zorunludur.') },
-        { status: 400 }
-      );
-    }
+    const body = await parseJsonBody(req, createWorkoutSchema);
 
     const workout = createWorkout({
       profile_id: body.profile_id,
@@ -37,9 +31,9 @@ async function handlePOST(req: Request) {
       calories_burned: body.calories_burned,
       start_time: body.start_time,
       end_time: body.end_time,
-      exercises: Array.isArray(body.exercises) ? body.exercises : [],
+      exercises: body.exercises,
       updateRoutine: Boolean(body.updateRoutine),
-      routineExercises: Array.isArray(body.routineExercises) ? body.routineExercises : undefined,
+      routineExercises: body.routineExercises,
     });
 
     backupDatabase({ force: true });

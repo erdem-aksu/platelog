@@ -282,3 +282,27 @@ describe('browser previous sets by routine', () => {
     expect(prevGeneral.previousSets[exAId][0]).toMatchObject({ weight_kg: 17, reps: 12 });
   });
 });
+
+describe('browser request validation', () => {
+  beforeEach(async () => {
+    await resetBrowserDbToClean();
+  });
+
+  it('answers 400 and names the field, like the server does', async () => {
+    const { data } = await requestJson('/api/profiles');
+    const profileId = data.profiles[0].id as string;
+
+    const routine = await requestJson('/api/routines', 'POST', { profile_id: profileId, title: ' ' });
+    expect(routine.response.status).toBe(400);
+    expect(routine.data.error).toContain('title');
+
+    const workout = await requestJson('/api/workouts', 'POST', {
+      profile_id: profileId,
+      title: 'Push',
+      start_time: '2026-12-01T10:00:00.000Z',
+      end_time: 'later',
+    });
+    expect(workout.response.status).toBe(400);
+    expect(workout.data.error).toContain('end_time');
+  });
+});

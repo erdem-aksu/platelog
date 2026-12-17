@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { deleteRoutine, getRoutine, updateRoutine } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { parseJsonBody, updateRoutineSchema } from '@/lib/validation';
 import { withLocale } from '@/lib/i18n/server';
 import { t } from '@/lib/i18n';
 
@@ -26,7 +27,7 @@ async function handlePUT(
 ) {
   try {
     const { id } = await context.params;
-    const body = await req.json();
+    const body = await parseJsonBody(req, updateRoutineSchema);
     const routine = updateRoutine(id, {
       title: body.title,
       notes: body.notes,

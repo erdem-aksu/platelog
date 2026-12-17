@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { NextResponse } from 'next/server';
 import { getDbPath } from '@/lib/db';
 import { errorResponse } from '@/lib/http';
@@ -16,6 +17,12 @@ const MIME_BY_EXT: Record<string, string> = {
   '.mov': 'video/quicktime',
   '.webm': 'video/webm',
 };
+
+/** Streams a file (optionally an inclusive byte range) without loading it into memory. */
+function streamFile(fullPath: string, start?: number, end?: number): ReadableStream<Uint8Array> {
+  const nodeStream = fs.createReadStream(fullPath, start === undefined ? undefined : { start, end });
+  return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+}
 
 async function handleGET(
   req: Request,
@@ -39,7 +46,7 @@ async function handleGET(
       return NextResponse.json({ error: t('Dosya bulunamadı.') }, { status: 404 });
     }
 
-    const bytes = fs.readFileSync(fullPath);
+    const size = fs.statSync(fullPath).size;
     const baseHeaders: Record<string, string> = {
       'Content-Type': contentType,
       'Cache-Control': 'public, max-age=31536000, immutable',
@@ -51,7 +58,6 @@ async function handleGET(
 
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '');
     if (range && (range[1] || range[2])) {
-      const size = bytes.length;
       const start = range[1] ? Number(range[1]) : Math.max(size - Number(range[2]), 0);
       const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
       if (start > end || start >= size) {
@@ -60,7 +66,7 @@ async function handleGET(
           headers: { ...baseHeaders, 'Content-Range': `bytes */${size}` },
         });
       }
-      return new NextResponse(bytes.subarray(start, end + 1), {
+      return new NextResponse(streamFile(fullPath, start, end), {
         status: 206,
         headers: {
           ...baseHeaders,
@@ -70,7 +76,10 @@ async function handleGET(
       });
     }
 
-    return new NextResponse(bytes, { status: 200, headers: baseHeaders });
+    return new NextResponse(streamFile(fullPath), {
+      status: 200,
+      headers: { ...baseHeaders, 'Content-Length': String(size) },
+    });
   } catch (err) {
     return errorResponse(err, 500);
   }

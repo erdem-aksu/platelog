@@ -52,4 +52,10 @@ export const common: Dictionary = {
   'Sabit Z-Bar': 'Loaded EZ Bar',
   'Sabit Dambıl Çifti': 'Loaded Dumbbell Pair',
   'PlateLog — Antrenman & Beslenme Takip': 'PlateLog — Workout & Nutrition Tracker',
+  'Çıkılıyor...': 'Leaving...',
+  'Geçersiz tarih.': 'Invalid date.',
+  'Geçersiz istek gövdesi.': 'Invalid request body.',
+  'gövde': 'body',
+  'Geçersiz alan ({where}): {message}': 'Invalid field ({where}): {message}',
+  'İstek gövdesi geçerli bir JSON değil.': 'Request body is not valid JSON.',
 };

@@ -45,7 +45,8 @@ import {
   safeUuid,
 } from '@/lib/labels';
 import type { ActiveWorkoutDraft, ExercisePR, ExerciseTemplate, SetType, WorkoutSet } from '@/lib/types';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, withBasePath } from '@/lib/api-client';
+import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import { t } from '@/lib/i18n';
 
 function uid() {
@@ -81,6 +82,7 @@ export default function ActiveWorkoutPage() {
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [updateRoutineOnSave, setUpdateRoutineOnSave] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number>(40);
   const [plateCalcBarId, setPlateCalcBarId] = useState<string>('barbell');
@@ -89,27 +91,42 @@ export default function ActiveWorkoutPage() {
   const [caloriesBurnedInput, setCaloriesBurnedInput] = useState<string>('');
   const [caloriesManuallyEdited, setCaloriesManuallyEdited] = useState(false);
   const initializedRef = useRef(false);
+  const draftIdRef = useRef<string | null>(null);
   const exerciseCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
-    if (loadingProfiles || initializedRef.current) return;
+    draftIdRef.current = draft?.id ?? null;
+  }, [draft]);
+
+  useEffect(() => {
+    if (loadingProfiles) return;
     if (activeDraft) {
-      setDraft(activeDraft);
-      initializedRef.current = true;
-    } else {
-      const fresh: ActiveWorkoutDraft = {
-        id: safeUuid(),
-        profile_id: activeProfileId,
-        routine_id: null,
-        title: t('Serbest Antrenman'),
-        description: '',
-        start_time: new Date().toISOString(),
-        exercises: [],
-      };
-      setDraft(fresh);
-      saveDraft(fresh);
-      initializedRef.current = true;
+      if (!initializedRef.current || draftIdRef.current !== activeDraft.id) {
+        setDraft(activeDraft);
+        initializedRef.current = true;
+      }
+      return;
     }
+    if (initializedRef.current) {
+      // The saved draft was finished or cancelled: drop the stale local state
+      // instead of resurrecting it (e.g. Back navigation to a cached page).
+      setDraft(null);
+      initializedRef.current = false;
+      draftIdRef.current = null;
+      return;
+    }
+    const fresh: ActiveWorkoutDraft = {
+      id: safeUuid(),
+      profile_id: activeProfileId,
+      routine_id: null,
+      title: t('Serbest Antrenman'),
+      description: '',
+      start_time: new Date().toISOString(),
+      exercises: [],
+    };
+    setDraft(fresh);
+    saveDraft(fresh);
+    initializedRef.current = true;
   }, [loadingProfiles, activeDraft, activeProfileId, saveDraft]);
 
   useEffect(() => {
@@ -655,6 +672,20 @@ export default function ActiveWorkoutPage() {
     });
   }
 
+  /**
+   * Leaves the page after the draft was cleared. Soft navigation can stall (e.g. in a WebView),
+   * so fall back to a full page load if it has not moved on shortly.
+   */
+  async function leaveWorkoutPage(target: string) {
+    setLeaving(true);
+    // Let the closing dialog drop its history entry first so it cannot undo the replace.
+    await waitForModalHistoryToSettle();
+    router.replace(target);
+    window.setTimeout(() => {
+      if (window.location.pathname.includes('/workout')) window.location.assign(withBasePath(target));
+    }, 2000);
+  }
+
   async function cancelWorkout() {
     const ok = await confirm({
       title: t('Antrenmanı İptal Et'),
@@ -664,7 +695,8 @@ export default function ActiveWorkoutPage() {
     });
     if (!ok) return;
     saveDraft(null);
-    router.push('/');
+    setDraft(null);
+    await leaveWorkoutPage('/');
   }
 
   async function finishWorkout() {
@@ -760,16 +792,21 @@ export default function ActiveWorkoutPage() {
 
       const data = await res.json();
       saveDraft(null);
+      setDraft(null);
       setFinishModalOpen(false);
       toast(t('Antrenman kaydedildi!'), 'success');
-      router.push(`/history/detail?id=${encodeURIComponent(data.workout.id)}`);
+      await leaveWorkoutPage(`/history/detail?id=${encodeURIComponent(data.workout.id)}`);
     } finally {
       setSaving(false);
     }
   }
 
   if (!draft) {
-    return <div className="p-8 text-center text-sm text-muted">{t('Antrenman hazırlanıyor...')}</div>;
+    return (
+      <div className="p-8 text-center text-sm text-muted">
+        {leaving ? t('Çıkılıyor...') : t('Antrenman hazırlanıyor...')}
+      </div>
+    );
   }
 
   return (
