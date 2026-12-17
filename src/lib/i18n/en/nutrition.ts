@@ -184,7 +184,6 @@ export const nutrition: Dictionary = {
   "Tartı": "Weigh-in",
   "{n}G": "{n}D",
   "Grafik için en az 1 tartı girişi yapın.": "Log at least 1 weigh-in to see the chart.",
-  "7G Trend": "7D Trend",
   "Günlük Tartı": "Daily Weigh-in",
   "Hedef ({kg} kg)": "Goal ({kg} kg)",
   "Haftalık Kalori & Kilo Özeti": "Weekly Calorie & Weight Summary",

@@ -120,4 +120,5 @@ export const common: Dictionary = {
   'Ölçüm silinemedi.': 'Could not delete the measurement.',
   '{date} ölçümü silindi.': '{date} measurement deleted.',
   'Ölçüm geri alınamadı.': 'Could not restore the measurement.',
+  '7 günlük trend': '7-day trend',
 };

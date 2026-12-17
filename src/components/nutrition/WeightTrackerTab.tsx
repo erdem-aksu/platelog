@@ -32,6 +32,7 @@ import type {
 } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 import { t } from '@/lib/i18n';
+import { WeightChart } from './WeightChart';
 
 interface WeightTrackerTabProps {
   profileId: string;
@@ -67,7 +68,6 @@ export function WeightTrackerTab({
   const [summaryMode, setSummaryMode] = useState<'weekly' | 'monthly'>('weekly');
   const [range, setRange] = useState<RangeFilter>('30');
   const [historyPage, setHistoryPage] = useState(1);
-  const [selectedPoint, setSelectedPoint] = useState<WeightTrendPoint | null>(null);
   const reqSeqRef = useRef(0);
 
   const [weightInput, setWeightInput] = useState('');
@@ -84,7 +84,6 @@ export function WeightTrackerTab({
       setCorrelation([]);
       setMonthlyCorrelation([]);
       setWeightInput('');
-      setSelectedPoint(null);
       setHistoryPage(1);
     }
   }, [profileId, loadedProfileId]);
@@ -116,11 +115,9 @@ export function WeightTrackerTab({
         if (mJson.latest) {
           onLatestWeightChange?.(mJson.latest.weight_kg);
           setWeightInput((prev) => (prev === '' ? String(mJson.latest!.weight_kg) : prev));
-          setSelectedPoint(mJson.points[mJson.points.length - 1] ?? null);
         } else {
           onLatestWeightChange?.(null);
           setWeightInput((prev) => (prev === '' ? '75.0' : prev));
-          setSelectedPoint(null);
         }
       }
       if (cRes.ok) {
@@ -217,53 +214,6 @@ export function WeightTrackerTab({
     const start = (safeHistoryPage - 1) * HISTORY_PAGE_SIZE;
     return reversedPoints.slice(start, start + HISTORY_PAGE_SIZE);
   }, [reversedPoints, safeHistoryPage]);
-
-  // SVG Chart geometry
-  const chart = useMemo(() => {
-    if (points.length === 0) return null;
-    const W = 340;
-    const H = 160;
-    const padL = 36;
-    const padR = 12;
-    const padT = 14;
-    const padB = 24;
-
-    const values: number[] = [];
-    for (const p of points) {
-      values.push(p.weight_kg, p.trend_kg);
-    }
-    if (goals.target_weight_kg !== null) {
-      values.push(goals.target_weight_kg);
-    }
-    let minV = Math.min(...values);
-    let maxV = Math.max(...values);
-    if (maxV - minV < 1.5) {
-      minV -= 1;
-      maxV += 1;
-    } else {
-      minV -= 0.4;
-      maxV += 0.4;
-    }
-
-    const innerW = W - padL - padR;
-    const innerH = H - padT - padB;
-    const xAt = (idx: number) =>
-      points.length === 1 ? padL + innerW / 2 : padL + (idx / (points.length - 1)) * innerW;
-    const yAt = (val: number) => padT + ((maxV - val) / Math.max(0.1, maxV - minV)) * innerH;
-
-    const trendPath = points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.trend_kg).toFixed(1)}`)
-      .join(' ');
-    const areaPath =
-      points.length > 1
-        ? `${trendPath} L ${xAt(points.length - 1).toFixed(1)} ${(H - padB).toFixed(1)} L ${xAt(0).toFixed(1)} ${(H - padB).toFixed(1)} Z`
-        : '';
-
-    const targetY =
-      goals.target_weight_kg !== null ? yAt(goals.target_weight_kg) : null;
-
-    return { W, H, padL, padR, padT, padB, minV, maxV, xAt, yAt, trendPath, areaPath, targetY };
-  }, [points, goals.target_weight_kg]);
 
   const formatDelta = (val: number | null) => {
     if (val === null) return '—';
@@ -496,13 +446,6 @@ export function WeightTrackerTab({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-fg">{t('Kilo & Trend Grafiği')}</h3>
-            {selectedPoint && (
-              <p className="text-[11px] text-muted">
-                {formatShortDate(selectedPoint.date_key)}: {t('Tartı')}{' '}
-                <strong className="text-fg">{selectedPoint.weight_kg.toFixed(1)} kg</strong> · Trend{' '}
-                <strong className="text-accent-text">{selectedPoint.trend_kg.toFixed(1)} kg</strong>
-              </p>
-            )}
           </div>
           <div className="flex rounded-lg bg-subtle p-0.5 text-[11px]">
             {(['30', '90', 'all'] as RangeFilter[]).map((r) => (
@@ -520,133 +463,7 @@ export function WeightTrackerTab({
           </div>
         </div>
 
-        {chart && points.length > 0 ? (
-          <svg viewBox={`0 0 ${chart.W} ${chart.H}`} className="w-full overflow-visible">
-            <defs>
-              <linearGradient id="weightTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-
-            {/* Y Grid lines */}
-            {[0, 0.5, 1].map((ratio) => {
-              const v = chart.minV + ratio * (chart.maxV - chart.minV);
-              const y = chart.yAt(v);
-              return (
-                <g key={ratio}>
-                  <line
-                    x1={chart.padL}
-                    x2={chart.W - chart.padR}
-                    y1={y}
-                    y2={y}
-                    stroke="currentColor"
-                    strokeDasharray="2 3"
-                    className="text-line"
-                  />
-                  <text
-                    x={chart.padL - 4}
-                    y={y + 3}
-                    textAnchor="end"
-                    fontSize="9"
-                    fill="currentColor"
-                    className="text-muted"
-                  >
-                    {v.toFixed(1)}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Target line */}
-            {chart.targetY !== null && goals.target_weight_kg !== null && (
-              <line
-                x1={chart.padL}
-                x2={chart.W - chart.padR}
-                y1={chart.targetY}
-                y2={chart.targetY}
-                stroke="#10b981"
-                strokeWidth="1.2"
-                strokeDasharray="4 3"
-              />
-            )}
-
-            {/* Trend area + line */}
-            {chart.areaPath && (
-              <path d={chart.areaPath} fill="url(#weightTrendGrad)" className="text-accent-text" />
-            )}
-            <path
-              d={chart.trendPath}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-accent-text"
-            />
-
-            {/* Raw weigh-in dots */}
-            {points.map((p, idx) => {
-              const cx = chart.xAt(idx);
-              const cyRaw = chart.yAt(p.weight_kg);
-              const isSelected = selectedPoint?.id === p.id;
-              return (
-                <g key={p.id} onClick={() => setSelectedPoint(p)} className="cursor-pointer">
-                  <circle
-                    cx={cx}
-                    cy={cyRaw}
-                    r={isSelected ? 5 : 3.2}
-                    fill={isSelected ? '#3b82f6' : 'currentColor'}
-                    className={isSelected ? '' : 'text-fg-secondary opacity-70'}
-                  />
-                  <circle cx={cx} cy={cyRaw} r={12} fill="transparent" />
-                </g>
-              );
-            })}
-
-            {/* First & Last X labels */}
-            <text
-              x={chart.xAt(0)}
-              y={chart.H - 6}
-              textAnchor="start"
-              fontSize="9"
-              fill="currentColor"
-              className="text-muted"
-            >
-              {formatShortDate(points[0].date_key)}
-            </text>
-            {points.length > 1 && (
-              <text
-                x={chart.xAt(points.length - 1)}
-                y={chart.H - 6}
-                textAnchor="end"
-                fontSize="9"
-                fill="currentColor"
-                className="text-muted"
-              >
-                {formatShortDate(points[points.length - 1].date_key)}
-              </text>
-            )}
-          </svg>
-        ) : (
-          <div className="rounded-xl border border-dashed border-line py-8 text-center text-xs text-muted">
-            {t('Grafik için en az 1 tartı girişi yapın.')}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-accent" /> {t('7G Trend')}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-fg-secondary" /> {t('Günlük Tartı')}
-          </span>
-          {goals.target_weight_kg !== null && (
-            <span className="inline-flex items-center gap-1">
-              <span className="h-0.5 w-3 bg-emerald-500" /> {t('Hedef ({kg} kg)', { kg: goals.target_weight_kg })}
-            </span>
-          )}
-        </div>
+        <WeightChart points={points} targetKg={goals.target_weight_kg} />
       </div>
 
       {/* Weekly / Monthly Calorie-Weight Correlation */}
