@@ -4,8 +4,6 @@ import { foldSearch, localeTag, t } from '../../src/lib/i18n';
 import { EN } from '../../src/lib/i18n/en';
 import { withLocale } from '../../src/lib/i18n/server';
 
-type Node = { type: string; [key: string]: any };
-
 /** Uses the server wrapper so that `t()` follows the request locale. */
 function inLocale<T>(locale: string, fn: () => T): T {
   const request = new Request('http://localhost', { headers: { 'x-platelog-locale': locale } });

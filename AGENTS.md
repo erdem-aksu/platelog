@@ -41,6 +41,8 @@ This document summarizes the architecture, the dual data layer (self-hosted SQLi
 - `npm run dev` — Starts the development server with LAN access (`0.0.0.0:3000`).
 - `npx tsc --noEmit` — Type-checks TypeScript without touching the `.next/` directory.
 - `npm test` — Runs the unit tests (Vitest).
+- `npm run lint` — ESLint (Next.js + TypeScript rules). Errors fail CI, warnings don't.
+- `npm run test:smoke` — Builds `out/`, then runs the Playwright tests in `tests/smoke` against both run modes (needs Chrome; stop `npm run dev` first).
 - `npm run i18n` — Adds missing translation keys to `src/lib/i18n/en/common.ts` with empty values and lists unused ones (`-- --check` only reports).
 - `npm run build` — Creates the self-hosted production build.
 - `npm run start` — Starts the self-hosted production server.

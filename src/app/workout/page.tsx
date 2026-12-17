@@ -189,7 +189,7 @@ export default function ActiveWorkoutPage() {
         }
       })
       .catch(() => {});
-  }, [draft?.profile_id, draftExerciseIdsKey]);
+  }, [draft?.profile_id, draft?.routine_id, draftExerciseIdsKey]);
 
   useEffect(() => {
     if (!draft?.profile_id) return;
@@ -1007,7 +1007,6 @@ export default function ActiveWorkoutPage() {
             const mode = getSetMetricsMode(ex.type);
             const img = ex.thumbnail_url;
             const ss = getSupersetStyle(ex.superset_id);
-            const exPr = prs[ex.exercise_template_id];
             const rowGridClass =
               mode === 'weight_reps'
                 ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.9fr)_72px]'
@@ -1524,6 +1523,8 @@ export default function ActiveWorkoutPage() {
                             <button
                               type="button"
                               onClick={(e) => toggleSetComplete(exIdx, setIdx, e.currentTarget)}
+                              aria-label={t('Seti tamamla')}
+                              aria-pressed={s.completed}
                               title={isPr ? t('Tamamlandı · Yeni Kişisel Rekor (PR)!') : undefined}
                               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors active:scale-95 ${
                                 s.completed

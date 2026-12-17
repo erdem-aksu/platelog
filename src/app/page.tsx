@@ -11,7 +11,6 @@ import {
   Play,
   Plus,
   Sun,
-  Trash2,
   X,
   Zap,
 } from 'lucide-react';

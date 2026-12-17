@@ -402,6 +402,7 @@ export function ExercisePickerModal({
                     key={ex.id}
                     type="button"
                     onClick={() => toggleItem(ex)}
+                    data-testid="exercise-option"
                     className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors ${
                       isSelected
                         ? 'border-accent bg-accent-soft'

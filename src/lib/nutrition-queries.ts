@@ -11,7 +11,6 @@ import {
   formatMonthYear,
   formatShortDate,
   getLocalDateKey,
-  normalizeNutritionGoals,
   normalizeServings,
   parseNutritionGoals,
   shiftDateKey,
@@ -1108,7 +1107,7 @@ export function addNutritionLog(input: {
   let foodName = input.food_name?.trim() || '';
   let brand = input.brand?.trim() || null;
   let servingLabel = input.serving_label?.trim() || '100 g';
-  let servingQty = Number(input.serving_qty) > 0 ? roundTo(Number(input.serving_qty), 2) : 1;
+  const servingQty = Number(input.serving_qty) > 0 ? roundTo(Number(input.serving_qty), 2) : 1;
   let grams = Number(input.grams) > 0 ? roundTo(Number(input.grams), 1) : 100;
   let calories = Math.max(0, Number(input.calories) || 0);
   let protein = Math.max(0, Number(input.protein_g) || 0);

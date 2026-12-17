@@ -13,8 +13,11 @@ let nextModalId = 1;
  */
 export function useModalBackClose(onClose: () => void, enabled = true) {
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const pendingRemovalRef = useRef<{ modalId: number; timer: number } | null>(null);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;

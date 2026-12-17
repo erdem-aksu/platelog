@@ -151,7 +151,9 @@ export function RestTimerBar({
   const { keyboardInset } = useVisibleViewport();
   const finishedRef = useRef(false);
   const onDismissRef = useRef(onDismiss);
-  onDismissRef.current = onDismiss;
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  });
 
   useEffect(() => {
     setPortalRoot(document.body);

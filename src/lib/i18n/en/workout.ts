@@ -17,6 +17,7 @@ export const workout: Dictionary = {
   'button::Plaka': 'Plates',
   'Sayaç': 'Timer',
   'Bitir': 'Finish',
+  'Seti tamamla': 'Complete set',
   'Hacim': 'Volume',
   'Setler': 'Sets',
   'Henüz hareket eklenmedi': 'No exercises added yet',

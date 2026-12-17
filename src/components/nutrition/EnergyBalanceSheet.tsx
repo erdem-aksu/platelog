@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Activity, Dumbbell, Flame, Plus, Trash2, Watch, X } from 'lucide-react';
+import { Activity, Dumbbell, Flame, Plus, Trash2, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { DAILY_MOVEMENT_LABELS } from '@/lib/nutrition';
 import { ViewportPortal } from '@/components/ViewportPortal';

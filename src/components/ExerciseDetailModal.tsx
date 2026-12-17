@@ -10,13 +10,11 @@ import {
   Dumbbell,
   Edit3,
   History,
-  ImagePlus,
   ListOrdered,
   Trash2,
   TrendingDown,
   TrendingUp,
   Trophy,
-  Video,
   X,
 } from 'lucide-react';
 import { useDialog } from '@/components/DialogProvider';

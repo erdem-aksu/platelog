@@ -121,6 +121,7 @@ function WorkoutDetailContent() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comparableId]);
 
   async function handleDelete() {
