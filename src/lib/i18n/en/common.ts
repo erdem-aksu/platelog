@@ -68,4 +68,13 @@ export const common: Dictionary = {
   'Hareketi küçült': 'Collapse exercise',
   'Notu gizle': 'Hide note',
   'Not ekle...': 'Add a note...',
+  'Su hatırlatması: Açık': 'Water reminder: On',
+  'Su hatırlatması: Kapalı': 'Water reminder: Off',
+  'Su molası. Birkaç yudum su iç.': 'Water break. Take a few sips.',
+  'Tamam': 'OK',
+  'Ses ve Titreşim': 'Sound & Vibration',
+  'Ses': 'Sound',
+  'Dinlenme bitiş sesi ve rekor sesi': 'Rest-over chime and record sound',
+  'Titreşim': 'Vibration',
+  'Set işaretleme, dinlenme bitişi ve su hatırlatması': 'Ticking a set, end of rest and water reminder',
 };

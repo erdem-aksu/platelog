@@ -1,5 +1,6 @@
 'use client';
 
+import { AlertPrefsSection } from '@/components/AlertPrefsSection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -461,6 +462,8 @@ export default function ProfilePage() {
           </button>
         </div>
       </section>
+
+      <AlertPrefsSection />
 
       {/* Language Selector Card */}
       <section className="rounded-2xl border border-line bg-card p-4 space-y-3">

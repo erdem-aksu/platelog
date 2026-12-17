@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Disc,
+  Droplets,
   Dumbbell,
   Flame,
   Link2,
@@ -52,6 +53,7 @@ import type { ActiveWorkoutDraft, ExercisePR, ExerciseTemplate, SetType, Workout
 import { apiFetch, withBasePath } from '@/lib/api-client';
 import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import { t } from '@/lib/i18n';
+import { vibrate } from '@/lib/alert-prefs';
 import { computeExerciseStatuses, summarizeCompletedSets } from '@/lib/workout-helpers';
 
 function uid() {
@@ -69,6 +71,8 @@ function isSetBeatingPr(weightStr: string, repsStr: string, pr?: ExercisePR): bo
   return weight > pr.max_weight + 0.01 || (e1rm > 0 && e1rm > pr.max_e1rm + 0.1);
 }
 
+const HYDRATION_INTERVAL_SEC = 15 * 60;
+const HYDRATION_KEY = 'platelog_hydration_reminder';
 const REST_OPTIONS = [0, 30, 45, 60, 75, 90, 120, 180];
 
 export default function ActiveWorkoutPage() {
@@ -85,6 +89,8 @@ export default function ActiveWorkoutPage() {
   const [detailExId, setDetailExId] = useState<string | null>(null);
   const [menuOpenIdx, setMenuOpenIdx] = useState<number | null>(null);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
+  const [hydrationOn, setHydrationOn] = useState(false);
+  const [dismissedCycle, setDismissedCycle] = useState(0);
   const [activeExKey, setActiveExKey] = useState<string | null>(null);
   const [notesOpenKeys, setNotesOpenKeys] = useState<Set<string>>(new Set());
   const [doneOpenKeys, setDoneOpenKeys] = useState<Set<string>>(new Set());
@@ -312,6 +318,22 @@ export default function ActiveWorkoutPage() {
     );
   }
 
+  const hydrationCycle = Math.floor(elapsedSec / HYDRATION_INTERVAL_SEC);
+  const showHydration = hydrationOn && hydrationCycle >= 1 && dismissedCycle !== hydrationCycle;
+
+  useEffect(() => {
+    setHydrationOn(window.localStorage.getItem(HYDRATION_KEY) === '1');
+  }, []);
+
+  useEffect(() => {
+    if (showHydration) vibrate(80);
+  }, [showHydration, hydrationCycle]);
+
+  function toggleHydration() {
+    window.localStorage.setItem(HYDRATION_KEY, hydrationOn ? '0' : '1');
+    setHydrationOn(!hydrationOn);
+  }
+
   function startRestTimer(seconds: number) {
     if (seconds <= 0) return;
     unlockTimerAudio();
@@ -500,13 +522,7 @@ export default function ActiveWorkoutPage() {
       if (!alreadyHasPrToday && isSetBeatingPr(nextWeight, nextReps, pr)) {
         playPrChime();
       }
-      try {
-        if (typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate(40);
-        }
-      } catch {
-        // ignore
-      }
+      vibrate(40);
       if (ex.rest_seconds > 0) {
         startRestTimer(ex.rest_seconds);
       }
@@ -943,6 +959,15 @@ export default function ActiveWorkoutPage() {
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           className="w-full bg-transparent text-lg font-extrabold text-fg outline-none"
         />
+        <button
+          type="button"
+          onClick={toggleHydration}
+          aria-pressed={hydrationOn}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-subtle px-2.5 py-1 text-[11px] font-semibold text-muted"
+        >
+          <Droplets className={`h-3.5 w-3.5 ${hydrationOn ? 'text-accent-text' : ''}`} />
+          {hydrationOn ? t('Su hatırlatması: Açık') : t('Su hatırlatması: Kapalı')}
+        </button>
       </div>
 
       <div className="space-y-4 p-4">
@@ -1507,6 +1532,29 @@ export default function ActiveWorkoutPage() {
           {t('Hareket Ekle')}
         </button>
       </div>
+
+      {showHydration && (
+        <div
+          className={`fixed inset-x-3 z-40 mx-auto max-w-lg ${
+            restEndsAt ? 'bottom-[calc(6.75rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]'
+          }`}
+          role="status"
+        >
+          <div className="flex items-center gap-3 rounded-2xl border border-accent/40 bg-card p-3 shadow-xl">
+            <Droplets className="h-5 w-5 shrink-0 text-accent-text" />
+            <p className="min-w-0 flex-1 text-xs font-semibold leading-snug text-fg">
+              {t('Su molası. Birkaç yudum su iç.')}
+            </p>
+            <button
+              type="button"
+              onClick={() => setDismissedCycle(hydrationCycle)}
+              className="shrink-0 rounded-lg bg-accent-soft px-3 py-1.5 text-xs font-extrabold text-accent-text"
+            >
+              {t('Tamam')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <RestTimerBar
         endsAt={restEndsAt}

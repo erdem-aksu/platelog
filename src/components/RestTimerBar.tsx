@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, Timer, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { readAlertPrefs, vibrate } from '@/lib/alert-prefs';
 import { formatDurationSeconds } from '@/lib/labels';
 import { useVisibleViewport } from '@/lib/use-visible-viewport';
 
@@ -51,6 +52,7 @@ export function unlockTimerAudio() {
 
 export function playTimerChime() {
   try {
+    if (!readAlertPrefs().sound) return;
     const ctx = getSharedAudioContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
@@ -96,6 +98,7 @@ export function playTimerChime() {
 
 export function playPrChime() {
   try {
+    if (!readAlertPrefs().sound) return;
     const ctx = getSharedAudioContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
@@ -169,13 +172,7 @@ export function RestTimerBar({
         if (!finishedRef.current) {
           finishedRef.current = true;
           playTimerChime();
-          try {
-            if (typeof navigator !== 'undefined' && navigator.vibrate) {
-              navigator.vibrate([220, 100, 220]);
-            }
-          } catch {
-            // ignore
-          }
+          vibrate([220, 100, 220]);
           try {
             if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
               new Notification(t('Dinlenme Bitti!'), {
