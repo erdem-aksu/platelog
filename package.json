@@ -6,6 +6,7 @@
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
     "build:pages": "node scripts/build-pages.mjs",
+    "preview:pages": "npm run build:pages && npx serve out -l 4173",
     "start": "next start -H 0.0.0.0 -p 3000",
     "test": "vitest run",
     "i18n": "node scripts/i18n.mjs"

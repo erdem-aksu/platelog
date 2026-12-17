@@ -111,6 +111,12 @@ npm run build:pages
 
 Çıktı `out/` klasörüne üretilir. Depodaki `.github/workflows/pages.yml` iş akışı `main` dalına her push işleminde otomatik olarak GitHub Pages'e yayınlar.
 
+Tarayıcı modunu bilgisayarında denemek için (derler ve `out/` klasörünü `npx serve` ile http://localhost:4173 adresinde sunar):
+
+```bash
+npm run preview:pages
+```
+
 ---
 
 ## Güvenlik & Kimlik Doğrulama

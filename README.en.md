@@ -114,6 +114,12 @@ npm run build:pages
 
 Output is generated in the `out/` folder. The `.github/workflows/pages.yml` workflow in this repo automatically publishes to GitHub Pages on every push to the `main` branch.
 
+To try browser mode locally (builds and serves `out/` with `npx serve` at http://localhost:4173):
+
+```bash
+npm run preview:pages
+```
+
 ---
 
 ## Security & Authentication
