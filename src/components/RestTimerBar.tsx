@@ -213,7 +213,7 @@ export function RestTimerBar({
       style={{ bottom: `calc(1rem + ${keyboardInset}px)` }}
     >
       <div
-        className={`overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-md transition-colors ${
+        className={`overflow-hidden rounded-2xl border shadow-2xl transition-colors ${
           isFinished
             ? 'border-emerald-500/60 bg-emerald-500/20'
             : 'border-strong bg-card/95'
@@ -221,10 +221,10 @@ export function RestTimerBar({
       >
         <div className="h-1 w-full bg-subtle">
           <div
-            className={`h-full transition-all duration-300 ${
+            className={`h-full w-full origin-left transition-transform duration-300 ${
               isFinished ? 'bg-emerald-500' : 'bg-accent'
             }`}
-            style={{ width: `${isFinished ? 100 : progress}%` }}
+            style={{ transform: `scaleX(${isFinished ? 1 : progress / 100})` }}
           />
         </div>
         <div className="flex items-center justify-between gap-2 px-4 py-3">
