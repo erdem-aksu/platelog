@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyWorkingWeight,
   computeExerciseStatuses,
+  progressionHintsForRoutine,
+  workingWeightReached,
   summarizeCompletedSets,
   type DraftExercise,
   type DraftSet,
 } from '../../src/lib/workout-helpers';
+import type { AuditItem } from '../../src/lib/types';
 
 let keySeq = 0;
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({
@@ -124,5 +128,53 @@ describe('summarizeCompletedSets', () => {
 
   it('falls back to the set count when values are empty', () => {
     expect(summarizeCompletedSets([set({ completed: true })], 'weight_reps')).toBe('1 set');
+  });
+});
+
+describe('progression hints', () => {
+  const audit = (patch: Partial<AuditItem>): AuditItem => ({
+    routine_id: 'push',
+    routine_title: 'Salı',
+    workout_date: '2026-12-08',
+    prev_workout_date: null,
+    exercise_template_id: 'bench',
+    exercise_title: 'Bench Press',
+    tag: 'KİLO ARTIR',
+    workout_max_weight: 40,
+    routine_max_weight: 40,
+    prev_max_weight: 40,
+    workout_summary: '',
+    routine_summary: '',
+    note: null,
+    recommended_weight_kg: 42.5,
+    ...patch,
+  });
+
+  it('keeps only add-weight suggestions for the routine being trained', () => {
+    const hints = progressionHintsForRoutine(
+      [
+        audit({}),
+        audit({ exercise_template_id: 'fly', tag: 'HEDEF' }),
+        audit({ exercise_template_id: 'row', routine_id: 'pull' }),
+        audit({ exercise_template_id: 'press', recommended_weight_kg: 40 }),
+      ],
+      'push'
+    );
+    expect(Object.keys(hints)).toEqual(['bench']);
+  });
+
+  it('applies the weight to open working sets only', () => {
+    const sets = [
+      set({ type: 'warmup', weight_kg: '21' }),
+      set({ weight_kg: '40', completed: true }),
+      set({ weight_kg: '40' }),
+      set({ type: 'dropset', weight_kg: '30' }),
+    ];
+    expect(applyWorkingWeight(sets, 42.5).map((s) => s.weight_kg)).toEqual(['21', '40', '42.5', '42.5']);
+  });
+
+  it('knows when the suggested weight is already in place', () => {
+    expect(workingWeightReached([set({ type: 'warmup', weight_kg: '21' }), set({ weight_kg: '42.5' })], 42.5)).toBe(true);
+    expect(workingWeightReached([set({ weight_kg: '42.5' }), set({ weight_kg: '40' })], 42.5)).toBe(false);
   });
 });

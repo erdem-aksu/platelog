@@ -19,6 +19,7 @@ import {
   SkipForward,
   Timer,
   Trash2,
+  TrendingUp,
   Trophy,
   X,
 } from 'lucide-react';
@@ -49,12 +50,18 @@ import {
   getWorkingSetNumbers,
   safeUuid,
 } from '@/lib/labels';
-import type { ActiveWorkoutDraft, ExercisePR, ExerciseTemplate, SetType, WorkoutSet } from '@/lib/types';
+import type { ActiveWorkoutDraft, AuditItem, ExercisePR, ExerciseTemplate, SetType, WorkoutSet } from '@/lib/types';
 import { apiFetch, withBasePath } from '@/lib/api-client';
 import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import { t } from '@/lib/i18n';
 import { vibrate } from '@/lib/alert-prefs';
-import { computeExerciseStatuses, summarizeCompletedSets } from '@/lib/workout-helpers';
+import {
+  applyWorkingWeight,
+  computeExerciseStatuses,
+  progressionHintsForRoutine,
+  summarizeCompletedSets,
+  workingWeightReached,
+} from '@/lib/workout-helpers';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -91,6 +98,7 @@ export default function ActiveWorkoutPage() {
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [hydrationOn, setHydrationOn] = useState(false);
   const [dismissedCycle, setDismissedCycle] = useState(0);
+  const [progressionHints, setProgressionHints] = useState<Record<string, AuditItem>>({});
   const [activeExKey, setActiveExKey] = useState<string | null>(null);
   const [notesOpenKeys, setNotesOpenKeys] = useState<Set<string>>(new Set());
   const [doneOpenKeys, setDoneOpenKeys] = useState<Set<string>>(new Set());
@@ -186,6 +194,15 @@ export default function ActiveWorkoutPage() {
       })
       .catch(() => {});
   }, [draft?.profile_id]);
+
+  useEffect(() => {
+    if (!draft?.profile_id || !draft.routine_id) return;
+    const routineId = draft.routine_id;
+    apiFetch(`/api/audit?profileId=${encodeURIComponent(draft.profile_id)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setProgressionHints(progressionHintsForRoutine(data?.items ?? [], routineId)))
+      .catch(() => {});
+  }, [draft?.profile_id, draft?.routine_id]);
 
   const estimatedCalories = useMemo(() => {
     if (!draft) return 0;
@@ -992,6 +1009,8 @@ export default function ActiveWorkoutPage() {
                   ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,0.95fr)_minmax(0,1.1fr)_72px]'
                   : 'grid-cols-[36px_minmax(0,1fr)_minmax(0,2fr)_72px]';
             const status = exerciseStatuses[exIdx];
+            const progression = draft.routine_id ? progressionHints[ex.exercise_template_id] : undefined;
+            const suggestedKg = progression?.recommended_weight_kg;
             const doneCount = ex.sets.filter((st) => st.completed).length;
             const notesOpen = notesOpenKeys.has(ex.draft_key);
             const doneOpen = doneOpenKeys.has(ex.draft_key);
@@ -1184,6 +1203,40 @@ export default function ActiveWorkoutPage() {
                       className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-2.5 py-1.5 text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> {t('Sil')}
+                    </button>
+                  </div>
+                )}
+
+                {status !== 'done' && suggestedKg && !workingWeightReached(ex.sets, suggestedKg) && (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                    <TrendingUp className="h-4 w-4 shrink-0 text-emerald-500" />
+                    <div className="min-w-0 flex-1 text-xs leading-snug">
+                      <div className="font-semibold text-fg">
+                        {t('Bugün {kg} kg dene', { kg: suggestedKg })}
+                        <span className="font-normal text-muted"> {t('(geçen sefer {kg} kg)', { kg: progression.workout_max_weight })}</span>
+                      </div>
+                      <div className="text-[11px] text-muted">
+                        {t('Tüm setlerde tekrar tavanına ulaştın')}
+                        {progression.recommended_plate_hint ? ` · ${progression.recommended_plate_hint}` : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                exercises: prev.exercises.map((e) =>
+                                  e.draft_key === ex.draft_key ? { ...e, sets: applyWorkingWeight(e.sets, suggestedKg) } : e
+                                ),
+                              }
+                            : prev
+                        )
+                      }
+                      className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white active:scale-95"
+                    >
+                      {t('Uygula')}
                     </button>
                   </div>
                 )}

@@ -77,4 +77,13 @@ export const common: Dictionary = {
   'Dinlenme bitiş sesi ve rekor sesi': 'Rest-over chime and record sound',
   'Titreşim': 'Vibration',
   'Set işaretleme, dinlenme bitişi ve su hatırlatması': 'Ticking a set, end of rest and water reminder',
+  'Bugün {kg} kg dene': 'Try {kg} kg today',
+  '(geçen sefer {kg} kg)': '(last time {kg} kg)',
+  'Tüm setlerde tekrar tavanına ulaştın': 'You hit the top of the rep range on every set',
+  'Uygula': 'Apply',
+  '{title}: rutin {kg} kg olarak güncellendi.': '{title}: routine updated to {kg} kg.',
+  'Sonraki antrenman için kilo artırma önerisi': 'Add weight next workout',
+  'Tüm setlerde tekrar tavanına ulaştın, bir adım artış öneriliyor.': 'You hit the top of the rep range on every set, so one step up is suggested.',
+  'Uygulandı': 'Applied',
+  'Rutine Uygula': 'Apply to routine',
 };

@@ -16,6 +16,7 @@ import {
   Weight,
   X,
 } from 'lucide-react';
+import { ProgressionSuggestions } from '@/components/ProgressionSuggestions';
 import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
 import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
@@ -246,6 +247,13 @@ function WorkoutDetailContent() {
       </header>
 
       <div className="space-y-4 p-4">
+        {workout.routine_id && (
+          <ProgressionSuggestions
+            profileId={workout.profile_id}
+            routineId={workout.routine_id}
+            workoutDate={workout.start_time.slice(0, 10)}
+          />
+        )}
         <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
           <div>
             <h2 className="text-lg font-extrabold text-fg">{workout.title}</h2>
