@@ -25,12 +25,10 @@ export function progressionHintsForRoutine(items: AuditItem[], routineId: string
 
 const isWorkingSet = (s: DraftSet) => s.type !== 'warmup';
 
-/** Sets today's open working sets to the suggested weight; warm-ups and finished sets stay as they are. */
 export function applyWorkingWeight(sets: DraftSet[], weightKg: number): DraftSet[] {
   return sets.map((s) => (isWorkingSet(s) && !s.completed ? { ...s, weight_kg: String(weightKg) } : s));
 }
 
-/** True once every working set already carries at least the suggested weight. */
 export function workingWeightReached(sets: DraftSet[], weightKg: number): boolean {
   const working = sets.filter(isWorkingSet);
   return working.length > 0 && working.every((s) => (toNumOrNull(s.weight_kg) ?? 0) >= weightKg - 0.01);

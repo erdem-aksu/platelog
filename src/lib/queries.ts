@@ -2610,7 +2610,6 @@ export function importBackupData(payload: {
           title,
           typeof r.notes === 'string' ? r.notes : null,
           Number.isFinite(Number(r.sort_order)) ? Number(r.sort_order) : 0,
-          // Backups from before the weekdays field get the same title-based fill-in as the migration.
           JSON.stringify(Array.isArray(r.weekdays) ? normalizeWeekdays(r.weekdays) : weekdaysFromTitle(title)),
           typeof r.created_at === 'string' && r.created_at ? r.created_at : now,
           typeof r.updated_at === 'string' && r.updated_at ? r.updated_at : now

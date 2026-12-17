@@ -16,7 +16,6 @@ export interface ConfirmOptions {
 }
 
 export interface ToastOptions {
-  /** A button on the toast, e.g. "Undo"; tapping it runs onAction and closes the toast. */
   actionLabel?: string;
   onAction?: () => void;
 }

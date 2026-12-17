@@ -7,7 +7,6 @@ import { t } from '@/lib/i18n';
 export function AlertPrefsSection() {
   const [prefs, setPrefs] = useState<AlertPrefs>({ sound: true, vibration: true });
 
-  // localStorage only exists on the client, so read it after hydration.
   useEffect(() => {
     setPrefs(readAlertPrefs());
   }, []);

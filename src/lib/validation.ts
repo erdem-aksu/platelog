@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { t } from './i18n';
 
-/** Validation failure that is returned to the client as a 400. */
 export class ValidationError extends Error {
   readonly status = 400;
   constructor(message: string) {
@@ -100,7 +99,6 @@ export const updateRoutineSchema = z.object({
   exercises: z.array(routineExerciseSchema).optional(),
 });
 
-/** Turns a Zod error into a single readable line (first issue only). */
 export function formatZodError(error: z.ZodError): string {
   const issue = error.issues[0];
   if (!issue) return t('Geçersiz istek gövdesi.');
@@ -108,14 +106,12 @@ export function formatZodError(error: z.ZodError): string {
   return t('Geçersiz alan ({where}): {message}', { where, message: issue.message });
 }
 
-/** Validates an already parsed body; throws ValidationError on failure. */
 export function assertValid<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
   const result = schema.safeParse(raw);
   if (!result.success) throw new ValidationError(formatZodError(result.error));
   return result.data;
 }
 
-/** Reads the request body as JSON and validates it; throws ValidationError on failure. */
 export async function parseJsonBody<S extends z.ZodType>(req: Request, schema: S): Promise<z.output<S>> {
   let raw: unknown;
   try {

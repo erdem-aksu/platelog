@@ -11,7 +11,6 @@ export interface HistoryWeek {
   volumeKg: number;
 }
 
-/** Local midnight of the Monday of the week containing `d`. */
 export function localMonday(d: Date): Date {
   const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
@@ -29,7 +28,6 @@ function addDays(d: Date, days: number): Date {
   return out;
 }
 
-/** "This week", "Last week", else a date range; the year is shown when it is not the current one. */
 export function weekLabel(monday: Date, now: Date = new Date()): string {
   const key = dateKey(monday);
   if (key === dateKey(localMonday(now))) return t('Bu hafta');

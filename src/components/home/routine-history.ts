@@ -9,7 +9,6 @@ export interface RoutineHistoryInfo {
 const MIN_PLAUSIBLE_MINUTES = 5;
 const MAX_PLAUSIBLE_MINUTES = 240;
 
-/** Last session and typical duration (median of the latest three) per routine, from recent workouts (newest first). */
 export function summarizeRoutineHistory(workouts: Pick<Workout, 'routine_id' | 'start_time' | 'end_time'>[]) {
   const durations = new Map<string, number[]>();
   const result = new Map<string, RoutineHistoryInfo>();
@@ -34,7 +33,6 @@ export function summarizeRoutineHistory(workouts: Pick<Workout, 'routine_id' | '
   return result;
 }
 
-/** True when the session started on the local calendar day of `now`. */
 export function isSessionToday(iso: string, now = new Date()): boolean {
   const date = new Date(iso);
   return !Number.isNaN(date.getTime()) && localDayNumber(date) === localDayNumber(now);

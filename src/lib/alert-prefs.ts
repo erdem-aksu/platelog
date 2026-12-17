@@ -1,4 +1,3 @@
-/** Sound and vibration switches for workout alerts. Stored per device, like the language. */
 export interface AlertPrefs {
   sound: boolean;
   vibration: boolean;

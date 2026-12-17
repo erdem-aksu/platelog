@@ -7,10 +7,6 @@ import { apiFetch } from '@/lib/api-client';
 import { msg, t } from '@/lib/i18n';
 import type { AuditItem } from '@/lib/types';
 
-/**
- * "Add weight next time" suggestions for a routine's latest session, shown on that session's detail page
- * (where the app lands after finishing a workout). Applying writes the weight into the routine.
- */
 export function ProgressionSuggestions({
   profileId,
   routineId,

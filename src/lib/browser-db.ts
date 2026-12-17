@@ -144,7 +144,6 @@ async function idbPutState(state: BrowserDbState): Promise<void> {
   }
 }
 
-/** Fills in the weekdays of routines stored or backed up before the field existed. */
 function withWeekdays(routine: Routine): Routine {
   return {
     ...routine,

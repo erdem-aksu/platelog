@@ -55,4 +55,4 @@ This document summarizes the architecture, the dual data layer (self-hosted SQLi
 3. Instead of dynamic path parameters, use query parameters that are compatible with static export (`/history/detail?id=...`, `/routines/edit?id=...`).
 4. Write every user-facing string as `t('Turkish text')` (`src/lib/i18n`; the Turkish text is the key) and add its English translation under `src/lib/i18n/en/`. Do not call `t()` at module level. Text kept in a constant and translated later with `t(variable)` must be marked with `msg('...')` where it is defined. Run `npm run i18n` to add empty entries for new keys and fill in the English text. Use `localeTag()` for date/number formatting and `withLocale(...)` for language handling in new API routes.
 5. For PWA asset paths, keep using `withBasePath(...)` or relative `./` paths.
-6. Write code comments in English.
+6. Write code comments in English, and only when they explain something the code does not already show.

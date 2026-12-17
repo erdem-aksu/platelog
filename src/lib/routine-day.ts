@@ -11,7 +11,6 @@ export const WEEKDAY_NAMES = [
   msg('Cumartesi'),
 ];
 
-/** Chip order and labels for pickers, Monday first. */
 export const WEEKDAY_CHIPS: Array<{ day: number; label: string }> = [
   { day: 1, label: msg('Pzt') },
   { day: 2, label: msg('Sal') },

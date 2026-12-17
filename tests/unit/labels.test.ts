@@ -67,7 +67,6 @@ describe('getPreviousSetDelta', () => {
 
   it('reports up when the entered set beats the previous e1RM', () => {
     expect(getPreviousSetDelta({ ...base, currentWeightKg: 40, currentReps: 13 })).toBe('up');
-    // Heavier but fewer reps can still be progress by e1RM (42.5x10 > 40x12).
     expect(getPreviousSetDelta({ ...base, currentWeightKg: 42.5, currentReps: 10 })).toBe('up');
   });
 

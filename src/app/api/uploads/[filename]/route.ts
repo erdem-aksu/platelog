@@ -18,7 +18,6 @@ const MIME_BY_EXT: Record<string, string> = {
   '.webm': 'video/webm',
 };
 
-/** Streams a file (optionally an inclusive byte range) without loading it into memory. */
 function streamFile(fullPath: string, start?: number, end?: number): ReadableStream<Uint8Array> {
   const nodeStream = fs.createReadStream(fullPath, start === undefined ? undefined : { start, end });
   return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
