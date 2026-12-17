@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { muscleLabel } from '@/lib/labels';
+import { t } from '@/lib/i18n';
 
 export type SvgHeatmapPalette = 'sky' | 'heat' | 'emerald';
 
@@ -276,7 +277,7 @@ function BodySilhouetteSvg({
         viewBox="0 0 220 440"
         className="w-36 sm:w-40 h-auto select-none text-fg"
         role="img"
-        aria-label={side === 'front' ? 'Ön vücut kas haritası' : 'Arka vücut kas haritası'}
+        aria-label={side === 'front' ? t('Ön vücut kas haritası') : t('Arka vücut kas haritası')}
       >
         {/* Base body silhouette */}
         <g
@@ -339,7 +340,7 @@ function BodySilhouetteSvg({
         })}
       </svg>
       <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-        {side === 'front' ? 'Ön' : 'Arka'}
+        {side === 'front' ? t('gorunum::Ön') : t('gorunum::Arka')}
       </span>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { I18nProvider } from '@/components/I18nProvider';
 import { ProfileProvider } from '@/components/ProfileProvider';
 import { DialogProvider } from '@/components/DialogProvider';
 import { BottomNav } from '@/components/BottomNav';
@@ -34,6 +35,23 @@ export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
 };
 
+// If English is selected, hide the Turkish HTML until the client applies the translation.
+const localeInitScript = `
+  try {
+    var l = localStorage.getItem('platelog_locale');
+    if (l !== 'tr' && l !== 'en') {
+      var n = (navigator.languages && navigator.languages[0]) || navigator.language || 'tr';
+      l = /^tr\\b/i.test(n) ? 'tr' : 'en';
+    }
+    var d = document.documentElement;
+    d.lang = l;
+    if (l !== 'tr') {
+      d.dataset.i18nPending = '1';
+      setTimeout(function () { delete d.dataset.i18nPending; }, 3000);
+    }
+  } catch (e) {}
+`;
+
 const themeInitScript = `
   try {
     var t = localStorage.getItem('platelog_theme');
@@ -67,19 +85,22 @@ export default function RootLayout({
         <link rel="manifest" href={withBasePath('/manifest.json')} crossOrigin="use-credentials" />
         <meta name="theme-color" content="#f4f6fa" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: localeInitScript }} />
         <title>PlateLog — Antrenman & Beslenme Takip</title>
       </head>
       <body className="min-h-screen bg-app text-fg antialiased transition-colors duration-150">
-        <DialogProvider>
-          <ProfileProvider>
-            <ServiceWorkerRegistrar />
-            <div className="mx-auto min-h-screen max-w-lg pb-24">
-              <BrowserModeBanner />
-              {children}
-            </div>
-            <BottomNav />
-          </ProfileProvider>
-        </DialogProvider>
+        <I18nProvider>
+          <DialogProvider>
+            <ProfileProvider>
+              <ServiceWorkerRegistrar />
+              <div className="mx-auto min-h-screen max-w-lg pb-24">
+                <BrowserModeBanner />
+                {children}
+              </div>
+              <BottomNav />
+            </ProfileProvider>
+          </DialogProvider>
+        </I18nProvider>
       </body>
     </html>
   );

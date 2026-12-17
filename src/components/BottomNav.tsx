@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Dumbbell, History, Library, User, Utensils } from 'lucide-react';
+import { msg, t } from '@/lib/i18n';
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Antrenman', icon: Dumbbell },
-  { href: '/nutrition', label: 'Beslenme', icon: Utensils },
-  { href: '/history', label: 'Geçmiş', icon: History },
-  { href: '/exercises', label: 'Hareketler', icon: Library },
-  { href: '/profile', label: 'Profil', icon: User },
+  { href: '/', label: msg('Antrenman'), icon: Dumbbell },
+  { href: '/nutrition', label: msg('Beslenme'), icon: Utensils },
+  { href: '/history', label: msg('Geçmiş'), icon: History },
+  { href: '/exercises', label: msg('Hareketler'), icon: Library },
+  { href: '/profile', label: msg('Profil'), icon: User },
 ];
 
 export function BottomNav() {
@@ -38,7 +39,7 @@ export function BottomNav() {
               }`}
             >
               <Icon className="h-[19px] w-[19px]" strokeWidth={isActive ? 2.4 : 1.9} />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.label)}</span>
             </Link>
           );
         })}

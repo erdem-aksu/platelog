@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { deleteProfile, updateProfile } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function PATCH(
+async function handlePATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -25,7 +27,7 @@ export async function PATCH(
           : undefined,
     });
     if (!profile) {
-      return NextResponse.json({ error: 'Profil bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Profil bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ profile });
   } catch (err) {
@@ -33,7 +35,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -41,10 +43,13 @@ export async function DELETE(
     const { id } = await context.params;
     const deleted = deleteProfile(id);
     if (!deleted) {
-      return NextResponse.json({ error: 'Profil bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Profil bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
     return errorResponse(err, 400);
   }
 }
+
+export const PATCH = withLocale(handlePATCH);
+export const DELETE = withLocale(handleDELETE);

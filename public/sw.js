@@ -71,7 +71,8 @@ self.addEventListener('fetch', (event) => {
           const fallback = await caches.match(rootUrl);
           if (fallback) return fallback;
         }
-        return new Response('Çevrimdışı', {
+        const offlineText = /^tr\b/i.test(self.navigator.language || 'tr') ? 'Çevrimdışı' : 'Offline';
+        return new Response(offlineText, {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });

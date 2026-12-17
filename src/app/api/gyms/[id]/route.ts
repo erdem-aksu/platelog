@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { deleteGym, updateGym } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function PATCH(
+async function handlePATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -18,7 +20,7 @@ export async function PATCH(
         typeof body?.fixed_dumbbells === 'boolean' ? body.fixed_dumbbells : undefined,
     });
     if (!gym) {
-      return NextResponse.json({ error: 'Salon bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Salon bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ gym });
   } catch (err) {
@@ -26,7 +28,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -34,10 +36,13 @@ export async function DELETE(
     const { id } = await context.params;
     const deleted = deleteGym(id);
     if (!deleted) {
-      return NextResponse.json({ error: 'Salon bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Salon bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });
   }
 }
+
+export const PATCH = withLocale(handlePATCH);
+export const DELETE = withLocale(handleDELETE);

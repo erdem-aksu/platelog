@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createRoutine, listRoutines } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const url = new URL(req.url);
     const profileId = url.searchParams.get('profileId') || undefined;
@@ -13,11 +15,11 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     if (!body?.profile_id || !body?.title) {
-      return NextResponse.json({ error: 'profile_id ve title zorunludur.' }, { status: 400 });
+      return NextResponse.json({ error: t('profile_id ve title zorunludur.') }, { status: 400 });
     }
     const routine = createRoutine({
       profile_id: body.profile_id,
@@ -30,3 +32,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

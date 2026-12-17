@@ -2,14 +2,14 @@ import crypto from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
- * İsteğe bağlı uygulama içi HTTP Basic Auth.
- * PLATELOG_BASIC_AUTH_USER ve PLATELOG_BASIC_AUTH_PASSWORD tanımlıysa tüm
- * istekler (sayfalar + /api/*) kimlik doğrulaması ister. Tanımlı değilse
- * hiçbir şey yapmaz (reverse proxy Basic Auth kullananlar için).
+ * Optional in-app HTTP Basic Auth.
+ * If PLATELOG_BASIC_AUTH_USER and PLATELOG_BASIC_AUTH_PASSWORD are set, every
+ * request (pages + /api/*) requires authentication. Otherwise it does nothing
+ * (for those using Basic Auth on a reverse proxy).
  *
- * OAuth etkinse OAuth/MCP uçları bu korumadan muaftır; /authorize erişimi
- * reverse proxy/WAF üzerinden sınırlandırılmalıdır. OAuth kapalıyken, MCP
- * ancak PLATELOG_MCP_TOKEN tanımlıysa bu korumadan muaftır.
+ * When OAuth is enabled, the OAuth/MCP endpoints are exempt from this protection;
+ * access to /authorize should be restricted at the reverse proxy/WAF. When OAuth
+ * is disabled, MCP is exempt only if PLATELOG_MCP_TOKEN is set.
  */
 function digest(value: string): Buffer {
   return crypto.createHash('sha256').update(value, 'utf8').digest();
@@ -57,7 +57,7 @@ export function proxy(req: NextRequest) {
         if (okUser && okPass) return NextResponse.next();
       }
     } catch {
-      // geçersiz header -> 401
+      // invalid header -> 401
     }
   }
 

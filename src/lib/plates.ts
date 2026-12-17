@@ -5,6 +5,8 @@ import type {
   PlateInventoryItem,
   StationPreset,
 } from './types';
+import { t } from './i18n';
+import { displayName } from './labels';
 
 export function resolvePlateBore(item: { weight_kg: number; bore?: unknown }): PlateBoreType {
   if (item.bore === 'wide' || item.bore === 'narrow') {
@@ -364,13 +366,17 @@ export function parseStationPresets(raw: unknown): StationPreset[] {
 export function formatBarOptionLabel(bar: BarInventoryItem, verbose = false): string {
   const wStr = fmtKgNum(bar.bar_weight_kg);
   if (!verbose) {
-    return `${bar.name} (${wStr} kg)`;
+    return `${displayName(bar.name)} (${wStr} kg)`;
   }
   if (bar.single_sided) {
-    const cap = bar.max_load_kg ? `, maks ${fmtKgNum(bar.max_load_kg)} kg` : '';
-    return `${bar.name} (Tek Taraf${cap})`;
+    return bar.max_load_kg
+      ? t('{name} (Tek Taraf, maks {kg} kg)', {
+          name: displayName(bar.name),
+          kg: fmtKgNum(bar.max_load_kg),
+        })
+      : t('{name} (Tek Taraf)', { name: displayName(bar.name) });
   }
-  return `${bar.name} (${wStr} kg)`;
+  return `${displayName(bar.name)} (${wStr} kg)`;
 }
 
 export function getBarOption(
@@ -494,15 +500,21 @@ export function inferBarId(
   bars: BarInventoryItem[] = DEFAULT_BAR_INVENTORY
 ): string {
   const list = bars.length > 0 ? bars : DEFAULT_BAR_INVENTORY;
-  const pick = (candidateId: string, matcher?: (b: BarInventoryItem) => boolean): string => {
+  // Matchers are tried in order (Turkish name first, then English).
+  const pick = (
+    candidateId: string,
+    ...matchers: Array<(b: BarInventoryItem) => boolean>
+  ): string => {
     const exact = list.find((b) => b.id === candidateId);
     if (exact) return exact.id;
-    if (matcher) {
+    for (const matcher of matchers) {
       const found = list.find(matcher);
       if (found) return found.id;
     }
     return list[0].id;
   };
+  const nameHas = (part: string) => (b: BarInventoryItem) =>
+    b.name.toLocaleLowerCase('tr-TR').includes(part);
 
   const hay = `${input.title || ''} ${input.notes || ''}`.toLocaleLowerCase('tr-TR');
   const eq = (input.equipment || '').toLowerCase();
@@ -512,27 +524,27 @@ export function inferBarId(
     return pick('leg_pin', (b) => Boolean(b.single_sided));
   }
   if (hay.includes('z-bar') || hay.includes('ez bar') || hay.includes('ez-bar')) {
-    return pick('zbar', (b) => b.name.toLocaleLowerCase('tr-TR').includes('z-bar'));
+    return pick('zbar', nameHas('z-bar'));
   }
-  if (hay.includes('ince bar') || hay.includes('ince dambıl')) {
+  if (hay.includes('ince bar') || hay.includes('ince dambıl') || /\bthin (bar|dumbbell)/.test(hay)) {
     return pick('thin_db', (b) => b.bore === 'narrow');
   }
-  if (hay.includes('kalın dambıl') || hay.includes('kalın bar')) {
-    return pick('thick_db', (b) => b.name.toLocaleLowerCase('tr-TR').includes('kalın'));
+  if (hay.includes('kalın dambıl') || hay.includes('kalın bar') || /\bthick (bar|dumbbell)/.test(hay)) {
+    return pick('thick_db', nameHas('kalın'), nameHas('thick'));
   }
   if (eq === 'dumbbell' || hay.includes('dambıl') || hay.includes('dumbbell')) {
     if (w > 0 && w <= 6.5) {
       return pick('thin_db', (b) => b.bore === 'narrow');
     }
-    return pick('dumbbell', (b) => b.name.toLocaleLowerCase('tr-TR').includes('dambıl'));
+    return pick('dumbbell', nameHas('dambıl'), nameHas('dumbbell'));
   }
   if (eq === 'barbell' || hay.includes('barbell') || hay.includes('halter')) {
-    return pick('barbell', (b) => b.name.toLocaleLowerCase('tr-TR').includes('barbell'));
+    return pick('barbell', nameHas('barbell'));
   }
   if (w > 0 && w <= 15 && eq !== 'barbell') {
     return w <= 6.5
       ? pick('thin_db', (b) => b.bore === 'narrow')
-      : pick('dumbbell', (b) => b.name.toLocaleLowerCase('tr-TR').includes('dambıl'));
+      : pick('dumbbell', nameHas('dambıl'), nameHas('dumbbell'));
   }
   return pick('barbell');
 }
@@ -861,8 +873,12 @@ export function calculateBarLoad(input: {
   let finalResult: PlateCalculationResult = fullOptimal;
   let stationHint: StationHint | null = null;
   let requiresOtherStations = false;
-  const sideLabel = bar.single_sided ? 'pime' : bar.supports_pair ? 'her uca' : 'her yana';
-  const sideShort = bar.single_sided ? 'pim' : bar.supports_pair ? 'uç' : 'yan';
+  const sideLabel = t(
+    bar.single_sided ? 'side::pime' : bar.supports_pair ? 'side::her uca' : 'side::her yana'
+  );
+  const sideShort = t(
+    bar.single_sided ? 'side_short::pim' : bar.supports_pair ? 'side_short::uç' : 'side_short::yan'
+  );
 
   if (matchedStation) {
     const delta = computeStationDeltaPlates({
@@ -886,8 +902,11 @@ export function calculateBarLoad(input: {
 
       if (delta.edits === 0 && Math.abs(matchedStationWeight - input.targetWeight) < 0.01) {
         stationHint = {
-          badge: `Sabit ${fmtKgNum(matchedStationWeight)} kg`,
-          detail: `Hazır istasyon: ${matchedStation.name} (${fmtKgNum(matchedStationWeight)} kg — değişiklik gerekmez).`,
+          badge: t('Sabit {kg} kg', { kg: fmtKgNum(matchedStationWeight) }),
+          detail: t('Hazır istasyon: {station} ({kg} kg — değişiklik gerekmez).', {
+            station: displayName(matchedStation.name),
+            kg: fmtKgNum(matchedStationWeight),
+          }),
           tone: 'ready',
         };
       } else if (delta.platesToRemove.length > 0 || delta.platesToAdd.length > 0) {
@@ -896,19 +915,35 @@ export function calculateBarLoad(input: {
         if (delta.platesToRemove.length > 0 && delta.platesToAdd.length === 0) {
           stationHint = {
             badge: `${fmtKgNum(matchedStationWeight)} − ${remStr}/${sideShort}`,
-            detail: `${matchedStation.name} (${fmtKgNum(matchedStationWeight)} kg) üzerinden ${sideLabel} ${remStr} kg çıkar.`,
+            detail: t('{station} ({kg} kg) üzerinden {side} {remove} kg çıkar.', {
+              station: displayName(matchedStation.name),
+              kg: fmtKgNum(matchedStationWeight),
+              side: sideLabel,
+              remove: remStr,
+            }),
             tone: 'delta',
           };
         } else if (delta.platesToAdd.length > 0 && delta.platesToRemove.length === 0) {
           stationHint = {
-            badge: `${fmtKgNum(matchedStationWeight)} + ${addStr} boşta`,
-            detail: `${matchedStation.name} (${fmtKgNum(matchedStationWeight)} kg) üzerine boştaki ${addStr} kg (${sideLabel}) ekle.`,
+            badge: t('{kg} + {add} boşta', { kg: fmtKgNum(matchedStationWeight), add: addStr }),
+            detail: t('{station} ({kg} kg) üzerine boştaki {add} kg ({side}) ekle.', {
+              station: displayName(matchedStation.name),
+              kg: fmtKgNum(matchedStationWeight),
+              side: sideLabel,
+              add: addStr,
+            }),
             tone: 'delta',
           };
         } else {
           stationHint = {
             badge: `−${remStr} / +${addStr}`,
-            detail: `${matchedStation.name} (${fmtKgNum(matchedStationWeight)} kg): ${sideLabel} ${remStr} kg çıkar, boştaki ${addStr} kg ekle.`,
+            detail: t('{station} ({kg} kg): {side} {remove} kg çıkar, boştaki {add} kg ekle.', {
+              station: displayName(matchedStation.name),
+              kg: fmtKgNum(matchedStationWeight),
+              side: sideLabel,
+              remove: remStr,
+              add: addStr,
+            }),
             tone: 'delta',
           };
         }
@@ -916,8 +951,11 @@ export function calculateBarLoad(input: {
     } else {
       requiresOtherStations = true;
       stationHint = {
-        badge: 'Diğer istasyondan',
-        detail: `${matchedStation.name} ve boştaki plakalar bu ağırlığa yetmediği için diğer istasyonlardan plaka aktarımı gerekir.`,
+        badge: t('Diğer istasyondan'),
+        detail: t(
+          '{station} ve boştaki plakalar bu ağırlığa yetmediği için diğer istasyonlardan plaka aktarımı gerekir.',
+          { station: displayName(matchedStation.name) }
+        ),
         tone: 'borrow',
       };
     }
@@ -930,15 +968,15 @@ export function calculateBarLoad(input: {
         maxPerSide: fullOptimal.maxPerSide,
       };
       stationHint = {
-        badge: 'Boştaki plakalar',
-        detail: 'Diğer istasyonlara dokunmadan yalnızca boştaki plakalarla kurulabilir.',
+        badge: t('Boştaki plakalar'),
+        detail: t('Diğer istasyonlara dokunmadan yalnızca boştaki plakalarla kurulabilir.'),
         tone: 'ready',
       };
     } else {
       requiresOtherStations = true;
       stationHint = {
-        badge: 'Diğer istasyondan',
-        detail: 'Boştaki plakalar yetmediği için sabit istasyonlardan plaka aktarımı gerekir.',
+        badge: t('Diğer istasyondan'),
+        detail: t('Boştaki plakalar yetmediği için sabit istasyonlardan plaka aktarımı gerekir.'),
         tone: 'borrow',
       };
     }
@@ -1050,8 +1088,13 @@ export function recommendNextWeight(input: {
   if (reachableTotals.length === 0) {
     const capReason =
       maxLoad !== undefined && input.currentWeight >= bar.bar_weight_kg + maxLoad - 0.01
-        ? `${bar.name} maks. ${fmtKgNum(bar.bar_weight_kg + maxLoad)} kg kapasitede — tempo, duraklama veya tekrar artır.`
-        : `Mevcut ${bar.name} ve uyumlu plakalarla üst kilo oluşturulamıyor — tempo veya tekrar artır.`;
+        ? t('{name} maks. {kg} kg kapasitede — tempo, duraklama veya tekrar artır.', {
+            name: displayName(bar.name),
+            kg: fmtKgNum(bar.bar_weight_kg + maxLoad),
+          })
+        : t('Mevcut {name} ve uyumlu plakalarla üst kilo oluşturulamıyor — tempo veya tekrar artır.', {
+            name: displayName(bar.name),
+          });
     return {
       bar,
       nextWeightKg: null,
@@ -1107,8 +1150,10 @@ export function recommendNextWeight(input: {
   const plateHint =
     best.calc.stationHint?.detail ||
     (best.calc.grouped.length > 0
-      ? `${bar.single_sided ? 'Pime' : 'Her yana'}: ${formatGroupedPlates(best.calc.grouped)} kg`
-      : `${bar.name} boş bar`);
+      ? t(bar.single_sided ? 'Pime: {plates} kg' : 'Her yana: {plates} kg', {
+          plates: formatGroupedPlates(best.calc.grouped),
+        })
+      : t('{name} boş bar', { name: displayName(bar.name) }));
 
   return {
     bar,

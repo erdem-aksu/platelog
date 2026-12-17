@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Disc } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
+import { t } from '@/lib/i18n';
 import { formatKg } from '@/lib/labels';
 import {
   DEFAULT_BAR_INVENTORY,
@@ -126,8 +127,6 @@ export function ExercisePlateStrip({
       ? calc.grouped.map(([kg, cnt]) => (cnt > 1 ? `${cnt}×${formatKg(kg)}` : formatKg(kg))).join(' + ')
       : null;
 
-  const sidePrefix = calc.bar.single_sided ? 'Pime' : 'Her yana';
-
   return (
     <div
       className={`rounded-xl border border-line bg-subtle/60 ${
@@ -145,7 +144,7 @@ export function ExercisePlateStrip({
             <select
               value={activeBarId}
               onChange={(e) => setManualBarId(e.target.value)}
-              aria-label="Bar tipi seç"
+              aria-label={t('Bar tipi seç')}
               className="max-w-[185px] truncate rounded-md border border-line/70 bg-card px-1.5 py-0.5 text-[11px] font-semibold text-fg-secondary outline-none focus:border-accent"
             >
               {bars.map((b) => (
@@ -200,13 +199,13 @@ export function ExercisePlateStrip({
         className={`flex w-full items-center justify-between gap-2.5 rounded-lg border border-line/70 bg-card px-2.5 py-1.5 text-left transition-colors ${
           onOpenCalculator ? 'hover:border-accent/50 active:scale-[0.99]' : 'cursor-default!'
         }`}
-        title={onOpenCalculator ? 'Plaka hesaplayıcıda aç' : undefined}
+        title={onOpenCalculator ? t('Plaka hesaplayıcıda aç') : undefined}
       >
         {/* Mini visual plate stack */}
         <div className="flex items-center gap-0.5 overflow-x-auto py-0.5">
           <span className="h-1.5 w-3.5 shrink-0 rounded-l-full bg-slate-500" />
           {calc.plates.length === 0 ? (
-            <span className="px-1.5 text-[11px] font-medium text-muted">Boş bar</span>
+            <span className="px-1.5 text-[11px] font-medium text-muted">{t('Boş bar')}</span>
           ) : (
             calc.plates.map((p, idx) => {
               const style = getPlateStyle(p);
@@ -228,16 +227,18 @@ export function ExercisePlateStrip({
           {groupedSummary ? (
             <>
               <div className="text-[11px] font-bold text-fg">
-                {sidePrefix}: {groupedSummary}
+                {t(calc.bar.single_sided ? 'Pime: {plates}' : 'Her yana: {plates}', {
+                  plates: groupedSummary,
+                })}
               </div>
               <div className="text-[10px] text-muted">
                 {calc.pinCapExceeded ? (
                   <span className="text-amber-500 font-semibold">
-                    Maks {formatKg(calc.bar.max_load_kg ?? 15)} kg
+                    {t('Maks {kg} kg', { kg: formatKg(calc.bar.max_load_kg ?? 15) })}
                   </span>
                 ) : calc.exceedsMax ? (
                   <span className="text-amber-500 font-semibold">
-                    Maks {formatKg(calc.maxPossibleWeight)} kg
+                    {t('Maks {kg} kg', { kg: formatKg(calc.maxPossibleWeight) })}
                   </span>
                 ) : calc.remainderPerSide > 0 ? (
                   <span className="text-amber-500 font-semibold">
@@ -245,14 +246,15 @@ export function ExercisePlateStrip({
                   </span>
                 ) : (
                   <span>
-                    {formatKg(calc.achievedPerSide)} kg / {calc.bar.single_sided ? 'pim' : 'yan'}
+                    {formatKg(calc.achievedPerSide)} kg /{' '}
+                    {t(calc.bar.single_sided ? 'side_short::pim' : 'side_short::yan')}
                   </span>
                 )}
               </div>
             </>
           ) : (
             <div className="text-[10px] text-muted">
-              {formatKg(calc.bar.bar_weight_kg)} kg bar
+              {t('{kg} kg bar', { kg: formatKg(calc.bar.bar_weight_kg) })}
             </div>
           )}
         </div>

@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { Calendar, Clock, Dumbbell, Flame, History, Weight } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { HistoryListSkeleton, Skeleton } from '@/components/Skeleton';
-import { formatKg, formatTurkishDate, formatWorkoutDuration } from '@/lib/labels';
+import { displayName, formatKg, formatDateTime, formatWorkoutDuration } from '@/lib/labels';
 import type { Workout } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 function computeWorkoutVolume(w: Workout): number {
   let vol = 0;
@@ -94,12 +95,15 @@ export default function HistoryPage() {
             <History className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-fg">Geçmiş</h1>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">{t('Geçmiş')}</h1>
             {loadingProfiles || loadedProfileId !== activeProfileId ? (
               <Skeleton className="mt-1 h-3.5 w-36" />
             ) : (
               <p className="text-xs text-muted">
-                {activeProfile?.name || 'Profil'} • Toplam {total} antrenman
+                {t('{name} • Toplam {total} antrenman', {
+                  name: activeProfile?.name ? displayName(activeProfile.name) : t('Profil'),
+                  total,
+                })}
               </p>
             )}
           </div>
@@ -111,7 +115,7 @@ export default function HistoryPage() {
       ) : workouts.length === 0 ? (
         <div className="rounded-2xl border border-line bg-card p-8 text-center space-y-2">
           <Calendar className="mx-auto h-8 w-8 text-muted" />
-          <div className="text-sm font-semibold text-fg-secondary">Henüz antrenman kaydı yok</div>
+          <div className="text-sm font-semibold text-fg-secondary">{t('Henüz antrenman kaydı yok')}</div>
         </div>
       ) : (
         <div className="space-y-3">
@@ -128,7 +132,7 @@ export default function HistoryPage() {
                   <div className="min-w-0">
                     <h2 className="truncate text-base font-bold text-fg">{w.title}</h2>
                     <div className="mt-0.5 text-xs text-muted">
-                      {formatTurkishDate(w.start_time)}
+                      {formatDateTime(w.start_time)}
                     </div>
                   </div>
                 </div>
@@ -146,7 +150,7 @@ export default function HistoryPage() {
                   )}
                   <span className="inline-flex items-center gap-1">
                     <Dumbbell className="h-3.5 w-3.5 text-muted" />
-                    {setCount} set
+                    {t('{n} set', { n: setCount })}
                   </span>
                   {w.calories_burned !== null && w.calories_burned !== undefined && w.calories_burned > 0 && (
                     <span className="inline-flex items-center gap-1 font-medium text-orange-500">
@@ -164,7 +168,7 @@ export default function HistoryPage() {
                   ))}
                   {w.exercises.length > 4 && (
                     <div className="text-[11px] opacity-75">
-                      +{w.exercises.length - 4} hareket daha
+                      {t('+{n} hareket daha', { n: w.exercises.length - 4 })}
                     </div>
                   )}
                 </div>
@@ -179,7 +183,9 @@ export default function HistoryPage() {
               onClick={loadMore}
               className="w-full rounded-2xl border border-line bg-card py-3 text-xs font-bold text-accent-text"
             >
-              {loadingMore ? 'Yükleniyor...' : `Daha Fazla Göster (${workouts.length}/${total})`}
+              {loadingMore
+                ? t('Yükleniyor...')
+                : t('Daha Fazla Göster ({shown}/{total})', { shown: workouts.length, total })}
             </button>
           )}
         </div>

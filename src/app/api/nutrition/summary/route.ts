@@ -4,8 +4,9 @@ import {
   getNutritionWeeklyCorrelation,
 } from '@/lib/nutrition-queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const profileId = searchParams.get('profileId') || undefined;
@@ -18,3 +19,5 @@ export async function GET(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);

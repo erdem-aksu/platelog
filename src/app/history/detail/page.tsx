@@ -22,9 +22,10 @@ import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
 import { RoutineHeatmapCard } from '@/components/RoutineHeatmapCard';
 import { apiFetch } from '@/lib/api-client';
 import { estimateWorkoutCalories } from '@/lib/nutrition';
+import { t } from '@/lib/i18n';
 import {
   formatKg,
-  formatTurkishDate,
+  formatDateTime,
   formatWorkoutDuration,
   getSupersetStyle,
   getWorkingSetNumbers,
@@ -82,14 +83,14 @@ function WorkoutDetailContent() {
   async function handleDelete() {
     if (!workout) return;
     const ok = await confirm({
-      title: 'Antrenman Kaydını Sil',
-      message: 'Bu antrenman kaydı kalıcı olarak silinsin mi?',
-      confirmLabel: 'Sil',
+      title: t('Antrenman Kaydını Sil'),
+      message: t('Bu antrenman kaydı kalıcı olarak silinsin mi?'),
+      confirmLabel: t('Sil'),
       tone: 'danger',
     });
     if (!ok) return;
     await apiFetch(`/api/workouts/${encodeURIComponent(workout.id)}`, { method: 'DELETE' });
-    toast('Antrenman kaydı silindi.', 'info');
+    toast(t('Antrenman kaydı silindi.'), 'info');
     router.push('/history');
   }
 
@@ -97,9 +98,9 @@ function WorkoutDetailContent() {
     if (!workout) return;
     if (activeDraft && activeDraft.exercises.length > 0) {
       const ok = await confirm({
-        title: 'Devam Eden Antrenman Var',
-        message: 'Bu antrenmanı tekrar başlatırsan mevcut taslak silinecek. Devam edilsin mi?',
-        confirmLabel: 'Tekrar Başlat',
+        title: t('Devam Eden Antrenman Var'),
+        message: t('Bu antrenmanı tekrar başlatırsan mevcut taslak silinecek. Devam edilsin mi?'),
+        confirmLabel: t('Tekrar Başlat'),
         tone: 'danger',
       });
       if (!ok) return;
@@ -178,7 +179,7 @@ function WorkoutDetailContent() {
     if (trimmed !== '') {
       const parsed = Math.round(Number(trimmed));
       if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10000) {
-        toast('Geçerli bir kalori değeri girin (0-10000 kcal).', 'error');
+        toast(t('Geçerli bir kalori değeri girin (0-10000 kcal).'), 'error');
         return;
       }
       nextCalories = parsed;
@@ -191,23 +192,23 @@ function WorkoutDetailContent() {
         body: JSON.stringify({ calories_burned: nextCalories }),
       });
       if (!res.ok) {
-        toast('Kalori bilgisi güncellenemedi.', 'error');
+        toast(t('Kalori bilgisi güncellenemedi.'), 'error');
         return;
       }
       const data = await res.json();
       setWorkout(data.workout || { ...workout, calories_burned: nextCalories });
       setEditingCalories(false);
-      toast('Yakılan kalori güncellendi.', 'success');
+      toast(t('Yakılan kalori güncellendi.'), 'success');
     } finally {
       setSavingCalories(false);
     }
   }
 
   if (loading) {
-    return <div className="p-8 text-center text-sm text-muted">Yükleniyor...</div>;
+    return <div className="p-8 text-center text-sm text-muted">{t('Yükleniyor...')}</div>;
   }
   if (!workout) {
-    return <div className="p-8 text-center text-sm text-muted">Antrenman bulunamadı.</div>;
+    return <div className="p-8 text-center text-sm text-muted">{t('Antrenman bulunamadı.')}</div>;
   }
 
   const volume = workout.exercises.reduce(
@@ -233,12 +234,12 @@ function WorkoutDetailContent() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="truncate px-2 text-sm font-bold text-fg">Antrenman Detayı</h1>
+        <h1 className="truncate px-2 text-sm font-bold text-fg">{t('Antrenman Detayı')}</h1>
         <button
           type="button"
           onClick={handleDelete}
           className="rounded-xl bg-red-500/10 p-2 text-red-500"
-          title="Sil"
+          title={t('Sil')}
         >
           <Trash2 className="h-4 w-4" />
         </button>
@@ -248,7 +249,7 @@ function WorkoutDetailContent() {
         <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
           <div>
             <h2 className="text-lg font-extrabold text-fg">{workout.title}</h2>
-            <p className="mt-0.5 text-xs text-muted">{formatTurkishDate(workout.start_time)}</p>
+            <p className="mt-0.5 text-xs text-muted">{formatDateTime(workout.start_time)}</p>
           </div>
           {workout.description && (
             <p className="rounded-xl bg-subtle p-3 text-xs text-fg-secondary">
@@ -258,7 +259,7 @@ function WorkoutDetailContent() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-line pt-3 text-center">
             <div>
               <div className="inline-flex items-center gap-1 text-[10px] uppercase text-muted">
-                <Clock className="h-3 w-3" /> Süre
+                <Clock className="h-3 w-3" /> {t('Süre')}
               </div>
               <div className="text-sm font-bold text-accent-text">
                 {formatWorkoutDuration(workout.start_time, workout.end_time)}
@@ -266,25 +267,25 @@ function WorkoutDetailContent() {
             </div>
             <div>
               <div className="inline-flex items-center gap-1 text-[10px] uppercase text-muted">
-                <Weight className="h-3 w-3" /> Hacim
+                <Weight className="h-3 w-3" /> {t('Hacim')}
               </div>
               <div className="text-sm font-bold text-fg">{formatKg(volume)} kg</div>
             </div>
             <div>
               <div className="inline-flex items-center gap-1 text-[10px] uppercase text-muted">
-                <Dumbbell className="h-3 w-3" /> Set
+                <Dumbbell className="h-3 w-3" /> {t('sayac::Set')}
               </div>
               <div className="text-sm font-bold text-emerald-500">{totalSets}</div>
             </div>
             <div>
               <div className="inline-flex items-center gap-1 text-[10px] uppercase text-muted">
-                <Flame className="h-3 w-3 text-orange-500" /> Kalori
+                <Flame className="h-3 w-3 text-orange-500" /> {t('Kalori')}
               </div>
               <div className="flex items-center justify-center gap-1">
                 <span className="text-sm font-bold text-orange-500">
                   {workout.calories_burned !== null && workout.calories_burned !== undefined
                     ? `${workout.calories_burned} kcal`
-                    : 'Girilmedi'}
+                    : t('Girilmedi')}
                 </span>
                 <button
                   type="button"
@@ -297,7 +298,7 @@ function WorkoutDetailContent() {
                     setEditingCalories((v) => !v);
                   }}
                   className="rounded-md p-1 text-muted hover:bg-subtle hover:text-fg"
-                  title="Yakılan kaloriyi düzenle"
+                  title={t('Yakılan kaloriyi düzenle')}
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
@@ -311,7 +312,7 @@ function WorkoutDetailContent() {
               className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-semibold text-fg">Yakılan Kalori (kcal)</label>
+                <label className="text-xs font-semibold text-fg">{t('Yakılan Kalori (kcal)')}</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -324,7 +325,7 @@ function WorkoutDetailContent() {
                   }}
                   className="text-[11px] font-medium text-accent-text hover:underline"
                 >
-                  Otomatik Tahmin ({estimateWorkoutCalories({ durationMinutes: actualMinutes, weightKg: latestWeightKg, exercises: workout.exercises })} kcal)
+                  {t('Otomatik Tahmin ({kcal} kcal)', { kcal: estimateWorkoutCalories({ durationMinutes: actualMinutes, weightKg: latestWeightKg, exercises: workout.exercises }) })}
                 </button>
               </div>
               <div className="flex items-center gap-2">
@@ -335,7 +336,7 @@ function WorkoutDetailContent() {
                   inputMode="numeric"
                   value={caloriesInput}
                   onChange={(e) => setCaloriesInput(e.target.value)}
-                  placeholder="Boş bırakılırsa temizlenir"
+                  placeholder={t('Boş bırakılırsa temizlenir')}
                   className="flex-1 rounded-xl border border-strong bg-input px-3 py-1.5 text-sm font-semibold text-fg outline-none focus:border-accent"
                 />
                 <button
@@ -344,13 +345,13 @@ function WorkoutDetailContent() {
                   className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Kaydet
+                  {t('Kaydet')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingCalories(false)}
                   className="inline-flex items-center justify-center rounded-xl border border-line bg-card p-1.5 text-muted hover:text-fg"
-                  aria-label="İptal"
+                  aria-label={t('İptal')}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -365,7 +366,7 @@ function WorkoutDetailContent() {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-bold text-white"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              Tekrar Yap
+              {t('Tekrar Yap')}
             </button>
             <button
               type="button"
@@ -373,13 +374,13 @@ function WorkoutDetailContent() {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-subtle py-2.5 text-xs font-bold text-fg"
             >
               <BookmarkPlus className="h-3.5 w-3.5" />
-              Rutin Olarak Kaydet
+              {t('Rutin Olarak Kaydet')}
             </button>
           </div>
         </div>
 
         <RoutineHeatmapCard
-          title="Kas Dağılımı & Isı Haritası"
+          title={t('Kas Dağılımı & Isı Haritası')}
           exercises={workout.exercises}
           actualMinutes={actualMinutes}
         />
@@ -399,7 +400,7 @@ function WorkoutDetailContent() {
                     className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${ss.badgeBg} ${ss.badgeText}`}
                   >
                     <Link2 className="h-3 w-3" />
-                    Süperset {ss.letter}
+                    {t('Süperset {letter}', { letter: ss.letter })}
                   </span>
                 </div>
               )}
@@ -434,18 +435,18 @@ function WorkoutDetailContent() {
                     >
                       <span className="font-bold text-muted">
                         {s.type === 'warmup'
-                          ? 'Isınma'
+                          ? t('Isınma')
                           : s.type === 'dropset'
-                            ? 'Drop'
+                            ? t('Drop')
                             : s.type === 'failure'
-                              ? 'Tükeniş'
-                              : `Set ${workingNums[sIdx]}`}
+                              ? t('Tükeniş')
+                              : t('Set {n}', { n: workingNums[sIdx] })}
                       </span>
                       <span className="font-semibold text-fg">
                         {s.weight_kg !== null ? `${s.weight_kg} kg` : ''}
                         {s.weight_kg !== null && s.reps !== null ? ' × ' : ''}
-                        {s.reps !== null ? `${s.reps} tekrar` : ''}
-                        {s.duration_seconds !== null ? `${s.duration_seconds} sn` : ''}
+                        {s.reps !== null ? t('{n} tekrar', { n: s.reps }) : ''}
+                        {s.duration_seconds !== null ? t('{n} sn', { n: s.duration_seconds }) : ''}
                         {s.distance_meters !== null ? ` • ${s.distance_meters} m` : ''}
                         {s.rpe !== null ? ` (RPE ${s.rpe})` : ''}
                       </span>
@@ -469,7 +470,7 @@ function WorkoutDetailContent() {
 
 export default function WorkoutDetailPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-muted">Yükleniyor...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-sm text-muted">{t('Yükleniyor...')}</div>}>
       <WorkoutDetailContent />
     </Suspense>
   );

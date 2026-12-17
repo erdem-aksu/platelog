@@ -1,3 +1,4 @@
+import { msg, localeTag, t } from './i18n';
 import type { Routine } from './types';
 import type { RoutineVersionSnapshot } from './queries';
 
@@ -14,14 +15,14 @@ type VersionSet = VersionExercise['sets'][number];
 type CurrentSet = CurrentExercise['sets'][number];
 
 const setTypeLabels = {
-  normal: 'Normal',
-  warmup: 'Isınma',
-  dropset: 'Drop set',
-  failure: 'Tükeniş',
+  normal: msg('Normal'),
+  warmup: msg('Isınma'),
+  dropset: msg('Drop set'),
+  failure: msg('Tükeniş'),
 } as const;
 
 function formatNumber(value: number): string {
-  return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 2 }).format(value);
 }
 
 function formatText(value: string | null): string {
@@ -29,16 +30,16 @@ function formatText(value: string | null): string {
 }
 
 function formatSetType(type: VersionSet['type']): string {
-  return setTypeLabels[type];
+  return t(setTypeLabels[type]);
 }
 
 function formatReps(set: VersionSet | CurrentSet): string {
   if (set.rep_range_start !== null || set.rep_range_end !== null) {
     const start = set.rep_range_start === null ? '—' : formatNumber(set.rep_range_start);
     const end = set.rep_range_end === null ? '—' : formatNumber(set.rep_range_end);
-    return `${start}–${end} tekrar`;
+    return t('{range} tekrar', { range: `${start}–${end}` });
   }
-  return set.reps === null ? '—' : `${formatNumber(set.reps)} tekrar`;
+  return set.reps === null ? '—' : t('diff::{n} tekrar', { n: formatNumber(set.reps) });
 }
 
 function formatSetSummary(set: VersionSet | CurrentSet): string {
@@ -46,9 +47,9 @@ function formatSetSummary(set: VersionSet | CurrentSet): string {
   const parts = [
     set.weight_kg === null ? null : `${formatNumber(set.weight_kg)} kg`,
     reps === '—' ? null : reps,
-    set.duration_seconds === null ? null : `${formatNumber(set.duration_seconds)} sn`,
+    set.duration_seconds === null ? null : t('{n} sn', { n: formatNumber(set.duration_seconds) }),
     set.distance_meters === null ? null : `${formatNumber(set.distance_meters)} m`,
-    set.custom_metric === null ? null : `Özel: ${formatNumber(set.custom_metric)}`,
+    set.custom_metric === null ? null : t('Özel: {n}', { n: formatNumber(set.custom_metric) }),
   ].filter((part): part is string => part !== null);
   return [formatSetType(set.type), ...parts].join(' · ');
 }
@@ -73,32 +74,32 @@ function getSetChanges(
 ): string | null {
   const fields: Array<{ label: string; previous: string; current: string }> = [
     {
-      label: 'Tür',
+      label: t('Tür'),
       previous: formatSetType(previous.type),
       current: formatSetType(current.type),
     },
     {
-      label: 'Ağırlık',
+      label: t('Ağırlık'),
       previous: previous.weight_kg === null ? '—' : `${formatNumber(previous.weight_kg)} kg`,
       current: current.weight_kg === null ? '—' : `${formatNumber(current.weight_kg)} kg`,
     },
-    { label: 'Tekrar', previous: formatReps(previous), current: formatReps(current) },
+    { label: t('Tekrar'), previous: formatReps(previous), current: formatReps(current) },
     {
-      label: 'Süre',
+      label: t('Süre'),
       previous:
-        previous.duration_seconds === null ? '—' : `${formatNumber(previous.duration_seconds)} sn`,
+        previous.duration_seconds === null ? '—' : t('{n} sn', { n: formatNumber(previous.duration_seconds) }),
       current:
-        current.duration_seconds === null ? '—' : `${formatNumber(current.duration_seconds)} sn`,
+        current.duration_seconds === null ? '—' : t('{n} sn', { n: formatNumber(current.duration_seconds) }),
     },
     {
-      label: 'Mesafe',
+      label: t('Mesafe'),
       previous:
         previous.distance_meters === null ? '—' : `${formatNumber(previous.distance_meters)} m`,
       current:
         current.distance_meters === null ? '—' : `${formatNumber(current.distance_meters)} m`,
     },
     {
-      label: 'Özel ölçüm',
+      label: t('Özel ölçüm'),
       previous: previous.custom_metric === null ? '—' : formatNumber(previous.custom_metric),
       current: current.custom_metric === null ? '—' : formatNumber(current.custom_metric),
     },
@@ -106,7 +107,9 @@ function getSetChanges(
   const changes = fields
     .filter((field) => field.previous !== field.current)
     .map((field) => `${field.label}: ${field.previous} → ${field.current}`);
-  return changes.length > 0 ? `${setIndex + 1}. set · ${changes.join('; ')}` : null;
+  return changes.length > 0
+    ? t('{n}. set · {changes}', { n: setIndex + 1, changes: changes.join('; ') })
+    : null;
 }
 
 export function compareRoutineVersionToCurrent(
@@ -120,7 +123,7 @@ export function compareRoutineVersionToCurrent(
     addChange({
       key: 'routine-title',
       kind: 'changed',
-      target: 'Rutin adı',
+      target: t('Rutin adı'),
       detail: `${previous.title} → ${current.title}`,
     });
   }
@@ -128,7 +131,7 @@ export function compareRoutineVersionToCurrent(
     addChange({
       key: 'routine-notes',
       kind: 'changed',
-      target: 'Rutin notu',
+      target: t('Rutin notu'),
       detail: `${formatText(previous.notes)} → ${formatText(current.notes)}`,
     });
   }
@@ -149,7 +152,7 @@ export function compareRoutineVersionToCurrent(
         key: `exercise-removed:${previousItem.key}`,
         kind: 'removed',
         target: title,
-        detail: 'Hareket kaldırıldı.',
+        detail: t('Hareket kaldırıldı.'),
       });
       continue;
     }
@@ -159,7 +162,10 @@ export function compareRoutineVersionToCurrent(
         key: `exercise-order:${previousItem.key}`,
         kind: 'changed',
         target: title,
-        detail: `Sıra: ${previousItem.index + 1} → ${currentItem.index + 1}`,
+        detail: t('Sıra: {from} → {to}', {
+          from: previousItem.index + 1,
+          to: currentItem.index + 1,
+        }),
       });
     }
     if (previousItem.exercise.notes !== currentItem.exercise.notes) {
@@ -167,7 +173,10 @@ export function compareRoutineVersionToCurrent(
         key: `exercise-notes:${previousItem.key}`,
         kind: 'changed',
         target: title,
-        detail: `Not: ${formatText(previousItem.exercise.notes)} → ${formatText(currentItem.exercise.notes)}`,
+        detail: t('Not: {from} → {to}', {
+          from: formatText(previousItem.exercise.notes),
+          to: formatText(currentItem.exercise.notes),
+        }),
       });
     }
     if (previousItem.exercise.rest_seconds !== currentItem.exercise.rest_seconds) {
@@ -175,7 +184,10 @@ export function compareRoutineVersionToCurrent(
         key: `exercise-rest:${previousItem.key}`,
         kind: 'changed',
         target: title,
-        detail: `Dinlenme: ${previousItem.exercise.rest_seconds} sn → ${currentItem.exercise.rest_seconds} sn`,
+        detail: t('Dinlenme: {from} sn → {to} sn', {
+          from: previousItem.exercise.rest_seconds,
+          to: currentItem.exercise.rest_seconds,
+        }),
       });
     }
     if (
@@ -186,7 +198,10 @@ export function compareRoutineVersionToCurrent(
         key: `exercise-superset:${previousItem.key}`,
         kind: 'changed',
         target: title,
-        detail: `Süperset: ${previousItem.exercise.superset_id === null ? 'Hayır' : 'Evet'} → ${currentItem.exercise.superset_id === null ? 'Hayır' : 'Evet'}`,
+        detail: t('Süperset: {from} → {to}', {
+          from: t(previousItem.exercise.superset_id === null ? 'Hayır' : 'Evet'),
+          to: t(currentItem.exercise.superset_id === null ? 'Hayır' : 'Evet'),
+        }),
       });
     }
 
@@ -214,7 +229,10 @@ export function compareRoutineVersionToCurrent(
         key: `set-removed:${previousItem.key}:${index}`,
         kind: 'removed',
         target: title,
-        detail: `${index + 1}. set kaldırıldı (${formatSetSummary(previousItem.exercise.sets[index])}).`,
+        detail: t('{n}. set kaldırıldı ({summary}).', {
+          n: index + 1,
+          summary: formatSetSummary(previousItem.exercise.sets[index]),
+        }),
       });
     }
     for (let index = sharedSetCount; index < currentItem.exercise.sets.length; index++) {
@@ -222,7 +240,10 @@ export function compareRoutineVersionToCurrent(
         key: `set-added:${previousItem.key}:${index}`,
         kind: 'added',
         target: title,
-        detail: `${index + 1}. set eklendi (${formatSetSummary(currentItem.exercise.sets[index])}).`,
+        detail: t('{n}. set eklendi ({summary}).', {
+          n: index + 1,
+          summary: formatSetSummary(currentItem.exercise.sets[index]),
+        }),
       });
     }
   }
@@ -233,7 +254,7 @@ export function compareRoutineVersionToCurrent(
       key: `exercise-added:${currentItem.key}`,
       kind: 'added',
       target: currentItem.exercise.title || currentItem.exercise.exercise_template_id,
-      detail: `${currentItem.exercise.sets.length} set ile hareket eklendi.`,
+      detail: t('{n} set ile hareket eklendi.', { n: currentItem.exercise.sets.length }),
     });
   }
 

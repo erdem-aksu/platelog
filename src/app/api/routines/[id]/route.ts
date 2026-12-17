@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { deleteRoutine, getRoutine, updateRoutine } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(
+async function handleGET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -10,7 +12,7 @@ export async function GET(
     const { id } = await context.params;
     const routine = getRoutine(id);
     if (!routine) {
-      return NextResponse.json({ error: 'Rutin bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Rutin bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ routine });
   } catch (err) {
@@ -18,7 +20,7 @@ export async function GET(
   }
 }
 
-export async function PUT(
+async function handlePUT(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -32,7 +34,7 @@ export async function PUT(
       exercises: body.exercises,
     });
     if (!routine) {
-      return NextResponse.json({ error: 'Rutin bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Rutin bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ routine });
   } catch (err) {
@@ -40,7 +42,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -48,10 +50,14 @@ export async function DELETE(
     const { id } = await context.params;
     const deleted = deleteRoutine(id);
     if (!deleted) {
-      return NextResponse.json({ error: 'Rutin bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Rutin bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const PUT = withLocale(handlePUT);
+export const DELETE = withLocale(handleDELETE);

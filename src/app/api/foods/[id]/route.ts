@@ -6,8 +6,10 @@ import {
   updateFood,
 } from '@/lib/nutrition-queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(
+async function handleGET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -15,7 +17,7 @@ export async function GET(
     const { id } = await context.params;
     const food = getFoodById(id);
     if (!food) {
-      return NextResponse.json({ error: 'Besin bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Besin bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ food });
   } catch (err) {
@@ -23,7 +25,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -56,7 +58,7 @@ export async function PATCH(
       is_archived: typeof body?.is_archived === 'boolean' ? body.is_archived : undefined,
     });
     if (!food) {
-      return NextResponse.json({ error: 'Besin bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Besin bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ food });
   } catch (err) {
@@ -64,7 +66,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -72,10 +74,14 @@ export async function DELETE(
     const { id } = await context.params;
     const result = archiveOrDeleteFood(id);
     if (result.action === 'not_found') {
-      return NextResponse.json({ error: 'Besin bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Besin bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ ok: true, action: result.action });
   } catch (err) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const PATCH = withLocale(handlePATCH);
+export const DELETE = withLocale(handleDELETE);

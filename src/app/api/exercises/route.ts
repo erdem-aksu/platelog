@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createExercise, listExercises } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const url = new URL(req.url);
     const q = url.searchParams.get('q') || undefined;
@@ -27,11 +29,11 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     if (!body?.title || typeof body.title !== 'string' || !body.title.trim()) {
-      return NextResponse.json({ error: 'Egzersiz adı gerekli.' }, { status: 400 });
+      return NextResponse.json({ error: t('Egzersiz adı gerekli.') }, { status: 400 });
     }
     const exercise = createExercise({
       title: body.title,
@@ -51,3 +53,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

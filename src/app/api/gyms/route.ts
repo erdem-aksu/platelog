@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createGym, listGyms, updateProfile } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET() {
+async function handleGET() {
   try {
     const gyms = listGyms();
     return NextResponse.json({ gyms });
@@ -11,11 +13,11 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     if (!body?.name || typeof body.name !== 'string' || !body.name.trim()) {
-      return NextResponse.json({ error: 'Salon adı gerekli.' }, { status: 400 });
+      return NextResponse.json({ error: t('Salon adı gerekli.') }, { status: 400 });
     }
     const preset =
       body.preset === 'commercial' || body.preset === 'home' ? body.preset : undefined;
@@ -38,3 +40,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

@@ -17,8 +17,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import {
-  formatTurkishShortDate,
-  formatTurkishShortDateWithYearIfDifferent,
+  formatShortDate,
+  formatShortDateWithYearIfDifferent,
   getLocalDateKey,
 } from '@/lib/nutrition';
 import { useDialog } from '@/components/DialogProvider';
@@ -31,6 +31,7 @@ import type {
   WeightTrendPoint,
 } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 interface WeightTrackerTabProps {
   profileId: string;
@@ -147,7 +148,7 @@ export function WeightTrackerTab({
     e.preventDefault();
     const w = Number(weightInput.replace(',', '.'));
     if (!Number.isFinite(w) || w < 20 || w > 350) {
-      toast('Geçerli bir kilo değeri girin (20-350 kg).', 'error');
+      toast(t('Geçerli bir kilo değeri girin (20-350 kg).'), 'error');
       return;
     }
     setSaving(true);
@@ -166,10 +167,10 @@ export function WeightTrackerTab({
       });
       const json = await res.json();
       if (!res.ok) {
-        toast(json.error || 'Kilo kaydedilemedi.', 'error');
+        toast(json.error || t('Kilo kaydedilemedi.'), 'error');
         return;
       }
-      toast('Tartı kaydı güncellendi.', 'success');
+      toast(t('Tartı kaydı güncellendi.'), 'success');
       setNotesInput('');
       await loadData();
     } finally {
@@ -179,9 +180,12 @@ export function WeightTrackerTab({
 
   async function handleDeleteMeasurement(point: WeightTrendPoint) {
     const ok = await confirm({
-      title: 'Ölçümü Sil',
-      message: `${formatTurkishShortDate(point.date_key)} tarihli ${point.weight_kg} kg ölçümünü silmek istiyor musunuz?`,
-      confirmLabel: 'Sil',
+      title: t('Ölçümü Sil'),
+      message: t('{date} tarihli {kg} kg ölçümünü silmek istiyor musunuz?', {
+        date: formatShortDate(point.date_key),
+        kg: point.weight_kg,
+      }),
+      confirmLabel: t('Sil'),
       tone: 'danger',
     });
     if (!ok) return;
@@ -190,7 +194,7 @@ export function WeightTrackerTab({
       { method: 'DELETE' }
     );
     if (res.ok) {
-      toast('Ölçüm silindi.', 'info');
+      toast(t('Ölçüm silindi.'), 'info');
       await loadData();
     }
   }
@@ -277,7 +281,7 @@ export function WeightTrackerTab({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Scale className="h-4 w-4 text-accent-text" />
-            <h2 className="text-sm font-semibold text-fg">Tartı Girişi</h2>
+            <h2 className="text-sm font-semibold text-fg">{t('Tartı Girişi')}</h2>
           </div>
           <input
             type="date"
@@ -293,7 +297,7 @@ export function WeightTrackerTab({
               type="button"
               onClick={() => stepWeight(-0.1)}
               className="px-3 py-2.5 text-muted hover:text-fg"
-              aria-label="0.1 kg azalt"
+              aria-label={t('0.1 kg azalt')}
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -309,7 +313,7 @@ export function WeightTrackerTab({
               type="button"
               onClick={() => stepWeight(0.1)}
               className="px-3 py-2.5 text-muted hover:text-fg"
-              aria-label="0.1 kg artır"
+              aria-label={t('0.1 kg artır')}
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -320,7 +324,7 @@ export function WeightTrackerTab({
             disabled={saving}
             className="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {saving ? '...' : 'Kaydet'}
+            {saving ? '...' : t('Kaydet')}
           </button>
         </div>
 
@@ -330,13 +334,13 @@ export function WeightTrackerTab({
           className="flex items-center gap-1 text-[11px] font-medium text-muted hover:text-fg"
         >
           {showExtras ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          Bel çevresi, yağ oranı veya not ekle
+          {t('Bel çevresi, yağ oranı veya not ekle')}
         </button>
 
         {showExtras && (
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <label className="mb-1 block text-[11px] text-muted">Bel Çevresi (cm)</label>
+              <label className="mb-1 block text-[11px] text-muted">{t('Bel Çevresi (cm)')}</label>
               <input
                 type="number"
                 step="0.5"
@@ -347,7 +351,7 @@ export function WeightTrackerTab({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-muted">Yağ Oranı (%)</label>
+              <label className="mb-1 block text-[11px] text-muted">{t('Yağ Oranı (%)')}</label>
               <input
                 type="number"
                 step="0.1"
@@ -358,12 +362,12 @@ export function WeightTrackerTab({
               />
             </div>
             <div className="col-span-2">
-              <label className="mb-1 block text-[11px] text-muted">Not</label>
+              <label className="mb-1 block text-[11px] text-muted">{t('Not')}</label>
               <input
                 type="text"
                 value={notesInput}
                 onChange={(e) => setNotesInput(e.target.value)}
-                placeholder="Örn: Sabah aç karnına"
+                placeholder={t('Örn: Sabah aç karnına')}
                 className="w-full rounded-lg border border-strong bg-input px-2.5 py-1.5 text-xs text-fg"
               />
             </div>
@@ -374,21 +378,21 @@ export function WeightTrackerTab({
       {/* 2x2 KPI Summary */}
       <div className="grid grid-cols-2 gap-2.5">
         <div className="rounded-2xl border border-line bg-card p-3">
-          <div className="text-[11px] text-muted">7G Trend Kilo</div>
+          <div className="text-[11px] text-muted">{t('7G Trend Kilo')}</div>
           <div className="mt-1 text-lg font-bold text-fg">
             {summary?.trend_kg !== null && summary?.trend_kg !== undefined
               ? `${summary.trend_kg.toFixed(1)} kg`
               : '—'}
           </div>
           <div className="text-[11px] text-muted">
-            Son tartı:{' '}
-            {summary?.latest ? `${summary.latest.weight_kg.toFixed(1)} kg` : 'Henüz yok'}
+            {t('Son tartı:')}{' '}
+            {summary?.latest ? `${summary.latest.weight_kg.toFixed(1)} kg` : t('Henüz yok')}
           </div>
         </div>
 
         <div className="rounded-2xl border border-line bg-card p-3">
           <div className="flex items-center justify-between text-[11px] text-muted">
-            <span>Haftalık Hız</span>
+            <span>{t('Haftalık Hız')}</span>
             {summary?.weekly_rate_kg !== null && summary?.weekly_rate_kg !== undefined && (
               summary.weekly_rate_kg <= 0 ? (
                 <TrendingDown className="h-3.5 w-3.5 text-emerald-500" />
@@ -399,20 +403,20 @@ export function WeightTrackerTab({
           </div>
           <div className="mt-1 text-lg font-bold text-fg">
             {summary?.weekly_rate_kg !== null && summary?.weekly_rate_kg !== undefined
-              ? `${summary.weekly_rate_kg > 0 ? '+' : ''}${summary.weekly_rate_kg.toFixed(2)} kg/hf`
+              ? t('{v} kg/hf', { v: `${summary.weekly_rate_kg > 0 ? '+' : ''}${summary.weekly_rate_kg.toFixed(2)}` })
               : '—'}
           </div>
           <div className="text-[11px] text-muted">
-            7g fark: {formatDelta(summary?.delta_7d_kg ?? null)}
+            {t('7g fark:')} {formatDelta(summary?.delta_7d_kg ?? null)}
           </div>
         </div>
 
         <div className="rounded-2xl border border-line bg-card p-3">
-          <div className="text-[11px] text-muted">30 Günlük Değişim</div>
+          <div className="text-[11px] text-muted">{t('30 Günlük Değişim')}</div>
           <div className="mt-1 text-lg font-bold text-fg">
             {formatDelta(summary?.delta_30d_kg ?? null)}
           </div>
-          <div className="text-[11px] text-muted">Trend eğrisi bazlı</div>
+          <div className="text-[11px] text-muted">{t('Trend eğrisi bazlı')}</div>
         </div>
 
         <button
@@ -421,7 +425,7 @@ export function WeightTrackerTab({
           className="rounded-2xl border border-line bg-card p-3 text-left hover:border-strong"
         >
           <div className="flex items-center justify-between text-[11px] text-muted">
-            <span>Hedefe Kalan</span>
+            <span>{t('Hedefe Kalan')}</span>
             <Target className="h-3.5 w-3.5 text-accent-text" />
           </div>
           <div className="mt-1 text-lg font-bold text-fg">
@@ -429,14 +433,14 @@ export function WeightTrackerTab({
               ? summary?.remaining_to_target_kg !== null && summary?.remaining_to_target_kg !== undefined
                 ? `${summary.remaining_to_target_kg > 0 ? '+' : ''}${summary.remaining_to_target_kg.toFixed(1)} kg`
                 : `${goals.target_weight_kg} kg`
-              : 'Hedef Belirle'}
+              : t('Hedef Belirle')}
           </div>
           <div className="truncate text-[11px] text-muted">
             {summary?.estimated_target_date
-              ? `Tahmini: ${formatTurkishShortDate(summary.estimated_target_date)}`
+              ? t('Tahmini: {date}', { date: formatShortDate(summary.estimated_target_date) })
               : goals.target_weight_kg !== null
-                ? `Hedef: ${goals.target_weight_kg} kg`
-                : 'Hedef kilo eklemek için dokun'}
+                ? t('Hedef: {kg} kg', { kg: goals.target_weight_kg })
+                : t('Hedef kilo eklemek için dokun')}
           </div>
         </button>
 
@@ -447,13 +451,18 @@ export function WeightTrackerTab({
               {summary?.total_change_kg !== null &&
               summary?.total_change_kg !== undefined &&
               summary.total_change_kg < 0
-                ? 'Bugüne Kadar Kayıp'
-                : 'Bugüne Kadar Değişim'}
+                ? t('Bugüne Kadar Kayıp')
+                : t('Bugüne Kadar Değişim')}
             </div>
             <div className="mt-0.5 truncate text-[11px] text-muted">
               {summary?.first && summary?.latest
-                ? `İlk: ${summary.first.weight_kg.toFixed(1)} kg (${formatTurkishShortDateWithYearIfDifferent(summary.first.date_key, summary.latest.date_key)}) → Son: ${summary.latest.weight_kg.toFixed(1)} kg · ${summary.total_count} tartı`
-                : 'Kayıt ekledikçe toplam değişim burada görünür'}
+                ? t('İlk: {first} kg ({date}) → Son: {last} kg · {n} tartı', {
+                    first: summary.first.weight_kg.toFixed(1),
+                    date: formatShortDateWithYearIfDifferent(summary.first.date_key, summary.latest.date_key),
+                    last: summary.latest.weight_kg.toFixed(1),
+                    n: summary.total_count,
+                  })
+                : t('Kayıt ekledikçe toplam değişim burada görünür')}
             </div>
           </div>
           <div className="shrink-0 text-right">
@@ -482,10 +491,10 @@ export function WeightTrackerTab({
       <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-fg">Kilo & Trend Grafiği</h3>
+            <h3 className="text-sm font-semibold text-fg">{t('Kilo & Trend Grafiği')}</h3>
             {selectedPoint && (
               <p className="text-[11px] text-muted">
-                {formatTurkishShortDate(selectedPoint.date_key)}: Tartı{' '}
+                {formatShortDate(selectedPoint.date_key)}: {t('Tartı')}{' '}
                 <strong className="text-fg">{selectedPoint.weight_kg.toFixed(1)} kg</strong> · Trend{' '}
                 <strong className="text-accent-text">{selectedPoint.trend_kg.toFixed(1)} kg</strong>
               </p>
@@ -501,7 +510,7 @@ export function WeightTrackerTab({
                   range === r ? 'bg-card text-fg shadow-xs' : 'text-muted'
                 }`}
               >
-                {r === 'all' ? 'Tümü' : `${r}G`}
+                {r === 'all' ? t('Tümü') : t('{n}G', { n: r })}
               </button>
             ))}
           </div>
@@ -600,7 +609,7 @@ export function WeightTrackerTab({
               fill="currentColor"
               className="text-muted"
             >
-              {formatTurkishShortDate(points[0].date_key)}
+              {formatShortDate(points[0].date_key)}
             </text>
             {points.length > 1 && (
               <text
@@ -611,26 +620,26 @@ export function WeightTrackerTab({
                 fill="currentColor"
                 className="text-muted"
               >
-                {formatTurkishShortDate(points[points.length - 1].date_key)}
+                {formatShortDate(points[points.length - 1].date_key)}
               </text>
             )}
           </svg>
         ) : (
           <div className="rounded-xl border border-dashed border-line py-8 text-center text-xs text-muted">
-            Grafik için en az 1 tartı girişi yapın.
+            {t('Grafik için en az 1 tartı girişi yapın.')}
           </div>
         )}
 
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-accent" /> 7G Trend
+            <span className="h-2 w-2 rounded-full bg-accent" /> {t('7G Trend')}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-fg-secondary" /> Günlük Tartı
+            <span className="h-2 w-2 rounded-full bg-fg-secondary" /> {t('Günlük Tartı')}
           </span>
           {goals.target_weight_kg !== null && (
             <span className="inline-flex items-center gap-1">
-              <span className="h-0.5 w-3 bg-emerald-500" /> Hedef ({goals.target_weight_kg} kg)
+              <span className="h-0.5 w-3 bg-emerald-500" /> {t('Hedef ({kg} kg)', { kg: goals.target_weight_kg })}
             </span>
           )}
         </div>
@@ -642,13 +651,13 @@ export function WeightTrackerTab({
           <div>
             <h3 className="text-sm font-semibold text-fg">
               {summaryMode === 'weekly'
-                ? 'Haftalık Kalori & Kilo Özeti'
-                : 'Aylık Kalori & Kilo Özeti'}
+                ? t('Haftalık Kalori & Kilo Özeti')
+                : t('Aylık Kalori & Kilo Özeti')}
             </h3>
             <span className="text-[11px] text-muted">
               {summaryMode === 'weekly'
-                ? 'Son 4 Hafta'
-                : `Son ${monthlyCorrelation.length} Ay`}
+                ? t('Son 4 Hafta')
+                : t('Son {n} Ay', { n: monthlyCorrelation.length })}
             </span>
           </div>
           <div className="flex rounded-lg bg-subtle p-0.5 text-[11px]">
@@ -659,7 +668,7 @@ export function WeightTrackerTab({
                 summaryMode === 'weekly' ? 'bg-card text-fg shadow-xs' : 'text-muted'
               }`}
             >
-              Haftalık
+              {t('Haftalık')}
             </button>
             <button
               type="button"
@@ -668,7 +677,7 @@ export function WeightTrackerTab({
                 summaryMode === 'monthly' ? 'bg-card text-fg shadow-xs' : 'text-muted'
               }`}
             >
-              Aylık
+              {t('Aylık')}
             </button>
           </div>
         </div>
@@ -686,9 +695,9 @@ export function WeightTrackerTab({
                   <div>
                     <div className="font-semibold text-fg">{w.label}</div>
                     <div className="text-[11px] text-muted">
-                      {w.days_logged} gün beslenme ·{' '}
-                      {w.avg_calories > 0 ? `${w.avg_calories} kcal/gün` : 'Kalori yok'} ·{' '}
-                      {w.avg_protein_g > 0 ? `${w.avg_protein_g}g P (%${w.protein_adherence_pct})` : ''}
+                      {t('{n} gün beslenme', { n: w.days_logged })} ·{' '}
+                      {w.avg_calories > 0 ? t('{n} kcal/gün', { n: w.avg_calories }) : t('Kalori yok')} ·{' '}
+                      {w.avg_protein_g > 0 ? t('{g}g P (%{pct})', { g: w.avg_protein_g, pct: w.protein_adherence_pct }) : ''}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -706,7 +715,7 @@ export function WeightTrackerTab({
                     >
                       {w.trend_delta_kg !== null
                         ? `${w.trend_delta_kg > 0 ? '+' : ''}${w.trend_delta_kg.toFixed(2)} kg`
-                        : 'Trend yok'}
+                        : t('Trend yok')}
                     </div>
                   </div>
                 </div>
@@ -727,7 +736,7 @@ export function WeightTrackerTab({
                       {m.label}
                       {m.weigh_in_count > 0 && (
                         <span className="ml-1.5 text-[11px] font-normal text-muted">
-                          · {m.weigh_in_count} tartı
+                          · {t('{n} tartı', { n: m.weigh_in_count })}
                         </span>
                       )}
                     </div>
@@ -744,11 +753,11 @@ export function WeightTrackerTab({
                             m.weight_delta_kg !== null
                               ? ' · '
                               : ''
-                          }${m.days_logged}g · ${m.avg_calories} kcal/g${
+                          }${t('{days}g · {kcal} kcal/g', { days: m.days_logged, kcal: m.avg_calories })}${
                             m.avg_protein_g > 0 ? ` · ${m.avg_protein_g}g P` : ''
                           }`
                         : m.weight_delta_kg === null
-                          ? 'Beslenme kaydı yok'
+                          ? t('Beslenme kaydı yok')
                           : ''}
                     </div>
                   </div>
@@ -773,7 +782,7 @@ export function WeightTrackerTab({
                       )}
                     </div>
                     <div className="text-[11px] text-muted">
-                      {m.avg_weight_kg !== null ? `Ort. ${m.avg_weight_kg.toFixed(1)} kg` : 'Tartı yok'}
+                      {m.avg_weight_kg !== null ? t('Ort. {kg} kg', { kg: m.avg_weight_kg.toFixed(1) }) : t('Tartı yok')}
                     </div>
                   </div>
                 </div>
@@ -786,7 +795,7 @@ export function WeightTrackerTab({
       {points.length > 0 && (
         <div className="rounded-2xl border border-line bg-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5 text-xs">
-            <span className="font-semibold text-fg">Tartı Geçmişi ({points.length})</span>
+            <span className="font-semibold text-fg">{t('Tartı Geçmişi')} ({points.length})</span>
             {totalHistoryPages > 1 && (
               <span className="text-[11px] text-muted">
                 {(safeHistoryPage - 1) * HISTORY_PAGE_SIZE + 1}–
@@ -808,7 +817,7 @@ export function WeightTrackerTab({
                     setWaistInput(p.waist_cm !== null ? String(p.waist_cm) : '');
                     setBodyFatInput(p.body_fat_pct !== null ? String(p.body_fat_pct) : '');
                     setNotesInput(p.notes || '');
-                    toast(`${formatTurkishShortDate(p.date_key)} düzenleme için yüklendi.`, 'info');
+                    toast(t('{date} düzenleme için yüklendi.', { date: formatShortDate(p.date_key) }), 'info');
                   }}
                   className="flex-1 text-left"
                 >
@@ -836,9 +845,9 @@ export function WeightTrackerTab({
                     </span>
                   </div>
                   <div className="text-[11px] text-muted">
-                    {formatTurkishShortDate(p.date_key)}
-                    {p.waist_cm !== null ? ` · Bel ${p.waist_cm} cm` : ''}
-                    {p.body_fat_pct !== null ? ` · Yağ %${p.body_fat_pct}` : ''}
+                    {formatShortDate(p.date_key)}
+                    {p.waist_cm !== null ? ` · ${t('Bel {cm} cm', { cm: p.waist_cm })}` : ''}
+                    {p.body_fat_pct !== null ? ` · ${t('Yağ %{n}', { n: p.body_fat_pct })}` : ''}
                     {p.notes ? ` · ${p.notes}` : ''}
                   </div>
                 </button>
@@ -846,7 +855,7 @@ export function WeightTrackerTab({
                   type="button"
                   onClick={() => handleDeleteMeasurement(p)}
                   className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-rose-500"
-                  aria-label="Sil"
+                  aria-label={t('Sil')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -862,10 +871,10 @@ export function WeightTrackerTab({
                 className="inline-flex items-center gap-1 rounded-lg border border-line bg-subtle px-2.5 py-1 font-medium text-fg disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                Önceki
+                {t('Önceki')}
               </button>
               <span className="text-[11px] text-muted">
-                Sayfa {safeHistoryPage} / {totalHistoryPages}
+                {t('Sayfa {page} / {total}', { page: safeHistoryPage, total: totalHistoryPages })}
               </span>
               <button
                 type="button"
@@ -873,7 +882,7 @@ export function WeightTrackerTab({
                 disabled={safeHistoryPage >= totalHistoryPages}
                 className="inline-flex items-center gap-1 rounded-lg border border-line bg-subtle px-2.5 py-1 font-medium text-fg disabled:opacity-40"
               >
-                Sonraki
+                {t('Sonraki')}
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>

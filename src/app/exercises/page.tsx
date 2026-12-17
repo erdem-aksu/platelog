@@ -10,6 +10,7 @@ import { ExerciseListSkeleton, Skeleton } from '@/components/Skeleton';
 import { EQUIPMENT_LABELS, MUSCLE_LABELS, equipmentLabel, muscleLabel } from '@/lib/labels';
 import type { ExerciseTemplate } from '@/lib/types';
 import { apiFetch, IS_BROWSER_STORAGE } from '@/lib/api-client';
+import { foldSearch, t } from '@/lib/i18n';
 
 export default function ExercisesPage() {
   const { activeProfileId } = useProfile();
@@ -59,7 +60,7 @@ export default function ExercisesPage() {
   const activeCount = exercises.length - archivedCount;
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('tr-TR');
+    const q = foldSearch(query.trim());
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     return exercises.filter((ex) => {
       if (showArchived ? !ex.is_archived : Boolean(ex.is_archived)) return false;
@@ -72,8 +73,8 @@ export default function ExercisesPage() {
       }
       if (equipment !== 'all' && ex.equipment !== equipment) return false;
       if (tokens.length > 0) {
-        const hay = `${ex.title} ${muscleLabel(ex.primary_muscle_group)} ${equipmentLabel(ex.equipment)}`.toLocaleLowerCase('tr-TR');
-        return tokens.every((t) => hay.includes(t));
+        const hay = foldSearch(`${ex.title} ${muscleLabel(ex.primary_muscle_group)} ${equipmentLabel(ex.equipment)}`);
+        return tokens.every((token) => hay.includes(token));
       }
       return true;
     });
@@ -115,7 +116,7 @@ export default function ExercisesPage() {
     const response = await apiFetch('/api/exercises/upload', { method: 'POST', body: formData });
     const data = await response.json();
     if (!response.ok || !data.url) {
-      toast(data.error || 'Dosya yüklenemedi.', 'error');
+      toast(data.error || t('Dosya yüklenemedi.'), 'error');
       return null;
     }
     return data.url as string;
@@ -152,7 +153,7 @@ export default function ExercisesPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast(data.error || 'Hareket oluşturulamadı.', 'error');
+        toast(data.error || t('Hareket oluşturulamadı.'), 'error');
         return;
       }
       if (data.exercise) {
@@ -162,7 +163,7 @@ export default function ExercisesPage() {
         setNewDesc('');
         clearPickedImage();
         clearPickedVideo();
-        toast('Özel hareket oluşturuldu.', 'success');
+        toast(t('Özel hareket oluşturuldu.'), 'success');
       }
     } finally {
       setCreating(false);
@@ -177,14 +178,14 @@ export default function ExercisesPage() {
             <Library className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-fg">Hareket Kütüphanesi</h1>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">{t('Hareket Kütüphanesi')}</h1>
             {loading ? (
               <Skeleton className="mt-1 h-3.5 w-28" />
             ) : (
               <p className="text-xs text-muted">
                 {showArchived
-                  ? `${filtered.length} arşivli hareket`
-                  : `${filtered.length} / ${activeCount} hareket`}
+                  ? t('{n} arşivli hareket', { n: filtered.length })
+                  : t('{shown} / {total} hareket', { shown: filtered.length, total: activeCount })}
               </p>
             )}
           </div>
@@ -195,7 +196,7 @@ export default function ExercisesPage() {
           className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white"
         >
           <Plus className="h-4 w-4" />
-          Özel Hareket
+          {t('Özel Hareket')}
         </button>
       </header>
 
@@ -206,7 +207,7 @@ export default function ExercisesPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Hareket ara..."
+            placeholder={t('Hareket ara...')}
             className="w-full rounded-xl border border-line bg-card py-2.5 pl-9 pr-3 text-sm text-fg outline-none focus:border-accent"
           />
         </div>
@@ -217,10 +218,10 @@ export default function ExercisesPage() {
             onChange={(e) => setMuscle(e.target.value)}
             className="rounded-xl border border-line bg-card px-3 py-2 text-xs text-fg-secondary"
           >
-            <option value="all">Tüm Kaslar</option>
+            <option value="all">{t('Tüm Kaslar')}</option>
             {Object.entries(MUSCLE_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {t(v)}
               </option>
             ))}
           </select>
@@ -230,10 +231,10 @@ export default function ExercisesPage() {
             onChange={(e) => setEquipment(e.target.value)}
             className="rounded-xl border border-line bg-card px-3 py-2 text-xs text-fg-secondary"
           >
-            <option value="all">Tüm Ekipmanlar</option>
+            <option value="all">{t('Tüm Ekipmanlar')}</option>
             {Object.entries(EQUIPMENT_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {t(v)}
               </option>
             ))}
           </select>
@@ -244,15 +245,15 @@ export default function ExercisesPage() {
             <span className="inline-flex items-center gap-1.5 font-medium text-fg-secondary">
               <Archive className="h-3.5 w-3.5 text-amber-500" />
               {showArchived
-                ? `Arşivlenmiş hareketler (${archivedCount})`
-                : `${archivedCount} arşivli hareket gizleniyor`}
+                ? t('Arşivlenmiş hareketler ({n})', { n: archivedCount })
+                : t('{n} arşivli hareket gizleniyor', { n: archivedCount })}
             </span>
             <button
               type="button"
               onClick={() => setShowArchived((v) => !v)}
               className="font-bold text-accent-text hover:underline"
             >
-              {showArchived ? 'Aktif Listeye Dön' : 'Arşivi Gör'}
+              {showArchived ? t('Aktif Listeye Dön') : t('Arşivi Gör')}
             </button>
           </div>
         )}
@@ -295,12 +296,12 @@ export default function ExercisesPage() {
                     <span>{equipmentLabel(ex.equipment)}</span>
                     {ex.is_custom && (
                       <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-500">
-                        Özel
+                        {t('Özel')}
                       </span>
                     )}
                     {ex.is_archived && (
                       <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-500">
-                        Arşivli
+                        {t('Arşivli')}
                       </span>
                     )}
                   </div>
@@ -310,7 +311,7 @@ export default function ExercisesPage() {
           })}
           {filtered.length > 200 && (
             <div className="py-2 text-center text-xs text-muted">
-              İlk 200 sonuç gösteriliyor, arama yaparak daraltabilirsin.
+              {t('İlk 200 sonuç gösteriliyor, arama yaparak daraltabilirsin.')}
             </div>
           )}
         </div>
@@ -340,7 +341,7 @@ export default function ExercisesPage() {
             className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card p-5 space-y-3 sm:rounded-3xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-fg">Yeni Özel Hareket</h2>
+              <h2 className="text-base font-bold text-fg">{t('Yeni Özel Hareket')}</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
@@ -355,7 +356,7 @@ export default function ExercisesPage() {
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
                 className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-strong bg-subtle text-muted hover:border-accent hover:text-accent-text"
-                title="Hareket görseli seç"
+                title={t('Hareket görseli seç')}
               >
                 {newImagePreview ? (
                   <img src={newImagePreview} alt="" className="h-full w-full object-cover" />
@@ -372,14 +373,14 @@ export default function ExercisesPage() {
                 )}
               </button>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="text-xs font-semibold text-fg">Görsel ve Video (opsiyonel)</div>
+                <div className="text-xs font-semibold text-fg">{t('Görsel ve Video (opsiyonel)')}</div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
                     className="rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text"
                   >
-                    {newImagePreview ? 'Görseli Değiştir' : 'Görsel Seç'}
+                    {newImagePreview ? t('Görseli Değiştir') : t('Görsel Seç')}
                   </button>
                   {newImagePreview && (
                     <button
@@ -387,7 +388,7 @@ export default function ExercisesPage() {
                       onClick={clearPickedImage}
                       className="rounded-lg bg-subtle px-2.5 py-1 text-[11px] font-semibold text-red-500"
                     >
-                      Görseli Kaldır
+                      {t('Görseli Kaldır')}
                     </button>
                   )}
                 </div>
@@ -398,7 +399,7 @@ export default function ExercisesPage() {
                     className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text"
                   >
                     <Video className="h-3 w-3" />
-                    {newVideoPreview ? 'Videoyu Değiştir' : 'Video Seç'}
+                    {newVideoPreview ? t('Videoyu Değiştir') : t('Video Seç')}
                   </button>
                   {newVideoPreview && (
                     <button
@@ -406,13 +407,14 @@ export default function ExercisesPage() {
                       onClick={clearPickedVideo}
                       className="rounded-lg bg-subtle px-2.5 py-1 text-[11px] font-semibold text-red-500"
                     >
-                      Videoyu Kaldır
+                      {t('Videoyu Kaldır')}
                     </button>
                   )}
                 </div>
                 <div className="text-[10px] text-muted">
-                  Görsel: JPG, PNG, WebP, GIF (maks 8 MB) · Video: MP4, MOV, WebM (maks{' '}
-                  {IS_BROWSER_STORAGE ? '8' : '50'} MB).
+                  {t('Görsel: JPG, PNG, WebP, GIF (maks 8 MB) · Video: MP4, MOV, WebM (maks {n} MB).', {
+                    n: IS_BROWSER_STORAGE ? '8' : '50',
+                  })}
                 </div>
               </div>
               <input
@@ -436,7 +438,7 @@ export default function ExercisesPage() {
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Hareket Adı"
+              placeholder={t('Hareket Adı')}
               className="w-full rounded-xl border border-line bg-input px-3 py-2.5 text-sm text-fg outline-none"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -447,7 +449,7 @@ export default function ExercisesPage() {
               >
                 {Object.entries(MUSCLE_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
-                    {v}
+                    {t(v)}
                   </option>
                 ))}
               </select>
@@ -458,7 +460,7 @@ export default function ExercisesPage() {
               >
                 {Object.entries(EQUIPMENT_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
-                    {v}
+                    {t(v)}
                   </option>
                 ))}
               </select>
@@ -468,16 +470,16 @@ export default function ExercisesPage() {
               onChange={(e) => setNewType(e.target.value)}
               className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs text-fg"
             >
-              <option value="weight_reps">Ağırlık & Tekrar</option>
-              <option value="reps_only">Tekrar (Ağırlıksız)</option>
-              <option value="duration">Süre (Saniye)</option>
-              <option value="distance_duration">Mesafe & Süre</option>
+              <option value="weight_reps">{t('Ağırlık & Tekrar')}</option>
+              <option value="reps_only">{t('Tekrar (Ağırlıksız)')}</option>
+              <option value="duration">{t('Süre (Saniye)')}</option>
+              <option value="distance_duration">{t('Mesafe & Süre')}</option>
             </select>
             <textarea
               rows={2}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
-              placeholder="Form açıklaması (opsiyonel)"
+              placeholder={t('Form açıklaması (opsiyonel)')}
               className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs text-fg outline-none"
             />
             <button
@@ -485,7 +487,7 @@ export default function ExercisesPage() {
               disabled={creating}
               className="w-full rounded-2xl bg-accent py-3 text-sm font-bold text-white disabled:opacity-50"
             >
-              {creating ? 'Oluşturuluyor...' : 'Hareketi Oluştur'}
+              {creating ? t('Oluşturuluyor...') : t('Hareketi Oluştur')}
             </button>
           </form>
         </ViewportPortal>

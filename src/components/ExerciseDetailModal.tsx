@@ -22,16 +22,16 @@ import {
 import { useDialog } from '@/components/DialogProvider';
 import { ViewportPortal } from '@/components/ViewportPortal';
 import {
-  EQUIPMENT_LABELS,
   EXERCISE_TYPE_LABELS,
   equipmentLabel,
   formatKg,
-  formatTurkishDate,
+  formatDateTime,
   getWorkingSetNumbers,
   muscleLabel,
 } from '@/lib/labels';
 import type { ExerciseStats, ExerciseTemplate, WorkoutSet } from '@/lib/types';
 import { apiFetch, IS_BROWSER_STORAGE } from '@/lib/api-client';
+import { localeTag, t } from '@/lib/i18n';
 
 export type ExerciseDetailTab = 'guide' | 'history' | 'stats';
 
@@ -57,7 +57,7 @@ type StatsChartMetric = 'weight' | 'e1rm' | 'volume' | 'reps';
 function formatShortDate(iso: string | null): string {
   if (!iso) return '-';
   try {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(localeTag(), {
       day: 'numeric',
       month: 'short',
       year: '2-digit',
@@ -69,7 +69,7 @@ function formatShortDate(iso: string | null): string {
 
 function formatAxisDate(iso: string): string {
   try {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(localeTag(), {
       day: 'numeric',
       month: 'short',
     }).format(new Date(iso));
@@ -186,7 +186,7 @@ export function ExerciseDetailModal({
   const imgSrc = exercise?.thumbnail_url || null;
 
   const formatMetricValue = (v: number): string => {
-    if (chartMetric === 'reps') return `${Math.round(v)} tekrar`;
+    if (chartMetric === 'reps') return t('{n} tekrar', { n: Math.round(v) });
     return `${formatKg(v)} kg`;
   };
 
@@ -212,7 +212,7 @@ export function ExerciseDetailModal({
         setExercise(data.exercise);
         setEditing(false);
         onUpdated?.(data.exercise);
-        toast('Hareket bilgileri güncellendi.', 'success');
+        toast(t('Hareket bilgileri güncellendi.'), 'success');
       }
     } finally {
       setSaving(false);
@@ -231,7 +231,7 @@ export function ExerciseDetailModal({
       const upRes = await apiFetch('/api/exercises/upload', { method: 'POST', body: fd });
       const upData = await upRes.json();
       if (!upRes.ok || !upData.url) {
-        toast(upData.error || 'Dosya yüklenemedi.', 'error');
+        toast(upData.error || t('Dosya yüklenemedi.'), 'error');
         return;
       }
 
@@ -243,15 +243,15 @@ export function ExerciseDetailModal({
       });
       const patchData = await patchRes.json();
       if (!patchRes.ok || !patchData.exercise) {
-        toast(patchData.error || 'Hareket medyası kaydedilemedi.', 'error');
+        toast(patchData.error || t('Hareket medyası kaydedilemedi.'), 'error');
         return;
       }
       setVideoFailed(false);
       setExercise(patchData.exercise);
       onUpdated?.(patchData.exercise);
-      toast(isVideo ? 'Hareket videosu güncellendi.' : 'Hareket görseli güncellendi.', 'success');
+      toast(isVideo ? t('Hareket videosu güncellendi.') : t('Hareket görseli güncellendi.'), 'success');
     } catch {
-      toast('Hareket medyası kaydedilirken bir hata oluştu.', 'error');
+      toast(t('Hareket medyası kaydedilirken bir hata oluştu.'), 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -269,14 +269,14 @@ export function ExerciseDetailModal({
       });
       const data = await res.json();
       if (!res.ok || !data.exercise) {
-        toast(data.error || 'Dosya kaldırılamadı.', 'error');
+        toast(data.error || t('Dosya kaldırılamadı.'), 'error');
         return;
       }
       setExercise(data.exercise);
       onUpdated?.(data.exercise);
-      toast(kind === 'image' ? 'Hareket görseli kaldırıldı.' : 'Hareket videosu kaldırıldı.', 'success');
+      toast(kind === 'image' ? t('Hareket görseli kaldırıldı.') : t('Hareket videosu kaldırıldı.'), 'success');
     } catch {
-      toast('Dosya kaldırılırken bir hata oluştu.', 'error');
+      toast(t('Dosya kaldırılırken bir hata oluştu.'), 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -293,7 +293,7 @@ export function ExerciseDetailModal({
       return;
     }
     if (!video.videoWidth || !video.videoHeight) {
-      toast('Video henüz hazır değil. Biraz bekleyip tekrar deneyin.', 'warning');
+      toast(t('Video henüz hazır değil. Biraz bekleyip tekrar deneyin.'), 'warning');
       return;
     }
 
@@ -304,7 +304,7 @@ export function ExerciseDetailModal({
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
       if (!context) {
-        toast('Video karesi alınamadı.', 'error');
+        toast(t('Video karesi alınamadı.'), 'error');
         return;
       }
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -312,7 +312,7 @@ export function ExerciseDetailModal({
         canvas.toBlob(resolve, 'image/jpeg', 0.9)
       );
       if (!blob) {
-        toast('Video karesi görsele dönüştürülemedi.', 'error');
+        toast(t('Video karesi görsele dönüştürülemedi.'), 'error');
         return;
       }
 
@@ -324,7 +324,7 @@ export function ExerciseDetailModal({
       });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok || !uploadData.url) {
-        toast(uploadData.error || 'Küçük resim kaydedilemedi.', 'error');
+        toast(uploadData.error || t('Küçük resim kaydedilemedi.'), 'error');
         return;
       }
 
@@ -335,15 +335,15 @@ export function ExerciseDetailModal({
       });
       const patchData = await patchRes.json();
       if (!patchRes.ok || !patchData.exercise) {
-        toast(patchData.error || 'Küçük resim kaydedilemedi.', 'error');
+        toast(patchData.error || t('Küçük resim kaydedilemedi.'), 'error');
         return;
       }
       setExercise(patchData.exercise);
       onUpdated?.(patchData.exercise);
       setThumbnailPickerOpen(false);
-      toast('Video karesi hareket küçük resmi yapıldı.', 'success');
+      toast(t('Video karesi hareket küçük resmi yapıldı.'), 'success');
     } catch {
-      toast('Video karesi kaydedilirken bir hata oluştu.', 'error');
+      toast(t('Video karesi kaydedilirken bir hata oluştu.'), 'error');
     } finally {
       setUploadingImage(false);
     }
@@ -354,9 +354,9 @@ export function ExerciseDetailModal({
     const nextArchived = explicitNext !== undefined ? explicitNext : !exercise.is_archived;
     if (nextArchived && explicitNext === undefined) {
       const ok = await confirm({
-        title: 'Hareketi Arşivle / Gizle',
-        message: `"${exercise.title}" hareket kütüphanesinden ve hareket seçiciden gizlenecek. Geçmiş antrenmanların ve istatistiklerin aynen korunur.`,
-        confirmLabel: 'Arşivle',
+        title: t('Hareketi Arşivle / Gizle'),
+        message: t('"{title}" hareket kütüphanesinden ve hareket seçiciden gizlenecek. Geçmiş antrenmanların ve istatistiklerin aynen korunur.', { title: exercise.title }),
+        confirmLabel: t('Arşivle'),
         tone: 'primary',
       });
       if (!ok) return;
@@ -371,22 +371,22 @@ export function ExerciseDetailModal({
       });
       const data = await res.json();
       if (!res.ok || !data.exercise) {
-        toast(data.error || 'İşlem başarısız.', 'error');
+        toast(data.error || t('İşlem başarısız.'), 'error');
         return;
       }
       setExercise(data.exercise);
       onUpdated?.(data.exercise);
       toast(
         nextArchived
-          ? 'Hareket arşivlendi (geçmiş verilerin korundu).'
-          : 'Hareket arşivden çıkarıldı.',
+          ? t('Hareket arşivlendi (geçmiş verilerin korundu).')
+          : t('Hareket arşivden çıkarıldı.'),
         'info'
       );
       if (nextArchived) {
         onClose();
       }
     } catch {
-      toast('Arşivleme sırasında bir hata oluştu.', 'error');
+      toast(t('Arşivleme sırasında bir hata oluştu.'), 'error');
     } finally {
       setArchiving(false);
     }
@@ -395,9 +395,9 @@ export function ExerciseDetailModal({
   async function handleDeleteCustom() {
     if (!exercise || !exercise.is_custom) return;
     const ok = await confirm({
-      title: 'Özel Hareketi Sil',
-      message: `"${exercise.title}" özel hareketi kalıcı olarak silinsin mi?`,
-      confirmLabel: 'Sil',
+      title: t('Özel Hareketi Sil'),
+      message: t('"{title}" özel hareketi kalıcı olarak silinsin mi?', { title: exercise.title }),
+      confirmLabel: t('Sil'),
       tone: 'danger',
     });
     if (!ok) return;
@@ -409,12 +409,12 @@ export function ExerciseDetailModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        if (!exercise.is_archived && String(data.error || '').includes('kullanıldığı için')) {
+        if (!exercise.is_archived && res.status === 400) {
           const archiveInstead = await confirm({
-            title: 'Geçmişte Kullanılmış',
+            title: t('Geçmişte Kullanılmış'),
             message:
-              'Bu özel hareket bir rutinde veya geçmiş antrenmanda kayıtlı olduğu için silinemiyor. Geçmişini bozmadan kütüphaneden gizlemek (arşivlemek) ister misin?',
-            confirmLabel: 'Arşivle / Gizle',
+              t('Bu özel hareket bir rutinde veya geçmiş antrenmanda kayıtlı olduğu için silinemiyor. Geçmişini bozmadan kütüphaneden gizlemek (arşivlemek) ister misin?'),
+            confirmLabel: t('Arşivle / Gizle'),
             tone: 'primary',
           });
           if (archiveInstead) {
@@ -422,14 +422,14 @@ export function ExerciseDetailModal({
           }
           return;
         }
-        toast(data.error || 'Hareket silinemedi.', 'error');
+        toast(data.error || t('Hareket silinemedi.'), 'error');
         return;
       }
-      toast('Özel hareket silindi.', 'info');
+      toast(t('Özel hareket silindi.'), 'info');
       onDeleted?.(exercise.id);
       onClose();
     } catch {
-      toast('Hareket silinirken bir hata oluştu.', 'error');
+      toast(t('Hareket silinirken bir hata oluştu.'), 'error');
     } finally {
       setDeleting(false);
     }
@@ -449,7 +449,7 @@ export function ExerciseDetailModal({
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div className="min-w-0 pr-3">
             <h2 className="truncate text-lg font-bold text-fg">
-              {exercise?.title || 'Yükleniyor...'}
+              {exercise?.title || t('Yükleniyor...')}
             </h2>
             {exercise && (
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
@@ -457,19 +457,19 @@ export function ExerciseDetailModal({
                   {muscleLabel(exercise.primary_muscle_group)}
                 </span>
                 <span className="rounded-md bg-subtle px-2 py-0.5 text-fg-secondary">
-                  {EQUIPMENT_LABELS[exercise.equipment] || equipmentLabel(exercise.equipment)}
+                  {equipmentLabel(exercise.equipment)}
                 </span>
                 <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">
-                  {EXERCISE_TYPE_LABELS[exercise.type] || exercise.type}
+                  {t(EXERCISE_TYPE_LABELS[exercise.type] || exercise.type)}
                 </span>
                 {exercise.is_custom && (
                   <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-500">
-                    Özel
+                    {t('Özel')}
                   </span>
                 )}
                 {exercise.is_archived && (
                   <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-500">
-                    Arşivli
+                    {t('Arşivli')}
                   </span>
                 )}
               </div>
@@ -486,8 +486,8 @@ export function ExerciseDetailModal({
                     ? 'bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25'
                     : 'bg-subtle text-fg-secondary hover:text-amber-500'
                 }`}
-                title={exercise.is_archived ? 'Arşivden Çıkar' : 'Arşivle / Gizle'}
-                aria-label={exercise.is_archived ? 'Arşivden Çıkar' : 'Arşivle / Gizle'}
+                title={exercise.is_archived ? t('Arşivden Çıkar') : t('Arşivle / Gizle')}
+                aria-label={exercise.is_archived ? t('Arşivden Çıkar') : t('Arşivle / Gizle')}
               >
                 {exercise.is_archived ? (
                   <ArchiveRestore className="h-4 w-4" />
@@ -502,8 +502,8 @@ export function ExerciseDetailModal({
                 disabled={deleting}
                 onClick={handleDeleteCustom}
                 className="rounded-full bg-red-500/15 p-2 text-red-500 hover:bg-red-500/25 disabled:opacity-50"
-                title="Özel Hareketi Sil"
-                aria-label="Özel Hareketi Sil"
+                title={t('Özel Hareketi Sil')}
+                aria-label={t('Özel Hareketi Sil')}
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -520,7 +520,7 @@ export function ExerciseDetailModal({
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {loading ? (
-            <div className="py-12 text-center text-sm text-muted">Hareket bilgileri yükleniyor...</div>
+            <div className="py-12 text-center text-sm text-muted">{t('Hareket bilgileri yükleniyor...')}</div>
           ) : exercise ? (
             <>
               <div className="relative overflow-hidden rounded-2xl border border-line bg-white">
@@ -546,7 +546,7 @@ export function ExerciseDetailModal({
                 ) : (
                   <div className="flex h-36 flex-col items-center justify-center gap-2 bg-subtle text-muted">
                     <Dumbbell className="h-8 w-8" />
-                    <span className="text-xs">Görsel / video mevcut değil</span>
+                    <span className="text-xs">{t('Görsel / video mevcut değil')}</span>
                   </div>
                 )}
 
@@ -559,7 +559,7 @@ export function ExerciseDetailModal({
                   onClick={() => imageInputRef.current?.click()}
                   className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-fg disabled:opacity-50"
                 >
-                  {imgSrc ? 'Görsel Değiştir' : 'Görsel Ekle'}
+                  {imgSrc ? t('Görsel Değiştir') : t('Görsel Ekle')}
                 </button>
                 {exercise.thumbnail_url && (
                   <button
@@ -568,17 +568,17 @@ export function ExerciseDetailModal({
                     onClick={() => handleRemoveMedia('image')}
                     className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-red-500 disabled:opacity-50"
                   >
-                    Görseli Kaldır
+                    {t('Görseli Kaldır')}
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={uploadingImage}
                   onClick={() => videoInputRef.current?.click()}
-                  title={`Video ekle (maks ${IS_BROWSER_STORAGE ? '8' : '50'} MB)`}
+                  title={t('Video ekle (maks {n} MB)', { n: IS_BROWSER_STORAGE ? '8' : '50' })}
                   className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-fg disabled:opacity-50"
                 >
-                  {exercise.video_url ? 'Video Değiştir' : 'Video Ekle'}
+                  {exercise.video_url ? t('Video Değiştir') : t('Video Ekle')}
                 </button>
                 {exercise.video_url && (
                   <>
@@ -589,7 +589,7 @@ export function ExerciseDetailModal({
                       className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-2 text-[11px] font-semibold text-accent-text disabled:opacity-50"
                     >
                       <Camera className="h-3.5 w-3.5" />
-                      Küçük resmi seç
+                      {t('Küçük resmi seç')}
                     </button>
                     <button
                       type="button"
@@ -597,7 +597,7 @@ export function ExerciseDetailModal({
                       onClick={() => handleRemoveMedia('video')}
                       className="rounded-lg bg-subtle px-2.5 py-2 text-[11px] font-semibold text-red-500 disabled:opacity-50"
                     >
-                      Videoyu Kaldır
+                      {t('Videoyu Kaldır')}
                     </button>
                   </>
                 )}
@@ -626,7 +626,7 @@ export function ExerciseDetailModal({
                   }`}
                 >
                   <ListOrdered className="h-3.5 w-3.5" />
-                  Talimatlar
+                  {t('Talimatlar')}
                 </button>
                 <button
                   type="button"
@@ -636,7 +636,7 @@ export function ExerciseDetailModal({
                   }`}
                 >
                   <History className="h-3.5 w-3.5" />
-                  Geçmiş ({history.length})
+                  {t('Geçmiş ({n})', { n: history.length })}
                 </button>
                 <button
                   type="button"
@@ -646,7 +646,7 @@ export function ExerciseDetailModal({
                   }`}
                 >
                   <BarChart3 className="h-3.5 w-3.5" />
-                  İstatistik
+                  {t('İstatistik')}
                 </button>
               </div>
 
@@ -654,7 +654,7 @@ export function ExerciseDetailModal({
                 <div className="space-y-3">
                   {exercise.secondary_muscle_groups.length > 0 && (
                     <div className="text-xs text-muted">
-                      <span className="font-medium text-fg-secondary">İkincil Kaslar: </span>
+                      <span className="font-medium text-fg-secondary">{t('İkincil Kaslar:')} </span>
                       {exercise.secondary_muscle_groups.map(muscleLabel).join(', ')}
                     </div>
                   )}
@@ -663,25 +663,25 @@ export function ExerciseDetailModal({
                     <div className="space-y-3 rounded-2xl border border-line bg-subtle p-4">
                       <div>
                         <label className="mb-1 block text-xs font-medium text-fg-secondary">
-                          Kısa Açıklama / Form İpucu
+                          {t('Kısa Açıklama / Form İpucu')}
                         </label>
                         <textarea
                           rows={2}
                           value={descInput}
                           onChange={(e) => setDescInput(e.target.value)}
-                          placeholder="Örn: Dirsekler 45° gövdeye yakın, kontrollü nefes..."
+                          placeholder={t('Örn: Dirsekler 45° gövdeye yakın, kontrollü nefes...')}
                           className="w-full rounded-xl border border-line bg-input px-3 py-2 text-sm text-fg outline-none focus:border-accent"
                         />
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-medium text-fg-secondary">
-                          Adım Adım Talimatlar (Her satır bir adım)
+                          {t('Adım Adım Talimatlar (Her satır bir adım)')}
                         </label>
                         <textarea
                           rows={5}
                           value={instInput}
                           onChange={(e) => setInstInput(e.target.value)}
-                          placeholder="1. Adım..."
+                          placeholder={t('1. Adım...')}
                           className="w-full rounded-xl border border-line bg-input px-3 py-2 text-sm text-fg outline-none focus:border-accent"
                         />
                       </div>
@@ -691,7 +691,7 @@ export function ExerciseDetailModal({
                           onClick={() => setEditing(false)}
                           className="rounded-xl bg-card px-3 py-2 text-xs font-semibold text-fg-secondary"
                         >
-                          İptal
+                          {t('İptal')}
                         </button>
                         <button
                           type="button"
@@ -700,7 +700,7 @@ export function ExerciseDetailModal({
                           className="inline-flex items-center gap-1 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                         >
                           <Check className="h-3.5 w-3.5" />
-                          {saving ? 'Kaydediliyor...' : 'Kaydet'}
+                          {saving ? t('Kaydediliyor...') : t('Kaydet')}
                         </button>
                       </div>
                     </div>
@@ -708,7 +708,7 @@ export function ExerciseDetailModal({
                     <div className="space-y-3 rounded-2xl border border-line bg-subtle/60 p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-                          Yapılış Talimatları
+                          {t('Yapılış Talimatları')}
                         </span>
                         <button
                           type="button"
@@ -716,7 +716,7 @@ export function ExerciseDetailModal({
                           className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
-                          Düzenle
+                          {t('Düzenle')}
                         </button>
                       </div>
 
@@ -739,7 +739,7 @@ export function ExerciseDetailModal({
                         </ol>
                       ) : !exercise.description ? (
                         <p className="text-xs text-muted">
-                          Bu hareket için kayıtlı talimat yok. &quot;Düzenle&quot; ile kendi notunu veya adımları ekleyebilirsin.
+                          {t('Bu hareket için kayıtlı talimat yok. "Düzenle" ile kendi notunu veya adımları ekleyebilirsin.')}
                         </p>
                       ) : null}
                     </div>
@@ -751,7 +751,7 @@ export function ExerciseDetailModal({
                 <div className="space-y-2.5">
                   {history.length === 0 ? (
                     <div className="rounded-2xl border border-line bg-subtle p-6 text-center text-xs text-muted">
-                      Bu profilde henüz kayıtlı geçmiş yok.
+                      {t('Bu profilde henüz kayıtlı geçmiş yok.')}
                     </div>
                   ) : (
                     history.map((h) => (
@@ -764,7 +764,7 @@ export function ExerciseDetailModal({
                             {h.workout_title}
                           </div>
                           <div className="shrink-0 text-[11px] text-muted">
-                            {formatTurkishDate(h.start_time)}
+                            {formatDateTime(h.start_time)}
                           </div>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -775,11 +775,11 @@ export function ExerciseDetailModal({
                                 key={idx}
                                 className="rounded-lg border border-line bg-card px-2.5 py-1 text-xs text-fg-secondary"
                               >
-                                {s.type === 'warmup' ? 'Isınma: ' : `${workingNums[idx]}. `}
+                                {s.type === 'warmup' ? `${t('Isınma')}: ` : `${t('set_no::{n}.', { n: workingNums[idx] })} `}
                                 {s.weight_kg !== null ? `${formatKg(s.weight_kg)} kg` : ''}
                                 {s.weight_kg !== null && s.reps !== null ? ' × ' : ''}
-                                {s.reps !== null ? `${s.reps} tek.` : ''}
-                                {s.duration_seconds !== null ? `${s.duration_seconds} sn` : ''}
+                                {s.reps !== null ? t('{n} tek.', { n: s.reps }) : ''}
+                                {s.duration_seconds !== null ? t('{n} sn', { n: s.duration_seconds }) : ''}
                               </span>
                             ));
                           })()}
@@ -794,7 +794,7 @@ export function ExerciseDetailModal({
                 <div className="space-y-3.5">
                   {!stats || stats.total_sessions === 0 ? (
                     <div className="rounded-2xl border border-line bg-subtle p-6 text-center text-xs text-muted">
-                      Bu profilde bu hareket için henüz istatistik verisi bulunmuyor.
+                      {t('Bu profilde bu hareket için henüz istatistik verisi bulunmuyor.')}
                     </div>
                   ) : (
                     <>
@@ -803,7 +803,7 @@ export function ExerciseDetailModal({
                         <div className="grid grid-cols-2 gap-2">
                           <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-0.5">
                             <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-amber-500">
-                              <Trophy className="h-3 w-3" /> En Ağır Kilo
+                              <Trophy className="h-3 w-3" /> {t('En Ağır Kilo')}
                             </div>
                             <div className="text-base font-extrabold text-fg">
                               {formatKg(stats.max_weight)} kg
@@ -815,7 +815,7 @@ export function ExerciseDetailModal({
 
                           <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-0.5">
                             <div className="text-[10px] font-bold uppercase text-amber-500">
-                              Tahmini 1RM
+                              {t('Tahmini 1RM')}
                             </div>
                             <div className="text-base font-extrabold text-fg">
                               {stats.max_e1rm > 0 ? `${formatKg(stats.max_e1rm)} kg` : '-'}
@@ -827,19 +827,19 @@ export function ExerciseDetailModal({
 
                           <div className="rounded-2xl border border-line bg-subtle/60 p-3 space-y-0.5">
                             <div className="text-[10px] font-bold uppercase text-muted">
-                              En İyi Tek Set
+                              {t('En İyi Tek Set')}
                             </div>
                             <div className="text-sm font-extrabold text-fg">
                               {stats.best_set_label || '-'}
                             </div>
                             <div className="text-[10px] text-muted">
-                              {stats.best_set_volume > 0 ? `${formatKg(stats.best_set_volume)} kg hacim` : '-'}
+                              {stats.best_set_volume > 0 ? t('{kg} kg hacim', { kg: formatKg(stats.best_set_volume) }) : '-'}
                             </div>
                           </div>
 
                           <div className="rounded-2xl border border-line bg-subtle/60 p-3 space-y-0.5">
                             <div className="text-[10px] font-bold uppercase text-muted">
-                              En İyi Seans Hacmi
+                              {t('En İyi Seans Hacmi')}
                             </div>
                             <div className="text-sm font-extrabold text-fg">
                               {formatKg(stats.best_session_volume)} kg
@@ -854,19 +854,19 @@ export function ExerciseDetailModal({
                       {/* Cumulative Totals Strip */}
                       <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-line bg-subtle/50 p-3 text-center">
                         <div>
-                          <div className="text-[10px] uppercase text-muted">Seans</div>
+                          <div className="text-[10px] uppercase text-muted">{t('Seans')}</div>
                           <div className="text-sm font-extrabold text-fg">{stats.total_sessions}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] uppercase text-muted">Set</div>
+                          <div className="text-[10px] uppercase text-muted">{t('istatistik::Set')}</div>
                           <div className="text-sm font-extrabold text-fg">{stats.total_sets}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] uppercase text-muted">Tekrar</div>
+                          <div className="text-[10px] uppercase text-muted">{t('Tekrar')}</div>
                           <div className="text-sm font-extrabold text-fg">{stats.total_reps}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] uppercase text-muted">Tonaj</div>
+                          <div className="text-[10px] uppercase text-muted">{t('Tonaj')}</div>
                           <div className="text-sm font-extrabold text-accent-text">
                             {stats.total_volume_kg > 0 ? formatVolumeCompact(stats.total_volume_kg) : '-'}
                           </div>
@@ -877,15 +877,15 @@ export function ExerciseDetailModal({
                       <div className="rounded-2xl border border-line bg-subtle/50 p-3.5 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                            Gelişim Grafiği
+                            {t('Gelişim Grafiği')}
                           </span>
                           <div className="flex gap-0.5 rounded-lg bg-card p-0.5 border border-line text-[10px]">
                             {(
                               [
                                 { id: 'weight', label: 'Max KG' },
                                 { id: 'e1rm', label: '1RM' },
-                                { id: 'volume', label: 'Hacim' },
-                                { id: 'reps', label: 'Tekrar' },
+                                { id: 'volume', label: t('Hacim') },
+                                { id: 'reps', label: t('Tekrar') },
                               ] as const
                             ).map((m) => (
                               <button
@@ -909,7 +909,7 @@ export function ExerciseDetailModal({
 
                         {progressPoints.length < 2 ? (
                           <div className="py-5 text-center text-xs text-muted">
-                            Grafik için en az 2 seans verisi gerekli.
+                            {t('Grafik için en az 2 seans verisi gerekli.')}
                           </div>
                         ) : (
                           (() => {
@@ -1004,7 +1004,7 @@ export function ExerciseDetailModal({
 
                                 <div className="flex justify-between text-[10px] text-muted px-1">
                                   <span>{coords[0].dateLabel}</span>
-                                  <span className="opacity-70">Detay için noktaya dokun</span>
+                                  <span className="opacity-70">{t('Detay için noktaya dokun')}</span>
                                   <span>{coords[coords.length - 1].dateLabel}</span>
                                 </div>
                               </div>
@@ -1018,7 +1018,7 @@ export function ExerciseDetailModal({
                         <div className="rounded-2xl border border-line bg-subtle/50 p-3 space-y-2">
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="font-bold uppercase tracking-wider text-muted">
-                              Son İki Seans Karşılaştırması
+                              {t('Son İki Seans Karşılaştırması')}
                             </span>
                             <span className="text-muted">
                               {formatShortDate(sessionComparison.prev.start_time)} →{' '}
@@ -1048,7 +1048,7 @@ export function ExerciseDetailModal({
                               </div>
                             </div>
                             <div className="rounded-xl bg-card p-2 border border-line">
-                              <div className="text-[10px] text-muted">Hacim</div>
+                              <div className="text-[10px] text-muted">{t('Hacim')}</div>
                               <div
                                 className={`mt-0.5 text-xs font-extrabold ${
                                   sessionComparison.volumeDiff > 0
@@ -1063,7 +1063,7 @@ export function ExerciseDetailModal({
                               </div>
                             </div>
                             <div className="rounded-xl bg-card p-2 border border-line">
-                              <div className="text-[10px] text-muted">Tekrar</div>
+                              <div className="text-[10px] text-muted">{t('Tekrar')}</div>
                               <div
                                 className={`mt-0.5 text-xs font-extrabold ${
                                   sessionComparison.repsDiff > 0
@@ -1096,12 +1096,12 @@ export function ExerciseDetailModal({
         >
           <div className="max-h-[92%] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-card p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-fg">Videodan küçük resim seç</h3>
+              <h3 className="text-sm font-bold text-fg">{t('Videodan küçük resim seç')}</h3>
               <button
                 type="button"
                 onClick={() => setThumbnailPickerOpen(false)}
                 className="rounded-full bg-subtle p-2 text-fg-secondary"
-                aria-label="Kapat"
+                aria-label={t('Kapat')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1120,7 +1120,7 @@ export function ExerciseDetailModal({
               onClick={handleCaptureVideoThumbnail}
               className="mt-3 w-full rounded-xl bg-accent px-3 py-2.5 text-sm font-bold text-white disabled:opacity-50"
             >
-              {uploadingImage ? 'Kaydediliyor...' : 'Bu Kareyi Kullan'}
+              {uploadingImage ? t('Kaydediliyor...') : t('Bu Kareyi Kullan')}
             </button>
           </div>
         </ViewportPortal>

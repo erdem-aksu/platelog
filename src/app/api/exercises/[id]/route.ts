@@ -9,8 +9,10 @@ import {
   updateExercise,
 } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(
+async function handleGET(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -21,7 +23,7 @@ export async function GET(
 
     const exercise = getExercise(id);
     if (!exercise) {
-      return NextResponse.json({ error: 'Egzersiz bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Egzersiz bulunamadı.') }, { status: 404 });
     }
 
     const history = getExerciseHistory(id, profileId, 20);
@@ -33,7 +35,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -53,7 +55,7 @@ export async function PATCH(
       is_archived: typeof body.is_archived === 'boolean' ? body.is_archived : undefined,
     });
     if (!exercise) {
-      return NextResponse.json({ error: 'Egzersiz bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Egzersiz bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ exercise });
   } catch (err) {
@@ -61,7 +63,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -69,10 +71,14 @@ export async function DELETE(
     const { id } = await context.params;
     const deleted = deleteExercise(id);
     if (!deleted) {
-      return NextResponse.json({ error: 'Egzersiz bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Egzersiz bulunamadı.') }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
     return errorResponse(err, 400);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const PATCH = withLocale(handlePATCH);
+export const DELETE = withLocale(handleDELETE);

@@ -1,57 +1,60 @@
+import { msg, localeTag, t } from './i18n';
+
+// Values are Turkish keys; use `t()` or the helpers below to display them.
 export const MUSCLE_LABELS: Record<string, string> = {
-  abdominals: 'Karın',
-  abductors: 'Abdüktör',
-  adductors: 'Addüktör',
-  biceps: 'Biceps',
-  calves: 'Baldır',
-  cardio: 'Kardiyo',
-  chest: 'Göğüs',
-  forearms: 'Ön Kol',
-  full_body: 'Tüm Vücut',
-  glutes: 'Kalça',
-  hamstrings: 'Arka Bacak',
-  lats: 'Kanat (Lats)',
-  lower_back: 'Bel',
-  neck: 'Boyun',
-  quadriceps: 'Ön Bacak',
-  shoulders: 'Omuz',
-  traps: 'Trapez',
-  triceps: 'Triceps',
-  upper_back: 'Üst Sırt',
-  other: 'Diğer',
+  abdominals: msg('Karın'),
+  abductors: msg('Abdüktör'),
+  adductors: msg('Addüktör'),
+  biceps: msg('Biceps'),
+  calves: msg('Baldır'),
+  cardio: msg('Kardiyo'),
+  chest: msg('Göğüs'),
+  forearms: msg('Ön Kol'),
+  full_body: msg('Tüm Vücut'),
+  glutes: msg('Kalça'),
+  hamstrings: msg('Arka Bacak'),
+  lats: msg('Kanat (Lats)'),
+  lower_back: msg('Bel'),
+  neck: msg('Boyun'),
+  quadriceps: msg('Ön Bacak'),
+  shoulders: msg('Omuz'),
+  traps: msg('Trapez'),
+  triceps: msg('Triceps'),
+  upper_back: msg('Üst Sırt'),
+  other: msg('Diğer'),
 };
 
 export const EQUIPMENT_LABELS: Record<string, string> = {
-  none: 'Vücut Ağırlığı',
-  barbell: 'Halter (Barbell)',
-  dumbbell: 'Dambıl',
-  kettlebell: 'Kettlebell',
-  machine: 'Makine',
-  plate: 'Plaka',
-  resistance_band: 'Direnç Bandı',
-  suspension: 'TRX / Askı',
-  other: 'Diğer',
+  none: msg('Vücut Ağırlığı'),
+  barbell: msg('Halter (Barbell)'),
+  dumbbell: msg('Dambıl'),
+  kettlebell: msg('Kettlebell'),
+  machine: msg('Makine'),
+  plate: msg('Plaka'),
+  resistance_band: msg('Direnç Bandı'),
+  suspension: msg('TRX / Askı'),
+  other: msg('Diğer'),
 };
 
 export const EXERCISE_TYPE_LABELS: Record<string, string> = {
-  weight_reps: 'Ağırlık & Tekrar',
-  reps_only: 'Tekrar (Ağırlıksız)',
-  duration: 'Süre',
-  distance_duration: 'Mesafe & Süre',
-  weight_duration: 'Ağırlık & Süre',
-  bodyweight_reps: 'Vücut Ağırlığı Tekrar',
-  weighted_bodyweight: 'Ağırlıklı Vücut Ağırlığı',
-  assisted_bodyweight: 'Destekli Vücut Ağırlığı',
+  weight_reps: msg('Ağırlık & Tekrar'),
+  reps_only: msg('Tekrar (Ağırlıksız)'),
+  duration: msg('Süre'),
+  distance_duration: msg('Mesafe & Süre'),
+  weight_duration: msg('Ağırlık & Süre'),
+  bodyweight_reps: msg('Vücut Ağırlığı Tekrar'),
+  weighted_bodyweight: msg('Ağırlıklı Vücut Ağırlığı'),
+  assisted_bodyweight: msg('Destekli Vücut Ağırlığı'),
 };
 
 export function muscleLabel(key?: string | null): string {
-  if (!key) return 'Diğer';
-  return MUSCLE_LABELS[key] || key;
+  if (!key) return t('Diğer');
+  return t(MUSCLE_LABELS[key] || key);
 }
 
 export function equipmentLabel(key?: string | null): string {
-  if (!key) return 'Diğer';
-  return EQUIPMENT_LABELS[key] || key;
+  if (!key) return t('Diğer');
+  return t(EQUIPMENT_LABELS[key] || key);
 }
 
 export function formatDurationSeconds(totalSec: number): string {
@@ -68,15 +71,15 @@ export function formatDurationSeconds(totalSec: number): string {
 export function formatWorkoutDuration(startIso: string, endIso: string): string {
   const diffMs = Math.max(0, new Date(endIso).getTime() - new Date(startIso).getTime());
   const mins = Math.round(diffMs / 60000);
-  if (mins < 60) return `${mins} dk`;
+  if (mins < 60) return t('{m} dk', { m: mins });
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m > 0 ? `${h} sa ${m} dk` : `${h} sa`;
+  return m > 0 ? t('{h} sa {m} dk', { h, m }) : t('{h} sa', { h });
 }
 
-export function formatTurkishDate(iso: string): string {
+export function formatDateTime(iso: string): string {
   try {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(localeTag(), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -92,6 +95,26 @@ export function formatKg(val: number): string {
   const rounded = Math.round(val * 100) / 100;
   if (Number.isInteger(rounded)) return String(rounded);
   return Number(rounded.toFixed(2)).toString();
+}
+
+// Default names created by the app; if the user renames them they are shown as is.
+const BUILTIN_NAMES = new Set<string>([
+  msg('Sporcu'),
+  msg('Örnek Sporcu'),
+  msg('Ev Salonu'),
+  msg('Olimpik Barbell'),
+  msg('Olimpik EZ-Bar'),
+  msg('Standart Dambıl'),
+  msg('Hazır Dambıl'),
+  msg('Sehpa Bacak Pimi'),
+  msg('Sabit Barbell (Rack)'),
+  msg('Sabit Z-Bar'),
+  msg('Sabit Dambıl Çifti'),
+]);
+
+/** Used when displaying profile, gym, bar and station names (not in edit fields). */
+export function displayName(name: string): string {
+  return BUILTIN_NAMES.has(name) ? t(name) : name;
 }
 
 export function getWorkingSetNumbers(sets: ReadonlyArray<{ type?: string | null }>): number[] {

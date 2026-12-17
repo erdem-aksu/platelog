@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { muscleLabel } from '@/lib/labels';
 import { SvgMuscleHeatmap } from '@/components/SvgMuscleHeatmap';
+import { msg, t } from '@/lib/i18n';
 
 export interface HeatmapExerciseInput {
   primary_muscle_group?: string | null;
@@ -30,23 +31,23 @@ const FULL_BODY_TARGETS = [
 ];
 
 const HEATMAP_MUSCLE_LABELS: Record<string, string> = {
-  shoulders: 'Omuz',
-  chest: 'Göğüs',
-  triceps: 'Triceps (Arka Kol)',
-  biceps: 'Biceps (Ön Kol)',
-  upper_back: 'Üst Sırt',
-  lats: 'Kanat',
-  lower_back: 'Bel',
-  quadriceps: 'Ön Bacak',
-  hamstrings: 'Arka Bacak',
-  glutes: 'Kalça',
-  calves: 'Baldır',
-  abdominals: 'Karın',
-  forearms: 'Ön Kol (Bilek)',
-  traps: 'Trapez',
-  neck: 'Boyun',
-  abductors: 'Abdüktör',
-  adductors: 'Addüktör',
+  shoulders: msg('Omuz'),
+  chest: msg('Göğüs'),
+  triceps: msg('Triceps (Arka Kol)'),
+  biceps: msg('Biceps (Ön Kol)'),
+  upper_back: msg('Üst Sırt'),
+  lats: msg('Kanat'),
+  lower_back: msg('Bel'),
+  quadriceps: msg('Ön Bacak'),
+  hamstrings: msg('Arka Bacak'),
+  glutes: msg('Kalça'),
+  calves: msg('Baldır'),
+  abdominals: msg('Karın'),
+  forearms: msg('Ön Kol (Bilek)'),
+  traps: msg('Trapez'),
+  neck: msg('Boyun'),
+  abductors: msg('Abdüktör'),
+  adductors: msg('Addüktör'),
 };
 
 function formatSetCount(n: number): string {
@@ -55,7 +56,7 @@ function formatSetCount(n: number): string {
 }
 
 export function RoutineHeatmapCard({
-  title = 'Rutin Özeti',
+  title,
   exercises,
   actualMinutes,
 }: RoutineHeatmapCardProps) {
@@ -94,7 +95,9 @@ export function RoutineHeatmapCard({
     const breakdown = Array.from(muscleSets.entries())
       .map(([muscle, sets]) => ({
         muscle,
-        label: HEATMAP_MUSCLE_LABELS[muscle] || muscleLabel(muscle),
+        label: HEATMAP_MUSCLE_LABELS[muscle]
+          ? t(HEATMAP_MUSCLE_LABELS[muscle])
+          : muscleLabel(muscle),
         sets: Math.round(sets * 10) / 10,
       }))
       .sort((a, b) => b.sets - a.sets);
@@ -121,21 +124,21 @@ export function RoutineHeatmapCard({
   return (
     <div className="rounded-2xl border border-line bg-card p-4 space-y-4 shadow-xs">
       <div className="space-y-2.5">
-        <h3 className="text-sm font-bold text-fg">{title}</h3>
+        <h3 className="text-sm font-bold text-fg">{title ?? t('Rutin Özeti')}</h3>
         <div className="grid grid-cols-3 gap-2">
           <div>
-            <div className="text-[11px] text-muted">Egzersizler</div>
+            <div className="text-[11px] text-muted">{t('Egzersizler')}</div>
             <div className="text-base font-bold text-fg">{summary.exerciseCount}</div>
           </div>
           <div>
-            <div className="text-[11px] text-muted">Toplam Set</div>
+            <div className="text-[11px] text-muted">{t('Toplam Set')}</div>
             <div className="text-base font-bold text-fg">{summary.totalSets}</div>
           </div>
           <div>
             <div className="text-[11px] text-muted">
-              {actualMinutes !== undefined && actualMinutes !== null ? 'Süre' : 'Tahmini Süre'}
+              {actualMinutes !== undefined && actualMinutes !== null ? t('Süre') : t('Tahmini Süre')}
             </div>
-            <div className="text-base font-bold text-fg">{summary.estMinutes}d</div>
+            <div className="text-base font-bold text-fg">{t('{n}d', { n: summary.estMinutes })}</div>
           </div>
         </div>
       </div>
@@ -149,8 +152,8 @@ export function RoutineHeatmapCard({
       {summary.breakdown.length > 0 ? (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Kas</span>
-            <span>Setler</span>
+            <span>{t('Kas')}</span>
+            <span>{t('Setler')}</span>
           </div>
           <div className="space-y-2">
             {summary.breakdown.map((item) => {
@@ -176,7 +179,7 @@ export function RoutineHeatmapCard({
         </div>
       ) : (
         <div className="text-center text-xs text-muted py-1">
-          Isı haritası için hareket ekleyin.
+          {t('Isı haritası için hareket ekleyin.')}
         </div>
       )}
     </div>

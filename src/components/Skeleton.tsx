@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/lib/i18n';
+
 export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <div
@@ -15,7 +17,7 @@ export function ProfilePillSkeleton() {
 
 export function RoutineListSkeleton() {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Rutinler yükleniyor">
+    <div className="space-y-3" aria-busy="true" aria-label={t('Rutinler yükleniyor')}>
       {[0, 1, 2].map((i) => (
         <div key={i} className="rounded-2xl border border-line bg-card p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
@@ -37,7 +39,7 @@ export function RoutineListSkeleton() {
 
 export function HistoryListSkeleton() {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Geçmiş yükleniyor">
+    <div className="space-y-3" aria-busy="true" aria-label={t('Geçmiş yükleniyor')}>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="rounded-2xl border border-line bg-card p-4 space-y-3">
           <div className="space-y-1.5">
@@ -57,7 +59,7 @@ export function HistoryListSkeleton() {
 
 export function ExerciseListSkeleton() {
   return (
-    <div className="space-y-2" aria-busy="true" aria-label="Hareketler yükleniyor">
+    <div className="space-y-2" aria-busy="true" aria-label={t('Hareketler yükleniyor')}>
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <div
           key={i}
@@ -76,7 +78,7 @@ export function ExerciseListSkeleton() {
 
 export function DailyNutritionSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Beslenme günlüğü yükleniyor">
+    <div className="space-y-4" aria-busy="true" aria-label={t('Beslenme günlüğü yükleniyor')}>
       <div className="flex items-center justify-between rounded-2xl border border-line bg-card px-3 py-2.5">
         <Skeleton className="h-7 w-7 rounded-xl" />
         <Skeleton className="h-5 w-32" />
@@ -136,7 +138,7 @@ export function DailyNutritionSkeleton() {
 
 export function WeightTrackerSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Kilo takibi yükleniyor">
+    <div className="space-y-4" aria-busy="true" aria-label={t('Kilo takibi yükleniyor')}>
       <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-24" />
@@ -177,7 +179,7 @@ export function WeightTrackerSkeleton() {
 
 export function FoodsListSkeleton() {
   return (
-    <div className="space-y-1.5" aria-busy="true" aria-label="Besinler yükleniyor">
+    <div className="space-y-1.5" aria-busy="true" aria-label={t('Besinler yükleniyor')}>
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <div
           key={i}
@@ -196,7 +198,7 @@ export function FoodsListSkeleton() {
 
 export function ProfileStatsSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="İstatistikler yükleniyor">
+    <div className="space-y-4" aria-busy="true" aria-label={t('İstatistikler yükleniyor')}>
       <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-28" />
@@ -219,7 +221,7 @@ export function ProfileStatsSkeleton() {
 
 export function ProfilePageSkeleton() {
   return (
-    <div className="px-4 pt-4 space-y-5" aria-busy="true" aria-label="Profil yükleniyor">
+    <div className="px-4 pt-4 space-y-5" aria-busy="true" aria-label={t('Profil yükleniyor')}>
       <div>
         <Skeleton className="h-6 w-36" />
         <Skeleton className="mt-1.5 h-3 w-64" />

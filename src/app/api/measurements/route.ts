@@ -4,8 +4,9 @@ import {
   upsertBodyMeasurement,
 } from '@/lib/nutrition-queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const profileId = searchParams.get('profileId') || undefined;
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     const measurement = upsertBodyMeasurement({
@@ -41,3 +42,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 400);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

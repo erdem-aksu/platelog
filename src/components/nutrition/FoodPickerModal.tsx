@@ -31,6 +31,7 @@ import type {
   MealType,
 } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 interface FoodPickerModalProps {
   open: boolean;
@@ -245,10 +246,10 @@ export function FoodPickerModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        toast(data.error || 'Besin eklenemedi.', 'error');
+        toast(data.error || t('Besin eklenemedi.'), 'error');
         return;
       }
-      toast(`${selectedFood.name} eklendi.`, 'success');
+      toast(t('{name} eklendi.', { name: selectedFood.name }), 'success');
       onAdded();
       setSelectedFood(null);
     } finally {
@@ -272,7 +273,7 @@ export function FoodPickerModal({
   async function handleSearchExternal() {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      toast('Online arama için en az 2 harf yazın.', 'info');
+      toast(t('Online arama için en az 2 harf yazın.'), 'info');
       return;
     }
     externalAbortRef.current?.abort();
@@ -295,20 +296,20 @@ export function FoodPickerModal({
       if (controller.signal.aborted) return;
 
       if (!res.ok) {
-        setExternalError(data.error || 'Online arama başarısız.');
+        setExternalError(data.error || t('Online arama başarısız.'));
         setExternalCandidates([]);
       } else {
         const list = data.candidates || [];
         setExternalCandidates(list);
         if (list.length === 0) {
-          setExternalError('Open Food Facts üzerinde eşleşen ürün bulunamadı.');
+          setExternalError(t('Open Food Facts üzerinde eşleşen ürün bulunamadı.'));
         }
       }
     } catch (err) {
       if ((err as Error)?.name === 'AbortError' || controller.signal.aborted) {
         return;
       }
-      setExternalError('İnternet bağlantısı veya sunucu hatası.');
+      setExternalError(t('İnternet bağlantısı veya sunucu hatası.'));
     } finally {
       if (externalAbortRef.current === controller) {
         externalAbortRef.current = null;
@@ -327,7 +328,7 @@ export function FoodPickerModal({
       });
       const data = await res.json();
       if (!res.ok || !data.food) {
-        toast(data.error || 'Ürün önbelleğe alınamadı.', 'error');
+        toast(data.error || t('Ürün önbelleğe alınamadı.'), 'error');
         return;
       }
       openServingEditor(data.food as FoodItem);
@@ -363,7 +364,7 @@ export function FoodPickerModal({
       if (controller.signal.aborted) return;
 
       if (!res.ok) {
-        toast(data.error || 'Barkod sorgulama sırasında sunucu hatası oluştu.', 'error');
+        toast(data.error || t('Barkod sorgulama sırasında sunucu hatası oluştu.'), 'error');
         return;
       }
       if (data.local_food) {
@@ -374,14 +375,14 @@ export function FoodPickerModal({
         await handleSelectExternalCandidate(data.candidates[0] as ExternalFoodCandidate);
         return;
       }
-      toast(`Barkod bulunamadı (${barcode}). Özel besin olarak ekleyebilirsiniz.`, 'info');
+      toast(t('Barkod bulunamadı ({barcode}). Özel besin olarak ekleyebilirsiniz.', { barcode }), 'info');
       setTab('quick');
       setQuickMode('custom');
     } catch (err) {
       if ((err as Error)?.name === 'AbortError' || controller.signal.aborted) {
         return;
       }
-      toast('Barkod sorgulama sırasında bağlantı hatası oluştu.', 'error');
+      toast(t('Barkod sorgulama sırasında bağlantı hatası oluştu.'), 'error');
     } finally {
       if (externalAbortRef.current === controller) {
         externalAbortRef.current = null;
@@ -397,7 +398,7 @@ export function FoodPickerModal({
       if (quickMode === 'quick') {
         const cal = Number(quickCalories);
         if (!Number.isFinite(cal) || cal < 0) {
-          toast('Geçerli bir kalori değeri girin.', 'error');
+          toast(t('Geçerli bir kalori değeri girin.'), 'error');
           return;
         }
         const res = await apiFetch('/api/nutrition/logs', {
@@ -407,8 +408,8 @@ export function FoodPickerModal({
             profile_id: profileId,
             date_key: dateKey,
             meal_type: mealType,
-            food_name: quickName.trim() || 'Hızlı Kalori Girişi',
-            serving_label: '1 porsiyon',
+            food_name: quickName.trim() || t('Hızlı Kalori Girişi'),
+            serving_label: t('1 porsiyon'),
             serving_qty: 1,
             grams: 100,
             calories: cal,
@@ -419,17 +420,17 @@ export function FoodPickerModal({
         });
         const data = await res.json();
         if (!res.ok) {
-          toast(data.error || 'Kayıt eklenemedi.', 'error');
+          toast(data.error || t('Kayıt eklenemedi.'), 'error');
           return;
         }
-        toast('Hızlı kalori eklendi.', 'success');
+        toast(t('Hızlı kalori eklendi.'), 'success');
         onAdded();
         onClose();
         return;
       }
 
       if (!customName.trim()) {
-        toast('Besin adı zorunludur.', 'error');
+        toast(t('Besin adı zorunludur.'), 'error');
         return;
       }
       const servings = customServings
@@ -452,10 +453,10 @@ export function FoodPickerModal({
       });
       const created = await createRes.json();
       if (!createRes.ok || !created.food) {
-        toast(created.error || 'Özel besin kaydedilemedi.', 'error');
+        toast(created.error || t('Özel besin kaydedilemedi.'), 'error');
         return;
       }
-      toast(`${created.food.name} kütüphaneye eklendi.`, 'success');
+      toast(t('{name} kütüphaneye eklendi.', { name: created.food.name }), 'success');
       openServingEditor(created.food as FoodItem);
     } finally {
       setSubmitting(false);
@@ -474,7 +475,7 @@ export function FoodPickerModal({
           {/* Header */}
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-fg">Besin Ekle</span>
+              <span className="text-sm font-semibold text-fg">{t('Besin Ekle')}</span>
               <select
                 value={mealType}
                 onChange={(e) => setMealType(e.target.value as MealType)}
@@ -482,7 +483,7 @@ export function FoodPickerModal({
               >
                 {MEAL_ORDER.map((m) => (
                   <option key={m} value={m}>
-                    {MEAL_LABELS[m]}
+                    {t(MEAL_LABELS[m])}
                   </option>
                 ))}
               </select>
@@ -491,7 +492,7 @@ export function FoodPickerModal({
               type="button"
               onClick={onClose}
               className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-fg"
-              aria-label="Kapat"
+              aria-label={t('Kapat')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -505,9 +506,8 @@ export function FoodPickerModal({
                   <h3 className="text-base font-semibold text-fg">{selectedFood.name}</h3>
                   <p className="text-xs text-muted">
                     {selectedFood.brand ? `${selectedFood.brand} · ` : ''}
-                    100 {selectedFood.base_unit}: {Math.round(selectedFood.calories_per_100)} kcal · P{' '}
-                    {selectedFood.protein_per_100}g · K {selectedFood.carbs_per_100}g · Y{' '}
-                    {selectedFood.fat_per_100}g
+                    100 {selectedFood.base_unit}: {Math.round(selectedFood.calories_per_100)} kcal ·{' '}
+                    {t('P {p}g · K {c}g · Y {f}g', { p: selectedFood.protein_per_100, c: selectedFood.carbs_per_100, f: selectedFood.fat_per_100 })}
                   </p>
                 </div>
                 <button
@@ -515,13 +515,13 @@ export function FoodPickerModal({
                   onClick={() => setSelectedFood(null)}
                   className="shrink-0 rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs text-fg-secondary"
                 >
-                  Geri
+                  {t('Geri')}
                 </button>
               </div>
 
               {/* Quick Serving Chips */}
               <div className="space-y-1.5">
-                <span className="text-xs font-medium text-fg-secondary">Porsiyon Seç</span>
+                <span className="text-xs font-medium text-fg-secondary">{t('Porsiyon Seç')}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedFood.servings.map((s) => {
                     const active = directGrams.trim() === '' && servingLabel === s.label;
@@ -567,7 +567,7 @@ export function FoodPickerModal({
               {/* Quantity & Direct Gram Override */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Adet / Çarpan</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Adet / Çarpan')}</label>
                   <div className="flex h-10 items-center rounded-xl border border-strong bg-input">
                     <button
                       type="button"
@@ -605,7 +605,7 @@ export function FoodPickerModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-muted">
-                    Doğrudan ({selectedFood.base_unit})
+                    {t('Doğrudan ({unit})', { unit: selectedFood.base_unit })}
                   </label>
                   <input
                     type="number"
@@ -624,26 +624,26 @@ export function FoodPickerModal({
                 <div className="rounded-xl border border-line bg-subtle/70 p-3">
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="text-muted">
-                      Toplam Miktar: <strong className="text-fg">{effectiveGrams} {selectedFood.base_unit}</strong>
+                      {t('Toplam Miktar:')} <strong className="text-fg">{effectiveGrams} {selectedFood.base_unit}</strong>
                     </span>
                     <span className="text-sm font-bold text-fg">{previewMacros.calories} kcal</span>
                   </div>
                   <div className="grid grid-cols-4 gap-2 text-center text-xs">
                     <div className="rounded-lg bg-card p-2 border border-line">
                       <div className="font-bold text-emerald-500">{previewMacros.protein_g}g</div>
-                      <div className="text-[10px] text-muted">Protein</div>
+                      <div className="text-[10px] text-muted">{t('Protein')}</div>
                     </div>
                     <div className="rounded-lg bg-card p-2 border border-line">
                       <div className="font-bold text-blue-500">{previewMacros.carbs_g}g</div>
-                      <div className="text-[10px] text-muted">Karb</div>
+                      <div className="text-[10px] text-muted">{t('Karb')}</div>
                     </div>
                     <div className="rounded-lg bg-card p-2 border border-line">
                       <div className="font-bold text-amber-500">{previewMacros.fat_g}g</div>
-                      <div className="text-[10px] text-muted">Yağ</div>
+                      <div className="text-[10px] text-muted">{t('Yağ')}</div>
                     </div>
                     <div className="rounded-lg bg-card p-2 border border-line">
                       <div className="font-bold text-fg-secondary">{previewMacros.fiber_g}g</div>
-                      <div className="text-[10px] text-muted">Lif</div>
+                      <div className="text-[10px] text-muted">{t('Lif')}</div>
                     </div>
                   </div>
                 </div>
@@ -656,8 +656,8 @@ export function FoodPickerModal({
                 className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {submitting
-                  ? 'Ekleniyor...'
-                  : `${MEAL_LABELS[mealType]} Öğününe Ekle (${previewMacros?.calories ?? 0} kcal)`}
+                  ? t('Ekleniyor...')
+                  : t('{meal} Öğününe Ekle ({kcal} kcal)', { meal: t(MEAL_LABELS[mealType]), kcal: previewMacros?.calories ?? 0 })}
               </button>
             </div>
           ) : (
@@ -672,7 +672,7 @@ export function FoodPickerModal({
                   }`}
                 >
                   <Clock className="h-3.5 w-3.5" />
-                  Sık/Son
+                  {t('Sık/Son')}
                 </button>
                 <button
                   type="button"
@@ -682,7 +682,7 @@ export function FoodPickerModal({
                   }`}
                 >
                   <Search className="h-3.5 w-3.5" />
-                  Ara
+                  {t('Ara')}
                 </button>
                 <button
                   type="button"
@@ -692,7 +692,7 @@ export function FoodPickerModal({
                   }`}
                 >
                   <ChefHat className="h-3.5 w-3.5" />
-                  Tarif
+                  {t('Tarif')}
                 </button>
                 <button
                   type="button"
@@ -702,7 +702,7 @@ export function FoodPickerModal({
                   }`}
                 >
                   <Zap className="h-3.5 w-3.5" />
-                  Hızlı
+                  {t('Hızlı')}
                 </button>
               </div>
 
@@ -712,21 +712,21 @@ export function FoodPickerModal({
                   <>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-muted">
-                        {showAllFrequent ? 'Tüm öğünlerdeki kayıtlar' : `${MEAL_LABELS[mealType]} kayıtları`}
+                        {showAllFrequent ? t('Tüm öğünlerdeki kayıtlar') : t('{meal} kayıtları', { meal: t(MEAL_LABELS[mealType]) })}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowAllFrequent((value) => !value)}
                         className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-accent-text hover:bg-accent-soft"
                       >
-                        {showAllFrequent ? `${MEAL_LABELS[mealType]} öğününe dön` : 'Tüm geçmişi göster'}
+                        {showAllFrequent ? t('{meal} öğününe dön', { meal: t(MEAL_LABELS[mealType]) }) : t('Tüm geçmişi göster')}
                       </button>
                     </div>
                     {frequentFoods.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
                         {showAllFrequent
-                          ? 'Henüz kayıtlı besin yok. “Ara” sekmesinden besin ekledikçe burada görünecek.'
-                          : 'Bu öğün için kayıtlı besin yok. Tüm geçmişi gösterebilir veya “Ara” sekmesinden besin ekleyebilirsin.'}
+                          ? t('Henüz kayıtlı besin yok. “Ara” sekmesinden besin ekledikçe burada görünecek.')
+                          : t('Bu öğün için kayıtlı besin yok. Tüm geçmişi gösterebilir veya “Ara” sekmesinden besin ekleyebilirsin.')}
                       </div>
                     ) : (
                       frequentFoods.map((f) => (
@@ -741,9 +741,9 @@ export function FoodPickerModal({
                             <div className="text-[11px] text-muted">
                               {f.brand ? `${f.brand} · ` : ''}
                               {f.last_serving_label
-                                ? `Son: ${f.last_serving_qty || 1} × ${f.last_serving_label}`
+                                ? t('Son: {qty} × {label}', { qty: f.last_serving_qty || 1, label: f.last_serving_label })
                                 : `100 ${f.base_unit}`}
-                              {' · '}P {f.protein_per_100}g · K {f.carbs_per_100}g · Y {f.fat_per_100}g
+                              {' · '}{t('P {p}g · K {c}g · Y {f}g', { p: f.protein_per_100, c: f.carbs_per_100, f: f.fat_per_100 })}
                             </div>
                           </div>
                           <span className="shrink-0 rounded-lg bg-card px-2 py-1 text-xs font-semibold text-fg border border-line">
@@ -764,7 +764,7 @@ export function FoodPickerModal({
                           type="text"
                           value={query}
                           onChange={(e) => setQuery(e.target.value)}
-                          placeholder="Besin ara (yumurta, tavuk, pilav...)"
+                          placeholder={t('Besin ara (yumurta, tavuk, pilav...)')}
                           className="w-full rounded-xl border border-strong bg-input pl-9 pr-3 py-2 text-sm text-fg outline-none focus:border-accent"
                           autoFocus
                         />
@@ -773,7 +773,7 @@ export function FoodPickerModal({
                         type="button"
                         onClick={() => setScannerOpen(true)}
                         className="inline-flex items-center gap-1 rounded-xl border border-strong bg-subtle px-3 py-2 text-xs font-medium text-fg hover:bg-card"
-                        title="Barkod Tara / Gir"
+                        title={t('Barkod Tara / Gir')}
                       >
                         <Camera className="h-4 w-4 text-accent-text" />
                       </button>
@@ -790,7 +790,7 @@ export function FoodPickerModal({
                             : 'bg-subtle text-muted'
                         }`}
                       >
-                        Tümü
+                        {t('Tümü')}
                       </button>
                       {Object.entries(FOOD_CATEGORY_LABELS).map(([k, label]) => (
                         <button
@@ -803,7 +803,7 @@ export function FoodPickerModal({
                               : 'bg-subtle text-muted'
                           }`}
                         >
-                          {label}
+                          {t(label)}
                         </button>
                       ))}
                     </div>
@@ -822,13 +822,13 @@ export function FoodPickerModal({
                               <span className="truncate text-sm font-medium text-fg">{f.name}</span>
                               {f.source !== 'seed' && (
                                 <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-text">
-                                  {FOOD_SOURCE_LABELS[f.source]}
+                                  {t(FOOD_SOURCE_LABELS[f.source])}
                                 </span>
                               )}
                             </div>
                             <div className="text-[11px] text-muted">
                               {f.brand ? `${f.brand} · ` : ''}
-                              100{f.base_unit}: P {f.protein_per_100}g · K {f.carbs_per_100}g · Y {f.fat_per_100}g
+                              100{f.base_unit}: {t('P {p}g · K {c}g · Y {f}g', { p: f.protein_per_100, c: f.carbs_per_100, f: f.fat_per_100 })}
                             </div>
                           </div>
                           <span className="shrink-0 text-xs font-semibold text-fg">
@@ -839,7 +839,7 @@ export function FoodPickerModal({
 
                       {searchFoods.length === 0 && (
                         <div className="rounded-xl border border-dashed border-line p-4 text-center text-xs text-muted">
-                          Yerel kütüphanede eşleşen besin bulunamadı.
+                          {t('Yerel kütüphanede eşleşen besin bulunamadı.')}
                         </div>
                       )}
                     </div>
@@ -855,8 +855,8 @@ export function FoodPickerModal({
                         >
                           <Globe className="h-3.5 w-3.5" />
                           {searchingExternal
-                            ? 'TR Market aranıyor...'
-                            : `"${query.trim()}" için Open Food Facts (TR Market) Ara`}
+                            ? t('TR Market aranıyor...')
+                            : t('"{query}" için Open Food Facts (TR Market) Ara', { query: query.trim() })}
                         </button>
 
                         {externalError && (
@@ -868,7 +868,7 @@ export function FoodPickerModal({
                         {externalCandidates.length > 0 && (
                           <div className="space-y-1.5">
                             <div className="text-[11px] font-medium text-muted">
-                              Open Food Facts Sonuçları (seçilen yerel kaydedilir)
+                              {t('Open Food Facts Sonuçları (seçilen yerel kaydedilir)')}
                             </div>
                             {externalCandidates.map((c) => (
                               <button
@@ -883,7 +883,7 @@ export function FoodPickerModal({
                                   </div>
                                   <div className="text-[11px] text-muted">
                                     {c.brand ? `${c.brand} · ` : ''}
-                                    100{c.base_unit}: P {c.protein_per_100}g · K {c.carbs_per_100}g · Y {c.fat_per_100}g
+                                    100{c.base_unit}: {t('P {p}g · K {c}g · Y {f}g', { p: c.protein_per_100, c: c.carbs_per_100, f: c.fat_per_100 })}
                                   </div>
                                 </div>
                                 <span className="shrink-0 text-xs font-semibold text-accent-text">
@@ -902,7 +902,7 @@ export function FoodPickerModal({
                   <>
                     {recipes.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
-                        Henüz kayıtlı tarifin yok. &ldquo;Besinler&rdquo; sekmesinden çoklu malzemeli hazır öğün/tarif oluşturabilirsin.
+                        {t('Henüz kayıtlı tarifin yok. “Besinler” sekmesinden çoklu malzemeli hazır öğün/tarif oluşturabilirsin.')}
                       </div>
                     ) : (
                       recipes.map((r) => (
@@ -915,12 +915,12 @@ export function FoodPickerModal({
                           <div className="min-w-0 flex-1 pr-2">
                             <div className="truncate text-sm font-medium text-fg">{r.name}</div>
                             <div className="text-[11px] text-muted">
-                              100g: {Math.round(r.calories_per_100)} kcal · P {r.protein_per_100}g · K{' '}
-                              {r.carbs_per_100}g · Y {r.fat_per_100}g
+                              100g: {Math.round(r.calories_per_100)} kcal ·{' '}
+                              {t('P {p}g · K {c}g · Y {f}g', { p: r.protein_per_100, c: r.carbs_per_100, f: r.fat_per_100 })}
                             </div>
                           </div>
                           <span className="shrink-0 rounded-lg bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent-text">
-                            Seç
+                            {t('Seç')}
                           </span>
                         </button>
                       ))
@@ -938,7 +938,7 @@ export function FoodPickerModal({
                           quickMode === 'quick' ? 'bg-card text-fg shadow-xs' : 'text-muted'
                         }`}
                       >
-                        Tek Seferlik Kalori
+                        {t('Tek Seferlik Kalori')}
                       </button>
                       <button
                         type="button"
@@ -947,25 +947,25 @@ export function FoodPickerModal({
                           quickMode === 'custom' ? 'bg-card text-fg shadow-xs' : 'text-muted'
                         }`}
                       >
-                        Kütüphaneye Besin Ekle
+                        {t('Kütüphaneye Besin Ekle')}
                       </button>
                     </div>
 
                     {quickMode === 'quick' ? (
                       <>
                         <div>
-                          <label className="mb-1 block text-xs text-muted">Açıklama</label>
+                          <label className="mb-1 block text-xs text-muted">{t('Açıklama')}</label>
                           <input
                             type="text"
                             value={quickName}
                             onChange={(e) => setQuickName(e.target.value)}
-                            placeholder="Örn: Dışarıda akşam yemeği"
+                            placeholder={t('Örn: Dışarıda akşam yemeği')}
                             className="w-full rounded-xl border border-strong bg-input px-3 py-2 text-sm text-fg"
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="mb-1 block text-xs text-muted">Kalori (kcal) *</label>
+                            <label className="mb-1 block text-xs text-muted">{t('Kalori (kcal) *')}</label>
                             <input
                               type="number"
                               required
@@ -976,7 +976,7 @@ export function FoodPickerModal({
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs text-emerald-500">Protein (g)</label>
+                            <label className="mb-1 block text-xs text-emerald-500">{t('Protein (g)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -987,7 +987,7 @@ export function FoodPickerModal({
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs text-blue-500">Karb (g)</label>
+                            <label className="mb-1 block text-xs text-blue-500">{t('Karb (g)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -998,7 +998,7 @@ export function FoodPickerModal({
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs text-amber-500">Yağ (g)</label>
+                            <label className="mb-1 block text-xs text-amber-500">{t('Yağ (g)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -1014,36 +1014,36 @@ export function FoodPickerModal({
                           disabled={submitting}
                           className="w-full rounded-xl bg-accent py-2.5 text-sm font-semibold text-white"
                         >
-                          {submitting ? 'Ekleniyor...' : `${MEAL_LABELS[mealType]} Öğününe Ekle`}
+                          {submitting ? t('Ekleniyor...') : t('{meal} Öğününe Ekle', { meal: t(MEAL_LABELS[mealType]) })}
                         </button>
                       </>
                     ) : (
                       <>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="col-span-2">
-                            <label className="mb-1 block text-xs text-muted">Besin Adı *</label>
+                            <label className="mb-1 block text-xs text-muted">{t('Besin Adı *')}</label>
                             <input
                               type="text"
                               required
                               value={customName}
                               onChange={(e) => setCustomName(e.target.value)}
-                              placeholder="Örn: Pınar Protein Süt"
+                              placeholder={t('Örn: Pınar Protein Süt')}
                               className="w-full rounded-xl border border-strong bg-input px-3 py-2 text-sm text-fg"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs text-muted">Marka</label>
+                            <label className="mb-1 block text-xs text-muted">{t('Marka')}</label>
                             <input
                               type="text"
                               value={customBrand}
                               onChange={(e) => setCustomBrand(e.target.value)}
-                              placeholder="Opsiyonel"
+                              placeholder={t('Opsiyonel')}
                               className="w-full rounded-xl border border-strong bg-input px-3 py-2 text-xs text-fg"
                             />
                           </div>
                           <div className="grid grid-cols-2 gap-1.5">
                             <div>
-                              <label className="mb-1 block text-xs text-muted">Birim</label>
+                              <label className="mb-1 block text-xs text-muted">{t('Birim')}</label>
                               <select
                                 value={customUnit}
                                 onChange={(e) => setCustomUnit(e.target.value === 'ml' ? 'ml' : 'g')}
@@ -1054,7 +1054,7 @@ export function FoodPickerModal({
                               </select>
                             </div>
                             <div>
-                              <label className="mb-1 block text-xs text-muted">Kategori</label>
+                              <label className="mb-1 block text-xs text-muted">{t('Kategori')}</label>
                               <select
                                 value={customCategory}
                                 onChange={(e) => setCustomCategory(e.target.value as FoodCategory)}
@@ -1062,7 +1062,7 @@ export function FoodPickerModal({
                               >
                                 {Object.entries(FOOD_CATEGORY_LABELS).map(([k, l]) => (
                                   <option key={k} value={k}>
-                                    {l}
+                                    {t(l)}
                                   </option>
                                 ))}
                               </select>
@@ -1071,7 +1071,7 @@ export function FoodPickerModal({
                         </div>
 
                         <div className="text-[11px] font-medium text-muted">
-                          100 {customUnit} Besin Değerleri
+                          {t('100 {unit} Besin Değerleri', { unit: customUnit })}
                         </div>
                         <div className="grid grid-cols-4 gap-2">
                           <div>
@@ -1096,7 +1096,7 @@ export function FoodPickerModal({
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] text-blue-500">K (g)</label>
+                            <label className="mb-1 block text-[11px] text-blue-500">{t('K (g)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -1106,7 +1106,7 @@ export function FoodPickerModal({
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] text-amber-500">Y (g)</label>
+                            <label className="mb-1 block text-[11px] text-amber-500">{t('Y (g)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -1120,7 +1120,7 @@ export function FoodPickerModal({
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-medium text-muted">
-                              Porsiyonlar (opsiyonel)
+                              {t('Porsiyonlar (opsiyonel)')}
                             </span>
                             <button
                               type="button"
@@ -1130,7 +1130,7 @@ export function FoodPickerModal({
                               className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-text hover:bg-accent/20"
                             >
                               <Plus className="h-3 w-3" />
-                              Porsiyon Ekle
+                              {t('Porsiyon Ekle')}
                             </button>
                           </div>
                           {customServings.map((srv, idx) => (
@@ -1145,7 +1145,7 @@ export function FoodPickerModal({
                                     )
                                   )
                                 }
-                                placeholder="Örn: Orta boy"
+                                placeholder={t('Örn: Orta boy')}
                                 className="flex-1 rounded-lg border border-strong bg-input px-2.5 py-1.5 text-xs text-fg"
                               />
                               <input
@@ -1172,7 +1172,7 @@ export function FoodPickerModal({
                                   )
                                 }
                                 className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-rose-500"
-                                aria-label="Porsiyonu kaldır"
+                                aria-label={t('Porsiyonu kaldır')}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1186,7 +1186,7 @@ export function FoodPickerModal({
                           className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-sm font-semibold text-white"
                         >
                           <Sparkles className="h-4 w-4" />
-                          {submitting ? 'Kaydediliyor...' : 'Kaydet ve Porsiyon Seç'}
+                          {submitting ? t('Kaydediliyor...') : t('Kaydet ve Porsiyon Seç')}
                         </button>
                       </>
                     )}

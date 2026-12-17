@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { calculateFoodMacros, getLocalDateKey, shiftDateKey } from './nutrition';
 import {
   DEFAULT_BAR_INVENTORY,
@@ -221,33 +222,33 @@ export function createDemoBrowserState(): BrowserDbState {
     {
       id: 'demo-routine-push',
       profile_id: profile.id,
-      title: 'İtiş (Göğüs · Omuz · Triceps)',
-      notes: 'Kontrollü eksantrik tempo, 90-120 sn dinlenme.',
+      title: t('İtiş (Göğüs · Omuz · Triceps)'),
+      notes: t('Kontrollü eksantrik tempo, 90-120 sn dinlenme.'),
       sort_order: 0,
       created_at: isoDaysAgo(16, 10, 0),
       updated_at: isoDaysAgo(5, 19, 30),
       exercises: [
-        makeRoutineEx('ex_bench_press_barbell', 0, 120, 'Sabit 60 kg Barbell istasyonu hazır.', [
+        makeRoutineEx('ex_bench_press_barbell', 0, 120, t('Sabit 60 kg Barbell istasyonu hazır.'), [
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
         ]),
-        makeRoutineEx('ex_incline_bench_press_barbell', 1, 90, '30° eğimli sehpada kontrollü iniş.', [
+        makeRoutineEx('ex_incline_bench_press_barbell', 1, 90, t('30° eğimli sehpada kontrollü iniş.'), [
           { weight_kg: 50, rep_range_start: 8, rep_range_end: 12 },
           { weight_kg: 50, rep_range_start: 8, rep_range_end: 12 },
           { weight_kg: 50, rep_range_start: 8, rep_range_end: 12 },
         ]),
-        makeRoutineEx('ex_shoulder_press_dumbbell', 2, 90, 'Sırt destekli dik pozisyon.', [
+        makeRoutineEx('ex_shoulder_press_dumbbell', 2, 90, t('Sırt destekli dik pozisyon.'), [
           { weight_kg: 17, rep_range_start: 8, rep_range_end: 12 },
           { weight_kg: 17, rep_range_start: 8, rep_range_end: 12 },
           { weight_kg: 17, rep_range_start: 8, rep_range_end: 12 },
         ]),
-        makeRoutineEx('ex_lateral_raise_dumbbell', 3, 60, 'Dirsekler hafif bükülü, savurmadan.', [
+        makeRoutineEx('ex_lateral_raise_dumbbell', 3, 60, t('Dirsekler hafif bükülü, savurmadan.'), [
           { weight_kg: 7, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 7, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 7, rep_range_start: 12, rep_range_end: 15 },
         ]),
-        makeRoutineEx('ex_skullcrusher_barbell', 4, 75, 'Sabit 25 kg Z-Bar istasyonu.', [
+        makeRoutineEx('ex_skullcrusher_barbell', 4, 75, t('Sabit 25 kg Z-Bar istasyonu.'), [
           { weight_kg: 25, rep_range_start: 10, rep_range_end: 12 },
           { weight_kg: 25, rep_range_start: 10, rep_range_end: 12 },
           { weight_kg: 25, rep_range_start: 10, rep_range_end: 12 },
@@ -257,33 +258,33 @@ export function createDemoBrowserState(): BrowserDbState {
     {
       id: 'demo-routine-pull',
       profile_id: profile.id,
-      title: 'Çekiş (Sırt · Arka Omuz · Biceps)',
-      notes: 'Kürek kemiklerini sıkarak tam kasılma.',
+      title: t('Çekiş (Sırt · Arka Omuz · Biceps)'),
+      notes: t('Kürek kemiklerini sıkarak tam kasılma.'),
       sort_order: 1,
       created_at: isoDaysAgo(16, 10, 5),
       updated_at: isoDaysAgo(3, 19, 30),
       exercises: [
-        makeRoutineEx('ex_bent_over_row_barbell', 0, 120, 'Sabit 60 kg Barbell, gövde sabit.', [
+        makeRoutineEx('ex_bent_over_row_barbell', 0, 120, t('Sabit 60 kg Barbell, gövde sabit.'), [
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
         ]),
-        makeRoutineEx('ex_lat_pulldown_cable', 1, 90, 'Göğse doğru kontrollü çekiş.', [
+        makeRoutineEx('ex_lat_pulldown_cable', 1, 90, t('Göğse doğru kontrollü çekiş.'), [
           { weight_kg: 55, rep_range_start: 10, rep_range_end: 12 },
           { weight_kg: 55, rep_range_start: 10, rep_range_end: 12 },
           { weight_kg: 55, rep_range_start: 10, rep_range_end: 12 },
         ]),
-        makeRoutineEx('ex_rear_delt_reverse_fly_dumbbell', 2, 60, 'Göğüs destekli eğimli sehpada.', [
+        makeRoutineEx('ex_rear_delt_reverse_fly_dumbbell', 2, 60, t('Göğüs destekli eğimli sehpada.'), [
           { weight_kg: 7, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 7, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 7, rep_range_start: 12, rep_range_end: 15 },
         ]),
-        makeRoutineEx('ex_bicep_curl_barbell', 3, 75, 'Sabit 25 kg Z-Bar, dirsekler sabit.', [
+        makeRoutineEx('ex_bicep_curl_barbell', 3, 75, t('Sabit 25 kg Z-Bar, dirsekler sabit.'), [
           { weight_kg: 25, rep_range_start: 8, rep_range_end: 12 },
           { weight_kg: 25, rep_range_start: 8, rep_range_end: 12 },
           { weight_kg: 25, rep_range_start: 8, rep_range_end: 12 },
         ]),
-        makeRoutineEx('ex_hammer_curl_dumbbell', 4, 60, 'Sabit 12 kg Dambıl çifti.', [
+        makeRoutineEx('ex_hammer_curl_dumbbell', 4, 60, t('Sabit 12 kg Dambıl çifti.'), [
           { weight_kg: 12, rep_range_start: 10, rep_range_end: 12 },
           { weight_kg: 12, rep_range_start: 10, rep_range_end: 12 },
           { weight_kg: 12, rep_range_start: 10, rep_range_end: 12 },
@@ -293,33 +294,33 @@ export function createDemoBrowserState(): BrowserDbState {
     {
       id: 'demo-routine-legs',
       profile_id: profile.id,
-      title: 'Bacak & Core',
-      notes: 'Tam hareket açıklığı ve kontrollü nefes.',
+      title: t('Bacak & Core'),
+      notes: t('Tam hareket açıklığı ve kontrollü nefes.'),
       sort_order: 2,
       created_at: isoDaysAgo(16, 10, 10),
       updated_at: isoDaysAgo(1, 19, 30),
       exercises: [
-        makeRoutineEx('ex_squat_barbell', 0, 120, 'Sabit 60 kg + her yana 5 kg boşta.', [
+        makeRoutineEx('ex_squat_barbell', 0, 120, t('Sabit 60 kg + her yana 5 kg boşta.'), [
           { weight_kg: 70, rep_range_start: 6, rep_range_end: 8 },
           { weight_kg: 70, rep_range_start: 6, rep_range_end: 8 },
           { weight_kg: 70, rep_range_start: 6, rep_range_end: 8 },
         ]),
-        makeRoutineEx('ex_romanian_deadlift_barbell', 1, 120, 'Kalçadan menteşe, hamstring gergin.', [
+        makeRoutineEx('ex_romanian_deadlift_barbell', 1, 120, t('Kalçadan menteşe, hamstring gergin.'), [
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
           { weight_kg: 60, rep_range_start: 8, rep_range_end: 10 },
         ]),
-        makeRoutineEx('ex_leg_extension_machine', 2, 75, 'Tepe noktada 1 sn sıkma.', [
+        makeRoutineEx('ex_leg_extension_machine', 2, 75, t('Tepe noktada 1 sn sıkma.'), [
           { weight_kg: 30, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 30, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 30, rep_range_start: 12, rep_range_end: 15 },
         ]),
-        makeRoutineEx('ex_standing_calf_raise_dumbbell', 3, 60, 'Altta tam esneme, üstte duraklama.', [
+        makeRoutineEx('ex_standing_calf_raise_dumbbell', 3, 60, t('Altta tam esneme, üstte duraklama.'), [
           { weight_kg: 12, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 12, rep_range_start: 12, rep_range_end: 15 },
           { weight_kg: 12, rep_range_start: 12, rep_range_end: 15 },
         ]),
-        makeRoutineEx('ex_bicycle_crunch', 4, 45, 'Yavaş ve kontrollü rotasyon.', [
+        makeRoutineEx('ex_bicycle_crunch', 4, 45, t('Yavaş ve kontrollü rotasyon.'), [
           { weight_kg: null, reps: 20 },
           { weight_kg: null, reps: 20 },
           { weight_kg: null, reps: 20 },
@@ -385,14 +386,14 @@ export function createDemoBrowserState(): BrowserDbState {
 
   // 6 completed workouts over the last 2 weeks (most recent first)
   const workouts: Workout[] = [
-    makeWorkout('demo-w-6', 'demo-routine-legs', 'Bacak & Core', 1, 52, 345, [
+    makeWorkout('demo-w-6', 'demo-routine-legs', t('Bacak & Core'), 1, 52, 345, [
       { exId: 'ex_squat_barbell', sets: [{ weight_kg: 70, reps: 8 }, { weight_kg: 70, reps: 7 }, { weight_kg: 70, reps: 7 }] },
       { exId: 'ex_romanian_deadlift_barbell', sets: [{ weight_kg: 60, reps: 10 }, { weight_kg: 60, reps: 10 }, { weight_kg: 60, reps: 9 }] },
       { exId: 'ex_leg_extension_machine', sets: [{ weight_kg: 30, reps: 15 }, { weight_kg: 30, reps: 14 }, { weight_kg: 30, reps: 13 }] },
       { exId: 'ex_standing_calf_raise_dumbbell', sets: [{ weight_kg: 12, reps: 15 }, { weight_kg: 12, reps: 15 }, { weight_kg: 12, reps: 14 }] },
       { exId: 'ex_bicycle_crunch', sets: [{ weight_kg: null, reps: 20 }, { weight_kg: null, reps: 20 }, { weight_kg: null, reps: 20 }] },
     ]),
-    makeWorkout('demo-w-5', 'demo-routine-pull', 'Çekiş (Sırt · Arka Omuz · Biceps)', 3, 49, 315, [
+    makeWorkout('demo-w-5', 'demo-routine-pull', t('Çekiş (Sırt · Arka Omuz · Biceps)'), 3, 49, 315, [
       // All sets hit ceiling 10 reps at 60 kg -> triggers KİLO ARTIR (+5 kg -> 65 kg)
       { exId: 'ex_bent_over_row_barbell', sets: [{ weight_kg: 60, reps: 10 }, { weight_kg: 60, reps: 10 }, { weight_kg: 60, reps: 10 }] },
       { exId: 'ex_lat_pulldown_cable', sets: [{ weight_kg: 55, reps: 11 }, { weight_kg: 55, reps: 11 }, { weight_kg: 55, reps: 10 }] },
@@ -401,7 +402,7 @@ export function createDemoBrowserState(): BrowserDbState {
       // Weight increased to 14.5 kg -> triggers ARTIŞ
       { exId: 'ex_hammer_curl_dumbbell', sets: [{ weight_kg: 14.5, reps: 10 }, { weight_kg: 14.5, reps: 10 }, { weight_kg: 14.5, reps: 9 }] },
     ]),
-    makeWorkout('demo-w-4', 'demo-routine-push', 'İtiş (Göğüs · Omuz · Triceps)', 5, 51, 330, [
+    makeWorkout('demo-w-4', 'demo-routine-push', t('İtiş (Göğüs · Omuz · Triceps)'), 5, 51, 330, [
       // All sets hit ceiling 10 reps at 60 kg -> triggers KİLO ARTIR (60 -> 65 kg Zero-Setup)
       { exId: 'ex_bench_press_barbell', sets: [{ weight_kg: 60, reps: 10 }, { weight_kg: 60, reps: 10 }, { weight_kg: 60, reps: 10 }] },
       { exId: 'ex_incline_bench_press_barbell', sets: [{ weight_kg: 50, reps: 10 }, { weight_kg: 50, reps: 10 }, { weight_kg: 50, reps: 9 }] },
@@ -409,21 +410,21 @@ export function createDemoBrowserState(): BrowserDbState {
       { exId: 'ex_lateral_raise_dumbbell', sets: [{ weight_kg: 7, reps: 14 }, { weight_kg: 7, reps: 14 }, { weight_kg: 7, reps: 13 }] },
       { exId: 'ex_skullcrusher_barbell', sets: [{ weight_kg: 25, reps: 12 }, { weight_kg: 25, reps: 11 }, { weight_kg: 25, reps: 10 }] },
     ]),
-    makeWorkout('demo-w-3', 'demo-routine-legs', 'Bacak & Core', 8, 48, 305, [
+    makeWorkout('demo-w-3', 'demo-routine-legs', t('Bacak & Core'), 8, 48, 305, [
       { exId: 'ex_squat_barbell', sets: [{ weight_kg: 65, reps: 8 }, { weight_kg: 65, reps: 8 }, { weight_kg: 65, reps: 7 }] },
       { exId: 'ex_romanian_deadlift_barbell', sets: [{ weight_kg: 55, reps: 10 }, { weight_kg: 55, reps: 10 }, { weight_kg: 55, reps: 10 }] },
       { exId: 'ex_leg_extension_machine', sets: [{ weight_kg: 27.5, reps: 15 }, { weight_kg: 27.5, reps: 14 }, { weight_kg: 27.5, reps: 14 }] },
       { exId: 'ex_standing_calf_raise_dumbbell', sets: [{ weight_kg: 12, reps: 14 }, { weight_kg: 12, reps: 14 }, { weight_kg: 12, reps: 13 }] },
       { exId: 'ex_bicycle_crunch', sets: [{ weight_kg: null, reps: 18 }, { weight_kg: null, reps: 18 }, { weight_kg: null, reps: 18 }] },
     ]),
-    makeWorkout('demo-w-2', 'demo-routine-pull', 'Çekiş (Sırt · Arka Omuz · Biceps)', 10, 47, 295, [
+    makeWorkout('demo-w-2', 'demo-routine-pull', t('Çekiş (Sırt · Arka Omuz · Biceps)'), 10, 47, 295, [
       { exId: 'ex_bent_over_row_barbell', sets: [{ weight_kg: 60, reps: 9 }, { weight_kg: 60, reps: 9 }, { weight_kg: 60, reps: 8 }] },
       { exId: 'ex_lat_pulldown_cable', sets: [{ weight_kg: 52.5, reps: 12 }, { weight_kg: 52.5, reps: 11 }, { weight_kg: 52.5, reps: 11 }] },
       { exId: 'ex_rear_delt_reverse_fly_dumbbell', sets: [{ weight_kg: 7, reps: 13 }, { weight_kg: 7, reps: 13 }, { weight_kg: 7, reps: 12 }] },
       { exId: 'ex_bicep_curl_barbell', sets: [{ weight_kg: 25, reps: 10 }, { weight_kg: 25, reps: 9 }, { weight_kg: 25, reps: 9 }] },
       { exId: 'ex_hammer_curl_dumbbell', sets: [{ weight_kg: 12, reps: 12 }, { weight_kg: 12, reps: 12 }, { weight_kg: 12, reps: 12 }] },
     ]),
-    makeWorkout('demo-w-1', 'demo-routine-push', 'İtiş (Göğüs · Omuz · Triceps)', 12, 46, 290, [
+    makeWorkout('demo-w-1', 'demo-routine-push', t('İtiş (Göğüs · Omuz · Triceps)'), 12, 46, 290, [
       { exId: 'ex_bench_press_barbell', sets: [{ weight_kg: 57.5, reps: 10 }, { weight_kg: 57.5, reps: 10 }, { weight_kg: 57.5, reps: 9 }] },
       { exId: 'ex_incline_bench_press_barbell', sets: [{ weight_kg: 47.5, reps: 10 }, { weight_kg: 47.5, reps: 10 }, { weight_kg: 47.5, reps: 9 }] },
       { exId: 'ex_shoulder_press_dumbbell', sets: [{ weight_kg: 14.5, reps: 12 }, { weight_kg: 14.5, reps: 11 }, { weight_kg: 14.5, reps: 11 }] },
@@ -449,7 +450,7 @@ export function createDemoBrowserState(): BrowserDbState {
       weight_kg: w,
       body_fat_pct: idx === 0 ? 17.8 : idx === demoWeights.length - 1 ? 17.2 : null,
       waist_cm: idx === 0 ? 84.5 : idx === demoWeights.length - 1 ? 83.4 : null,
-      notes: idx === demoWeights.length - 1 ? 'Sabah aç karnına' : null,
+      notes: idx === demoWeights.length - 1 ? t('Sabah aç karnına') : null,
       measured_at: ts,
       created_at: ts,
     };
@@ -491,27 +492,27 @@ export function createDemoBrowserState(): BrowserDbState {
   };
 
   // Today's meals (partial day so user can add dinner/snack too)
-  addLog(0, 'breakfast', 'seed_yumurta_tam', 165, '3 adet (L)', 3);
+  addLog(0, 'breakfast', 'seed_yumurta_tam', 165, t('3 adet (L)'), 3);
   addLog(0, 'breakfast', 'seed_yulaf_ezmesi', 60, '60 g', 1);
-  addLog(0, 'breakfast', 'seed_sut_yarim_yagli', 200, '1 su bardağı', 1);
-  addLog(0, 'breakfast', 'seed_muz', 120, '1 orta adet', 1);
-  addLog(0, 'lunch', 'seed_tavuk_gogsu_pis', 200, 'Büyük porsiyon', 1);
+  addLog(0, 'breakfast', 'seed_sut_yarim_yagli', 200, t('1 su bardağı'), 1);
+  addLog(0, 'breakfast', 'seed_muz', 120, t('1 orta adet'), 1);
+  addLog(0, 'lunch', 'seed_tavuk_gogsu_pis', 200, t('Büyük porsiyon'), 1);
   addLog(0, 'lunch', 'seed_pirinc_pilav_sade', 180, '1 tabak', 1);
   addLog(0, 'lunch', 'seed_suzme_yogurt', 150, '1 kase', 1);
-  addLog(0, 'snack', 'seed_badem_cig', 25, '1 avuç', 1);
+  addLog(0, 'snack', 'seed_badem_cig', 25, t('1 avuç'), 1);
 
   // Yesterday & 2 days ago (so weekly correlation table is populated)
   for (const d of [1, 2]) {
-    addLog(d, 'breakfast', 'seed_yumurta_tam', 165, '3 adet (L)', 3);
+    addLog(d, 'breakfast', 'seed_yumurta_tam', 165, t('3 adet (L)'), 3);
     addLog(d, 'breakfast', 'seed_yulaf_ezmesi', 70, '70 g', 1);
-    addLog(d, 'breakfast', 'seed_sut_yarim_yagli', 200, '1 su bardağı', 1);
-    addLog(d, 'lunch', 'seed_tavuk_gogsu_pis', 200, 'Büyük porsiyon', 1);
+    addLog(d, 'breakfast', 'seed_sut_yarim_yagli', 200, t('1 su bardağı'), 1);
+    addLog(d, 'lunch', 'seed_tavuk_gogsu_pis', 200, t('Büyük porsiyon'), 1);
     addLog(d, 'lunch', 'seed_pirinc_pilav_sade', 200, '1 tabak', 1);
     addLog(d, 'dinner', 'seed_tavuk_gogsu_pis', 180, 'Orta porsiyon', 1);
     addLog(d, 'dinner', 'seed_bulgur_pilav', 180, '1 tabak', 1);
-    addLog(d, 'dinner', 'seed_zeytinyagi', 15, '1.5 yemek kaşığı', 1.5);
+    addLog(d, 'dinner', 'seed_zeytinyagi', 15, t('1.5 yemek kaşığı'), 1.5);
     addLog(d, 'snack', 'seed_suzme_yogurt', 180, '1 kase', 1);
-    addLog(d, 'snack', 'seed_muz', 120, '1 orta adet', 1);
+    addLog(d, 'snack', 'seed_muz', 120, t('1 orta adet'), 1);
   }
 
   // Hydration logs for today & past 2 days
@@ -529,10 +530,10 @@ export function createDemoBrowserState(): BrowserDbState {
       id: alloc(),
       profile_id: profile.id,
       date_key: todayKey,
-      title: 'Bisiklet Sürme',
+      title: t('Bisiklet Sürme'),
       calories: 300,
       duration_minutes: 40,
-      notes: 'Sahil turu',
+      notes: t('Sahil turu'),
       logged_at: `${todayKey}T17:30:00.000Z`,
     },
   ];

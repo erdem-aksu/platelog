@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { backupDatabase } from '@/lib/db';
 import { createWorkout, listWorkouts, resolveProfileId } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const url = new URL(req.url);
     const profileId = resolveProfileId(url.searchParams.get('profileId'));
@@ -17,12 +19,12 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     if (!body?.profile_id || !body?.title || !body?.start_time || !body?.end_time) {
       return NextResponse.json(
-        { error: 'profile_id, title, start_time ve end_time zorunludur.' },
+        { error: t('profile_id, title, start_time ve end_time zorunludur.') },
         { status: 400 }
       );
     }
@@ -47,3 +49,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

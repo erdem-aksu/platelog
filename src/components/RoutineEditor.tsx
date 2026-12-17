@@ -26,6 +26,7 @@ import { RoutineVersionHistoryModal } from './RoutineVersionHistoryModal';
 import { getSetMetricsMode, getSupersetStyle, getWorkingSetNumbers } from '@/lib/labels';
 import type { ExerciseTemplate, Routine, SetType } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 interface EditableSet {
   key: string;
@@ -69,7 +70,7 @@ function toEditableExercises(routine: Routine): EditableExercise[] {
     return {
       key: uid(),
       exercise_template_id: exercise.exercise_template_id,
-      title: exercise.title || 'Egzersiz',
+      title: exercise.title || t('Egzersiz'),
       type: exercise.type || 'weight_reps',
       primary_muscle_group: exercise.primary_muscle_group || 'other',
       secondary_muscle_groups: exercise.secondary_muscle_groups || [],
@@ -292,7 +293,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
 
   async function handleSave() {
     if (!title.trim()) {
-      toast('Lütfen bir rutin başlığı gir.', 'warning');
+      toast(t('Lütfen bir rutin başlığı gir.'), 'warning');
       return;
     }
     setSaving(true);
@@ -333,26 +334,26 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
       });
       if (!res.ok) {
         const err = await res.json();
-        toast(err.error || 'Kaydetme başarısız.', 'error');
+        toast(err.error || t('Kaydetme başarısız.'), 'error');
         return;
       }
       if (!routineId) {
         const data = await res.json();
         const createdRoutineId = data.routine?.id;
         if (typeof createdRoutineId !== 'string' || !createdRoutineId) {
-          toast('Oluşturulan rutin bilgisi alınamadı.', 'error');
+          toast(t('Oluşturulan rutin bilgisi alınamadı.'), 'error');
           return;
         }
         router.replace(`/routines/edit?id=${encodeURIComponent(createdRoutineId)}`);
       }
-      toast(routineId ? 'Rutin güncellendi.' : 'Yeni rutin oluşturuldu.', 'success');
+      toast(routineId ? t('Rutin güncellendi.') : t('Yeni rutin oluşturuldu.'), 'success');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <div className="p-6 text-center text-sm text-muted">Rutin yükleniyor...</div>;
+    return <div className="p-6 text-center text-sm text-muted">{t('Rutin yükleniyor...')}</div>;
   }
 
   return (
@@ -373,7 +374,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
           <ArrowLeft className="h-5 w-5" />
         </button>
         <h1 className="text-base font-bold text-fg">
-          {routineId ? 'Rutini Düzenle' : 'Yeni Rutin'}
+          {routineId ? t('Rutini Düzenle') : t('Yeni Rutin')}
         </h1>
         <div className="flex items-center gap-2">
           {routineId && (
@@ -381,8 +382,8 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
               type="button"
               onClick={() => setHistoryOpen(true)}
               disabled={saving}
-              aria-label="Rutin sürüm geçmişi"
-              title="Sürüm geçmişi"
+              aria-label={t('Rutin sürüm geçmişi')}
+              title={t('Sürüm geçmişi')}
               className="rounded-xl p-2 text-fg-secondary hover:bg-subtle disabled:opacity-50"
             >
               <History className="h-5 w-5" />
@@ -395,7 +396,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
             className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
-            {saving ? '...' : 'Kaydet'}
+            {saving ? '...' : t('Kaydet')}
           </button>
         </div>
       </header>
@@ -406,13 +407,13 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Rutin Başlığı (ör. Salı - İtiş)"
+            placeholder={t('Rutin Başlığı (ör. Salı - İtiş)')}
             className="w-full rounded-xl border border-line bg-input px-3 py-2.5 text-base font-semibold text-fg outline-none focus:border-accent"
           />
           <AutoResizeTextarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Rutin genel notu (opsiyonel)"
+            placeholder={t('Rutin genel notu (opsiyonel)')}
             className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
           />
         </div>
@@ -438,7 +439,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                     className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${ss.badgeBg} ${ss.badgeText}`}
                   >
                     <Link2 className="h-3 w-3" />
-                    Süperset {ss.letter}
+                    {t('Süperset {letter}', { letter: ss.letter })}
                   </span>
                 </div>
               )}
@@ -465,7 +466,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                       className={`rounded-lg p-1.5 ${
                         ss ? `${ss.badgeBg} ${ss.badgeText}` : 'bg-subtle text-muted hover:text-fg'
                       }`}
-                      title={ss ? 'Süpersetten Çıkar' : 'Sonrakiyle Süperset Yap'}
+                      title={ss ? t('Süpersetten Çıkar') : t('Sonrakiyle Süperset Yap')}
                     >
                       <Link2 className="h-4 w-4" />
                     </button>
@@ -503,12 +504,12 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                     )
                   )
                 }
-                placeholder="Hareket notu & [Plakalar (...)]"
+                placeholder={t('Hareket notu & [Plakalar (...)]')}
                 className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
               />
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-muted">Dinlenme Süresi:</span>
+                <span className="text-muted">{t('Dinlenme Süresi:')}</span>
                 <select
                   value={ex.rest_seconds}
                   onChange={(e) =>
@@ -522,7 +523,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                 >
                   {REST_OPTIONS.map((sec) => (
                     <option key={sec} value={sec}>
-                      {sec === 0 ? 'Kapalı' : `${sec} sn`}
+                      {sec === 0 ? t('dinlenme::Kapalı') : t('{n} sn', { n: sec })}
                     </option>
                   ))}
                 </select>
@@ -557,7 +558,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                           onClick={() => setRepMenuIdx(repMenuIdx === exIdx ? null : exIdx)}
                           className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-fg-secondary hover:bg-subtle hover:text-fg"
                         >
-                          <span>{ex.repMode === 'range' ? 'TEKRAR ARALIĞI' : 'TEKRAR'}</span>
+                          <span>{ex.repMode === 'range' ? t('TEKRAR ARALIĞI') : t('TEKRAR')}</span>
                           <ChevronDown className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -570,18 +571,18 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                         onClick={() => setRepMenuIdx(repMenuIdx === exIdx ? null : exIdx)}
                         className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-fg-secondary hover:bg-subtle hover:text-fg"
                       >
-                        <span>{ex.repMode === 'range' ? 'TEKRAR ARALIĞI' : 'TEKRAR'}</span>
+                        <span>{ex.repMode === 'range' ? t('TEKRAR ARALIĞI') : t('TEKRAR')}</span>
                         <ChevronDown className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   )}
                   {mode === 'duration' && (
-                    <div className="col-span-9 text-center">Süre (sn)</div>
+                    <div className="col-span-9 text-center">{t('Süre (sn)')}</div>
                   )}
                   {mode === 'distance_duration' && (
                     <>
-                      <div className="col-span-4 text-center">Metre</div>
-                      <div className="col-span-5 text-center">Süre (sn)</div>
+                      <div className="col-span-4 text-center">{t('Metre')}</div>
+                      <div className="col-span-5 text-center">{t('Süre (sn)')}</div>
                     </>
                   )}
                   <div className="col-span-1" />
@@ -590,7 +591,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                   {showsRepsHeader && repMenuIdx === exIdx && (
                     <div className="absolute right-4 top-7 z-30 w-56 rounded-2xl border border-line bg-card p-3 shadow-2xl normal-case">
                       <div className="mb-2.5 text-xs font-semibold text-fg">
-                        Egzersiz Tekrarı Seçenekleri
+                        {t('Egzersiz Tekrarı Seçenekleri')}
                       </div>
                       <div className="space-y-2">
                         <button
@@ -602,7 +603,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                               : 'border-line bg-card text-fg hover:bg-subtle'
                           }`}
                         >
-                          Tekrar Aralığı
+                          {t('Tekrar Aralığı')}
                         </button>
                         <button
                           type="button"
@@ -613,7 +614,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                               : 'border-line bg-card text-fg hover:bg-subtle'
                           }`}
                         >
-                          Tekrar
+                          {t('Tekrar')}
                         </button>
                       </div>
                     </div>
@@ -746,7 +747,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                           onChange={(e) =>
                             updateSetField(exIdx, setIdx, 'duration_seconds', e.target.value)
                           }
-                          placeholder="sn"
+                          placeholder={t('sn')}
                           className="col-span-9 rounded-lg border border-line bg-input py-2 text-center text-sm font-medium text-fg outline-none focus:border-accent"
                         />
                       )}
@@ -770,7 +771,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                             onChange={(e) =>
                               updateSetField(exIdx, setIdx, 'duration_seconds', e.target.value)
                             }
-                            placeholder="sn"
+                            placeholder={t('sn')}
                             className="col-span-5 rounded-lg border border-line bg-input py-2 text-center text-sm font-medium text-fg outline-none focus:border-accent"
                           />
                         </>
@@ -793,7 +794,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
                 onClick={() => addSet(exIdx)}
                 className="w-full rounded-xl bg-subtle py-2 text-xs font-semibold text-fg hover:opacity-90"
               >
-                + Set Ekle
+                {t('+ Set Ekle')}
               </button>
             </div>
           );
@@ -805,7 +806,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-strong bg-card py-4 text-sm font-bold text-accent-text hover:border-accent"
         >
           <Plus className="h-5 w-5" />
-          Hareket Ekle
+          {t('Hareket Ekle')}
         </button>
       </div>
 

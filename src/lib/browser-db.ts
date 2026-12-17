@@ -13,8 +13,8 @@ import {
   computeWeightTrend,
   DEFAULT_NUTRITION_GOALS,
   diffDateKeysDays,
-  formatTurkishMonthYear,
-  formatTurkishShortDate,
+  formatMonthYear,
+  formatShortDate,
   getLocalDateKey,
   normalizeNutritionGoals,
   normalizeServings,
@@ -80,6 +80,7 @@ import type {
   WorkoutExercise,
   WorkoutSet,
 } from './types';
+import { msg, t, localeTag, foldSearch } from './i18n';
 
 const IDB_NAME = 'platelog_local_db';
 const IDB_STORE = 'kv';
@@ -98,7 +99,7 @@ function openIdb(): Promise<IDBDatabase> {
       }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('IndexedDB açılamadı.'));
+    req.onerror = () => reject(req.error || new Error(t('IndexedDB açılamadı.')));
   });
 }
 
@@ -327,7 +328,7 @@ function hydrateRoutine(state: BrowserDbState, r: Routine): Routine {
       const tpl = exMap.get(re.exercise_template_id);
       return {
         ...re,
-        title: tpl?.title || re.title || 'Egzersiz',
+        title: tpl?.title || re.title || t('Egzersiz'),
         type: tpl?.type || re.type || 'weight_reps',
         primary_muscle_group: tpl?.primary_muscle_group || re.primary_muscle_group || 'other',
         secondary_muscle_groups: tpl?.secondary_muscle_groups || re.secondary_muscle_groups || [],
@@ -382,9 +383,9 @@ function getMondayKey(dateKey: string): string {
   return getLocalDateKey(d);
 }
 
-function formatWeekShortTr(date: Date): string {
+function formatWeekShort(date: Date): string {
   try {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(localeTag(), {
       day: 'numeric',
       month: 'short',
     }).format(date);
@@ -569,7 +570,7 @@ function computeProfileStats(state: BrowserDbState, profileId: string, weeks = 1
     const key = getLocalDateKey(d);
     const bucket: WeeklyStatBucket = {
       week_start: key,
-      label: formatWeekShortTr(d),
+      label: formatWeekShort(d),
       duration_minutes: 0,
       total_reps: 0,
       total_volume_kg: 0,
@@ -587,7 +588,7 @@ function computeProfileStats(state: BrowserDbState, profileId: string, weeks = 1
     const key = getLocalDateKey(d);
     const dayBucket: WeeklyStatBucket = {
       week_start: key,
-      label: formatWeekShortTr(d),
+      label: formatWeekShort(d),
       duration_minutes: 0,
       total_reps: 0,
       total_volume_kg: 0,
@@ -690,13 +691,13 @@ function formatRoutineSetReps(s: RoutineSet): string {
   if (s.rep_range_start !== null || s.rep_range_end !== null) {
     return `${s.rep_range_start ?? ''}-${s.rep_range_end ?? ''}`;
   }
-  if (s.duration_seconds !== null) return `${s.duration_seconds}sn`;
+  if (s.duration_seconds !== null) return t('{n}sn', { n: s.duration_seconds });
   return '-';
 }
 
 function formatWorkoutSetReps(s: WorkoutSet): string {
   if (s.reps !== null && s.reps !== undefined) return String(s.reps);
-  if (s.duration_seconds !== null) return `${s.duration_seconds}sn`;
+  if (s.duration_seconds !== null) return t('{n}sn', { n: s.duration_seconds });
   return '-';
 }
 
@@ -762,9 +763,9 @@ function computeAuditProgression(state: BrowserDbState, profileId: string): Audi
       const lSummary = le.sets.map((s) => `${s.weight_kg ?? '-'}kg × ${formatRoutineSetReps(s)}`).join(', ');
 
       if (Math.abs(wMaxWeight - lMaxWeight) > 0.01 && (wMaxWeight > 0 || lMaxWeight > 0)) {
-        let tag: AuditItem['tag'] = 'HEDEF';
-        if (wMaxWeight > lMaxWeight) tag = 'ARTIŞ';
-        else if (pMaxWeight !== null && pMaxWeight > wMaxWeight + 0.01) tag = 'DÜŞÜŞ';
+        let tag: AuditItem['tag'] = msg('HEDEF');
+        if (wMaxWeight > lMaxWeight) tag = msg('ARTIŞ');
+        else if (pMaxWeight !== null && pMaxWeight > wMaxWeight + 0.01) tag = msg('DÜŞÜŞ');
         items.push({
           routine_id: routine.id,
           routine_title: routine.title,
@@ -821,13 +822,13 @@ function computeAuditProgression(state: BrowserDbState, profileId: string): Audi
             prev_workout_date: prevDateStr,
             exercise_template_id: we.exercise_template_id,
             exercise_title: we.title,
-            tag: 'KİLO ARTIR',
+            tag: msg('KİLO ARTIR'),
             workout_max_weight: wMaxWeight,
             routine_max_weight: lMaxWeight,
             prev_max_weight: pMaxWeight,
             workout_summary: wSummary,
             routine_summary: lSummary,
-            note: `Toplam ${wTotalReps} tekrar yapıldı (Hedef tavan: ${lMaxTargetReps}).`,
+            note: t('Toplam {total} tekrar yapıldı (Hedef tavan: {target}).', { total: wTotalReps, target: lMaxTargetReps }),
             recommended_weight_kg: rec.nextWeightKg,
             recommended_pct: rec.increasePct,
             recommended_bar_name: rec.bar.name,
@@ -1108,7 +1109,7 @@ function computeNutritionCorrelation(state: BrowserDbState, profileId: string, w
   for (let w = 0; w < weekCount; w++) {
     const weekStart = shiftDateKey(startMonday, w * 7);
     const weekEnd = shiftDateKey(weekStart, 6);
-    const label = `${formatTurkishShortDate(weekStart)} - ${formatTurkishShortDate(weekEnd)}`;
+    const label = `${formatShortDate(weekStart)} - ${formatShortDate(weekEnd)}`;
     const calibrationEndDate = shiftDateKey(weekStart, -1);
     const calibrationBmr = getBmrForDate(state, profileId, calibrationEndDate, goals).bmr;
     const movementEstimate = getMovementCalorieEstimate(
@@ -1367,7 +1368,7 @@ function computeNutritionMonthlyCorrelation(
 
     return {
       month_key: monthKey,
-      label: formatTurkishMonthYear(monthKey),
+      label: formatMonthYear(monthKey),
       days_logged: daysLogged,
       avg_calories: avgCalories,
       avg_protein_g: avgProtein,
@@ -1388,7 +1389,7 @@ function computeNutritionMonthlyCorrelation(
 async function fileToCompressedDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Görsel okunamadı.'));
+    reader.onerror = () => reject(new Error(t('Görsel okunamadı.')));
     reader.onload = () => {
       const rawUrl = String(reader.result || '');
       if (file.type.startsWith('video/')) {
@@ -1557,10 +1558,10 @@ function createGymInState(
   }
 ): { gym: Gym } | { error: string } {
   const name = input.name.trim();
-  if (!name) return { error: 'Salon adı gerekli.' };
+  if (!name) return { error: t('Salon adı gerekli.') };
   const copyId = typeof input.copy_from_gym_id === 'string' ? input.copy_from_gym_id.trim() : '';
   const source = copyId ? state.gyms.find((g) => g.id === copyId) : undefined;
-  if (copyId && !source) return { error: `Kaynak salon bulunamadı: ${copyId}` };
+  if (copyId && !source) return { error: t('Kaynak salon bulunamadı: {id}', { id: copyId }) };
 
   const isCommercial = input.preset === 'commercial';
   const baseSlug =
@@ -1661,10 +1662,10 @@ function deleteGymFromState(
   id: string
 ): { ok: true } | { error: string; status: number } {
   if (state.gyms.length <= 1) {
-    return { error: 'En az bir salon/alan bulunmalıdır.', status: 400 };
+    return { error: t('En az bir salon/alan bulunmalıdır.'), status: 400 };
   }
   const idx = state.gyms.findIndex((g) => g.id === id);
-  if (idx === -1) return { error: 'Salon bulunamadı.', status: 404 };
+  if (idx === -1) return { error: t('Salon bulunamadı.'), status: 404 };
   const fallback = [...state.gyms]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .find((g) => g.id !== id);
@@ -1701,7 +1702,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (method === 'POST') {
         const body = await parseJsonBody(init);
         if (!body?.name || typeof body.name !== 'string' || !body.name.trim()) {
-          return jsonResponse({ error: 'Salon adı gerekli.' }, 400);
+          return jsonResponse({ error: t('Salon adı gerekli.') }, 400);
         }
         const result = createGymInState(state, {
           name: body.name,
@@ -1742,7 +1743,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           station_presets: body?.station_presets,
           fixed_dumbbells: body?.fixed_dumbbells,
         });
-        if (!gym) return jsonResponse({ error: 'Salon bulunamadı.' }, 404);
+        if (!gym) return jsonResponse({ error: t('Salon bulunamadı.') }, 404);
         mirrorGymOntoProfiles(state, gym);
         await persistState(state);
         return jsonResponse({ gym });
@@ -1763,7 +1764,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (method === 'POST') {
         const body = await parseJsonBody(init);
         const name = String(body.name || '').trim();
-        if (!name) return jsonResponse({ error: 'Profil adı zorunludur.' }, 400);
+        if (!name) return jsonResponse({ error: t('Profil adı zorunludur.') }, 400);
         const slug =
           name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profil';
         const id = `${slug}-${Math.random().toString(16).slice(2, 6)}`;
@@ -1807,7 +1808,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const id = decodeURIComponent(profileMatch[1]);
       const idx = state.profiles.findIndex((p) => p.id === id);
       if (method === 'PATCH') {
-        if (idx === -1) return jsonResponse({ error: 'Profil bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Profil bulunamadı.') }, 404);
         const body = await parseJsonBody(init);
         const existing = state.profiles[idx];
         let targetGym = existing.active_gym_id
@@ -1818,7 +1819,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             typeof body.active_gym_id === 'string' ? body.active_gym_id.trim() : '';
           const requested = state.gyms.find((g) => g.id === requestedId);
           if (!requested) {
-            return jsonResponse({ error: `Salon bulunamadı: ${requestedId}` }, 400);
+            return jsonResponse({ error: t('Salon bulunamadı: {id}', { id: requestedId }) }, 400);
           }
           targetGym = requested;
         }
@@ -1858,9 +1859,9 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       }
       if (method === 'DELETE') {
         if (state.profiles.length <= 1) {
-          return jsonResponse({ error: 'En az bir profil bulunmalıdır.' }, 400);
+          return jsonResponse({ error: t('En az bir profil bulunmalıdır.') }, 400);
         }
-        if (idx === -1) return jsonResponse({ error: 'Profil bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Profil bulunamadı.') }, 404);
         const removedRoutineIds = new Set(
           state.routines.filter((routine) => routine.profile_id === id).map((routine) => routine.id)
         );
@@ -1884,21 +1885,21 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (init?.body instanceof FormData) {
         const file = init.body.get('file');
         if (!(file instanceof File)) {
-          return jsonResponse({ error: 'Yüklenecek dosya bulunamadı.' }, 400);
+          return jsonResponse({ error: t('Yüklenecek dosya bulunamadı.') }, 400);
         }
         const videoTypes = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
         const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
         const isVideo = videoTypes.has(file.type);
         if (!isVideo && !imageTypes.has(file.type)) {
-          return jsonResponse({ error: 'Desteklenmeyen dosya türü.' }, 400);
+          return jsonResponse({ error: t('Desteklenmeyen dosya türü.') }, 400);
         }
         if (isVideo && file.size > 8 * 1024 * 1024) {
-          return jsonResponse({ error: 'Tarayıcı modunda video boyutu en fazla 8 MB olabilir.' }, 400);
+          return jsonResponse({ error: t('Tarayıcı modunda video boyutu en fazla 8 MB olabilir.') }, 400);
         }
         const dataUrl = await fileToCompressedDataUrl(file);
         return jsonResponse({ url: dataUrl, kind: isVideo ? 'video' : 'image' }, 201);
       }
-      return jsonResponse({ error: 'Geçersiz yükleme isteği.' }, 400);
+      return jsonResponse({ error: t('Geçersiz yükleme isteği.') }, 400);
     }
 
     // ---- Exercises ----
@@ -1939,7 +1940,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       if (method === 'POST') {
         const body = await parseJsonBody(init);
         const title = String(body.title || '').trim();
-        if (!title) return jsonResponse({ error: 'Egzersiz adı zorunludur.' }, 400);
+        if (!title) return jsonResponse({ error: t('Egzersiz adı zorunludur.') }, 400);
         const now = new Date().toISOString();
         const ex: ExerciseTemplate = {
           id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : `custom-${safeUuid()}`,
@@ -1969,7 +1970,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const id = decodeURIComponent(exMatch[1]);
       const idx = state.exercises.findIndex((e) => e.id === id);
       if (method === 'GET') {
-        if (idx === -1) return jsonResponse({ error: 'Egzersiz bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Egzersiz bulunamadı.') }, 404);
         const profileId = resolveProfile(state, sp.get('profileId'));
         const exercise = state.exercises[idx];
         const history = state.workouts
@@ -1992,7 +1993,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         return jsonResponse({ exercise, history, pr, stats });
       }
       if (method === 'PATCH') {
-        if (idx === -1) return jsonResponse({ error: 'Egzersiz bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Egzersiz bulunamadı.') }, 404);
         const body = await parseJsonBody(init);
         const cur = state.exercises[idx];
         const updated: ExerciseTemplate = {
@@ -2023,17 +2024,17 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         return jsonResponse({ exercise: updated });
       }
       if (method === 'DELETE') {
-        if (idx === -1) return jsonResponse({ error: 'Egzersiz bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Egzersiz bulunamadı.') }, 404);
         const ex = state.exercises[idx];
         if (!ex.is_custom) {
-          return jsonResponse({ error: 'Yalnızca özel hareketler silinebilir.' }, 400);
+          return jsonResponse({ error: t('Yalnızca özel hareketler silinebilir.') }, 400);
         }
         const used =
           state.routines.some((r) => r.exercises.some((re) => re.exercise_template_id === id)) ||
           state.workouts.some((w) => w.exercises.some((we) => we.exercise_template_id === id));
         if (used) {
           return jsonResponse(
-            { error: 'Bu özel hareket bir rutinde veya geçmiş antrenmanda kullanıldığı için silinemez.' },
+            { error: t('Bu özel hareket bir rutinde veya geçmiş antrenmanda kullanıldığı için silinemez.') },
             400
           );
         }
@@ -2076,7 +2077,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const body = await parseJsonBody(init);
         const profileId = resolveProfile(state, typeof body.profile_id === 'string' ? body.profile_id : undefined);
         const title = String(body.title || '').trim();
-        if (!title) return jsonResponse({ error: 'Rutin adı zorunludur.' }, 400);
+        if (!title) return jsonResponse({ error: t('Rutin adı zorunludur.') }, 400);
         const now = new Date().toISOString();
         const maxSort = state.routines
           .filter((r) => r.profile_id === profileId)
@@ -2129,21 +2130,21 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
     if (routineVersionsMatch) {
       const routineId = decodeURIComponent(routineVersionsMatch[1]);
       const routine = state.routines.find((item) => item.id === routineId);
-      if (!routine) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
+      if (!routine) return jsonResponse({ error: t('Rutin bulunamadı.') }, 404);
 
       if (method === 'GET') {
         const requestedVersionId = sp.get('version_id');
         if (requestedVersionId !== null) {
           const versionId = Number(requestedVersionId);
           if (!Number.isSafeInteger(versionId) || versionId <= 0) {
-            return jsonResponse({ error: 'Geçerli bir rutin sürümü gerekli.' }, 400);
+            return jsonResponse({ error: t('Geçerli bir rutin sürümü gerekli.') }, 400);
           }
           const version = state.routineVersions.find(
             (item) => item.id === versionId && item.routine_id === routineId
           );
           const snapshot = version ? parseRoutineVersionSnapshot(version.snapshot_json) : null;
           if (!version || !snapshot) {
-            return jsonResponse({ error: 'Rutin sürümü bulunamadı.' }, 404);
+            return jsonResponse({ error: t('Rutin sürümü bulunamadı.') }, 404);
           }
           const exerciseTitles = new Map(state.exercises.map((exercise) => [exercise.id, exercise.title]));
           return jsonResponse({
@@ -2180,13 +2181,13 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const body = await parseJsonBody(init);
         const versionId = Number(body.version_id);
         if (!Number.isSafeInteger(versionId) || versionId <= 0) {
-          return jsonResponse({ error: 'Geçerli bir rutin sürümü gerekli.' }, 400);
+          return jsonResponse({ error: t('Geçerli bir rutin sürümü gerekli.') }, 400);
         }
         const version = state.routineVersions.find(
           (item) => item.id === versionId && item.routine_id === routineId
         );
         const snapshot = version ? parseRoutineVersionSnapshot(version.snapshot_json) : null;
-        if (!snapshot) return jsonResponse({ error: 'Rutin veya sürüm bulunamadı.' }, 404);
+        if (!snapshot) return jsonResponse({ error: t('Rutin veya sürüm bulunamadı.') }, 404);
 
         addRoutineVersion(state, routine);
         const restored: Routine = {
@@ -2218,11 +2219,11 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const id = decodeURIComponent(routineMatch[1]);
       const idx = state.routines.findIndex((r) => r.id === id);
       if (method === 'GET') {
-        if (idx === -1) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Rutin bulunamadı.') }, 404);
         return jsonResponse({ routine: hydrateRoutine(state, state.routines[idx]) });
       }
       if (method === 'PUT') {
-        if (idx === -1) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Rutin bulunamadı.') }, 404);
         const body = await parseJsonBody(init);
         const cur = state.routines[idx];
         const now = new Date().toISOString();
@@ -2275,7 +2276,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         return jsonResponse({ routine: hydrateRoutine(state, updated) });
       }
       if (method === 'DELETE') {
-        if (idx === -1) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Rutin bulunamadı.') }, 404);
         state.routines.splice(idx, 1);
         state.routineVersions = state.routineVersions.filter(
           (version) => version.routine_id !== id
@@ -2307,7 +2308,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const startTime = String(body.start_time || '');
         const endTime = String(body.end_time || '');
         if (!profileId || !title || !startTime || !endTime) {
-          return jsonResponse({ error: 'profile_id, title, start_time ve end_time zorunludur.' }, 400);
+          return jsonResponse({ error: t('profile_id, title, start_time ve end_time zorunludur.') }, 400);
         }
         const now = new Date().toISOString();
         const exMap = new Map(state.exercises.map((e) => [e.id, e]));
@@ -2320,7 +2321,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           return {
             id: allocIntId(state),
             exercise_template_id: exId,
-            title: typeof ex.title === 'string' && ex.title ? ex.title : tpl?.title || 'Egzersiz',
+            title: typeof ex.title === 'string' && ex.title ? ex.title : tpl?.title || t('Egzersiz'),
             sort_order: exIdx,
             notes: typeof ex.notes === 'string' ? ex.notes : null,
             superset_id: ex.superset_id !== null && ex.superset_id !== undefined ? Number(ex.superset_id) : null,
@@ -2405,11 +2406,11 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const id = decodeURIComponent(workoutMatch[1]);
       const idx = state.workouts.findIndex((w) => w.id === id);
       if (method === 'GET') {
-        if (idx === -1) return jsonResponse({ error: 'Antrenman bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Antrenman bulunamadı.') }, 404);
         return jsonResponse({ workout: hydrateWorkout(state, state.workouts[idx]) });
       }
       if (method === 'PUT') {
-        if (idx === -1) return jsonResponse({ error: 'Antrenman bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Antrenman bulunamadı.') }, 404);
         const body = await parseJsonBody(init);
         const cur = state.workouts[idx];
         const exMap = new Map(state.exercises.map((e) => [e.id, e]));
@@ -2423,7 +2424,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             return {
               id: allocIntId(state),
               exercise_template_id: exId,
-              title: typeof ex.title === 'string' && ex.title ? ex.title : tpl?.title || 'Egzersiz',
+              title: typeof ex.title === 'string' && ex.title ? ex.title : tpl?.title || t('Egzersiz'),
               sort_order: exIdx,
               notes: typeof ex.notes === 'string' ? ex.notes : null,
               superset_id: ex.superset_id !== null && ex.superset_id !== undefined ? Number(ex.superset_id) : null,
@@ -2468,7 +2469,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         return jsonResponse({ workout: hydrateWorkout(state, updated) });
       }
       if (method === 'DELETE') {
-        if (idx === -1) return jsonResponse({ error: 'Antrenman bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Antrenman bulunamadı.') }, 404);
         state.workouts.splice(idx, 1);
         await persistState(state);
         return jsonResponse({ ok: true });
@@ -2532,10 +2533,10 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const exerciseTemplateId = String(body.exercise_template_id || '').trim();
       const newWeightKg = Math.round(Number(body.new_weight_kg) * 100) / 100;
       if (!routineId || !exerciseTemplateId || !Number.isFinite(newWeightKg) || newWeightKg <= 0) {
-        return jsonResponse({ error: 'Geçersiz parametreler.' }, 400);
+        return jsonResponse({ error: t('Geçersiz parametreler.') }, 400);
       }
       const routine = state.routines.find((r) => r.id === routineId);
-      if (!routine) return jsonResponse({ error: 'Rutin bulunamadı.' }, 404);
+      if (!routine) return jsonResponse({ error: t('Rutin bulunamadı.') }, 404);
       let updatedSets = 0;
       for (const ex of routine.exercises) {
         if (ex.exercise_template_id !== exerciseTemplateId) continue;
@@ -2547,7 +2548,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           }
         }
       }
-      if (updatedSets === 0) return jsonResponse({ error: 'Hareket bulunamadı.' }, 404);
+      if (updatedSets === 0) return jsonResponse({ error: t('Hareket bulunamadı.') }, 404);
       routine.updated_at = new Date().toISOString();
       await persistState(state);
       return jsonResponse({ ok: true, updatedSets, routine: hydrateRoutine(state, routine) });
@@ -2969,7 +2970,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             : getLocalDateKey();
         const weightKg = roundTo(Number(body.weight_kg), 2);
         if (!Number.isFinite(weightKg) || weightKg < 20 || weightKg > 350) {
-          return jsonResponse({ error: 'Geçerli bir kilo değeri girin (20-350 kg).' }, 400);
+          return jsonResponse({ error: t('Geçerli bir kilo değeri girin (20-350 kg).') }, 400);
         }
         const now = new Date().toISOString();
         const idx = state.measurements.findIndex(
@@ -3010,7 +3011,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         (m) => !(m.id === id && (!profileId || m.profile_id === profileId))
       );
       if (state.measurements.length === before) {
-        return jsonResponse({ error: 'Kayıt bulunamadı.' }, 404);
+        return jsonResponse({ error: t('Kayıt bulunamadı.') }, 404);
       }
       await persistState(state);
       return jsonResponse({ ok: true });
@@ -3032,7 +3033,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             if (err instanceof UpstreamSearchError) {
               return jsonResponse({ error: err.message, candidates: [] }, err.status);
             }
-            return jsonResponse({ error: 'Online barkod araması sırasında bağlantı hatası oluştu.', candidates: [] }, 502);
+            return jsonResponse({ error: t('Online barkod araması sırasında bağlantı hatası oluştu.'), candidates: [] }, 502);
           }
         }
 
@@ -3044,7 +3045,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           if (err instanceof UpstreamSearchError) {
             return jsonResponse({ error: err.message, candidates: [] }, err.status);
           }
-          return jsonResponse({ error: 'Online besin araması sırasında beklenmeyen bir hata oluştu.', candidates: [] }, 502);
+          return jsonResponse({ error: t('Online besin araması sırasında beklenmeyen bir hata oluştu.'), candidates: [] }, 502);
         }
       }
 
@@ -3052,7 +3053,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const body = await parseJsonBody(init);
         const candidate = body.candidate as ExternalFoodCandidate | undefined;
         if (!candidate || !candidate.name) {
-          return jsonResponse({ error: 'Geçersiz ürün verisi.' }, 400);
+          return jsonResponse({ error: t('Geçersiz ürün verisi.') }, 400);
         }
         const cleanBarcode = candidate.barcode?.trim() || null;
         const now = new Date().toISOString();
@@ -3097,9 +3098,9 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
     // ---- Foods & Recipes ----
     const saveRecipe = (body: Record<string, unknown>, explicitId?: string): RecipeFoodItem => {
       const name = String(body.name || '').trim();
-      if (!name) throw new Error('Tarif adı zorunludur.');
+      if (!name) throw new Error(t('Tarif adı zorunludur.'));
       const rawItems = Array.isArray(body.items) ? body.items : [];
-      if (rawItems.length === 0) throw new Error('Tarife en az bir malzeme ekleyin.');
+      if (rawItems.length === 0) throw new Error(t('Tarife en az bir malzeme ekleyin.'));
 
       const normalizedItems = rawItems.map((raw, idx) => {
         const it = raw as Record<string, unknown>;
@@ -3107,7 +3108,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         return {
           id: allocIntId(state),
           ingredient_food_id: typeof it.ingredient_food_id === 'string' && it.ingredient_food_id ? it.ingredient_food_id : null,
-          ingredient_name: String(it.ingredient_name || '').trim() || 'Malzeme',
+          ingredient_name: String(it.ingredient_name || '').trim() || t('Malzeme'),
           serving_label: String(it.serving_label || '').trim() || `${grams} g`,
           serving_qty: Number(it.serving_qty) > 0 ? Number(it.serving_qty) : 1,
           grams,
@@ -3126,10 +3127,10 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const servings: FoodServing[] =
         portions > 1
           ? [
-              { label: `1 porsiyon (1/${portions} tarif)`, grams: perPortionGrams },
-              { label: `Tüm tarif (${portions} porsiyon)`, grams: agg.total_grams },
+              { label: t('1 porsiyon (1/{n} tarif)', { n: portions }), grams: perPortionGrams },
+              { label: t('Tüm tarif ({n} porsiyon)', { n: portions }), grams: agg.total_grams },
             ]
-          : [{ label: '1 porsiyon (Tüm tarif)', grams: agg.total_grams }];
+          : [{ label: t('1 porsiyon (Tüm tarif)'), grams: agg.total_grams }];
 
       const now = new Date().toISOString();
       const recipeId = explicitId || (typeof body.id === 'string' && body.id.trim() ? body.id.trim() : `recipe_${safeUuid()}`);
@@ -3231,7 +3232,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const includeArchived = sp.get('includeArchived') === '1';
         const category = sp.get('category') || '';
         const source = sp.get('source') || '';
-        const needle = (sp.get('q') || '').trim().toLocaleLowerCase('tr-TR');
+        const needle = foldSearch((sp.get('q') || '').trim());
         const limit = Number(sp.get('limit')) || 150;
 
         let list = state.foods.filter((f) => includeArchived || !f.is_archived);
@@ -3242,21 +3243,21 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         list.sort((a, b) => {
           const rDiff = rank(a.source) - rank(b.source);
           if (rDiff !== 0) return rDiff;
-          return a.name.localeCompare(b.name, 'tr-TR');
+          return a.name.localeCompare(b.name, localeTag());
         });
 
         if (needle) {
           const tokens = needle.split(/\s+/).filter(Boolean);
           list = list
             .filter((item) => {
-              const hay = `${item.name} ${item.brand ?? ''} ${item.barcode ?? ''}`.toLocaleLowerCase('tr-TR');
+              const hay = foldSearch(`${item.name} ${item.brand ?? ''} ${item.barcode ?? ''}`);
               return tokens.every((t) => hay.includes(t));
             })
             .sort((a, b) => {
-              const aStarts = a.name.toLocaleLowerCase('tr-TR').startsWith(needle) ? 0 : 1;
-              const bStarts = b.name.toLocaleLowerCase('tr-TR').startsWith(needle) ? 0 : 1;
+              const aStarts = foldSearch(a.name).startsWith(needle) ? 0 : 1;
+              const bStarts = foldSearch(b.name).startsWith(needle) ? 0 : 1;
               if (aStarts !== bStarts) return aStarts - bStarts;
-              return a.name.localeCompare(b.name, 'tr-TR');
+              return a.name.localeCompare(b.name, localeTag());
             });
         }
         return jsonResponse({ foods: list.slice(0, limit) });
@@ -3269,7 +3270,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           return jsonResponse({ food: recipe }, 201);
         }
         const name = String(body.name || '').trim();
-        if (!name) return jsonResponse({ error: 'Besin adı zorunludur.' }, 400);
+        if (!name) return jsonResponse({ error: t('Besin adı zorunludur.') }, 400);
         const now = new Date().toISOString();
         const food: FoodItem = {
           id: `custom_${safeUuid()}`,
@@ -3300,7 +3301,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       const id = decodeURIComponent(foodMatch[1]);
       const idx = state.foods.findIndex((f) => f.id === id);
       if (method === 'GET') {
-        if (idx === -1) return jsonResponse({ error: 'Besin bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Besin bulunamadı.') }, 404);
         const items = state.recipeItems
           .filter((it) => it.recipe_food_id === id)
           .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
@@ -3313,7 +3314,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           await persistState(state);
           return jsonResponse({ food: recipe });
         }
-        if (idx === -1) return jsonResponse({ error: 'Besin bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Besin bulunamadı.') }, 404);
         const cur = state.foods[idx];
         const updated: FoodItem = {
           ...cur,
@@ -3336,7 +3337,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         return jsonResponse({ food: updated });
       }
       if (method === 'DELETE') {
-        if (idx === -1) return jsonResponse({ error: 'Besin bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Besin bulunamadı.') }, 404);
         const cur = state.foods[idx];
         const hasRefs =
           state.nutritionLogs.some((l) => l.food_id === id) ||
@@ -3388,14 +3389,14 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
 
         if (foodId) {
           const food = state.foods.find((f) => f.id === foodId);
-          if (!food) return jsonResponse({ error: 'Seçilen besin bulunamadı.' }, 400);
+          if (!food) return jsonResponse({ error: t('Seçilen besin bulunamadı.') }, 400);
           foodName = foodName || food.name;
           brand = brand ?? food.brand;
           if (body.grams && Number(body.grams) > 0) {
             grams = roundTo(Number(body.grams), 1);
           } else if (typeof body.serving_label === 'string') {
             const matched = food.servings.find(
-              (s) => s.label.toLocaleLowerCase('tr-TR') === body.serving_label!.toString().trim().toLocaleLowerCase('tr-TR')
+              (s) => foldSearch(s.label) === foldSearch(body.serving_label!.toString().trim())
             );
             if (matched) grams = roundTo(matched.grams * servingQty, 1);
           }
@@ -3409,7 +3410,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           }
         } else {
           foodId = null;
-          if (!foodName) foodName = 'Hızlı Kalori Girişi';
+          if (!foodName) foodName = t('Hızlı Kalori Girişi');
           if (!body.serving_label) servingLabel = '1 porsiyon';
         }
 
@@ -3447,7 +3448,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         const idx = state.nutritionLogs.findIndex(
           (l) => l.id === id && (!profileId || l.profile_id === profileId)
         );
-        if (idx === -1) return jsonResponse({ error: 'Kayıt bulunamadı.' }, 404);
+        if (idx === -1) return jsonResponse({ error: t('Kayıt bulunamadı.') }, 404);
         const cur = state.nutritionLogs[idx];
         const nextGrams = body.grams !== undefined && Number(body.grams) > 0 ? roundTo(Number(body.grams), 1) : cur.grams;
         let calories = body.calories !== undefined ? Math.max(0, Number(body.calories)) : cur.calories;
@@ -3502,7 +3503,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         state.nutritionLogs = state.nutritionLogs.filter(
           (l) => !(l.id === id && (!profileId || l.profile_id === profileId))
         );
-        if (state.nutritionLogs.length === before) return jsonResponse({ error: 'Kayıt bulunamadı.' }, 404);
+        if (state.nutritionLogs.length === before) return jsonResponse({ error: t('Kayıt bulunamadı.') }, 404);
         await persistState(state);
         return jsonResponse({ ok: true });
       }
@@ -3536,7 +3537,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         !/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ||
         getLocalDateKey(parseLocalDateKey(selectedDate)) !== selectedDate
       ) {
-        return jsonResponse({ error: 'Geçersiz rapor tarihi.' }, 400);
+        return jsonResponse({ error: t('Geçersiz rapor tarihi.') }, 400);
       }
       const profileId = resolveProfile(state, sp.get('profileId'));
       const weekStart = getMondayKey(selectedDate);
@@ -3663,7 +3664,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             : getLocalDateKey();
         const amountMl = Math.round(Number(body.amount_ml));
         if (!Number.isFinite(amountMl) || amountMl <= 0 || amountMl > 5000) {
-          return jsonResponse({ error: 'Geçerli bir su miktarı girin (1-5000 ml).' }, 400);
+          return jsonResponse({ error: t('Geçerli bir su miktarı girin (1-5000 ml).') }, 400);
         }
         const entry: HydrationLogEntry = {
           id: allocIntId(state),
@@ -3686,7 +3687,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
       state.hydrationLogs = state.hydrationLogs.filter(
         (h) => !(h.id === id && (!profileId || h.profile_id === profileId))
       );
-      if (state.hydrationLogs.length === before) return jsonResponse({ error: 'Kayıt bulunamadı.' }, 404);
+      if (state.hydrationLogs.length === before) return jsonResponse({ error: t('Kayıt bulunamadı.') }, 404);
       await persistState(state);
       return jsonResponse({ ok: true });
     }
@@ -3713,11 +3714,11 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
             : getLocalDateKey();
         const title = String(body.title || '').trim().slice(0, 120);
         if (!title) {
-          return jsonResponse({ error: 'Aktivite adı zorunludur.' }, 400);
+          return jsonResponse({ error: t('Aktivite adı zorunludur.') }, 400);
         }
         const calories = Math.round(Number(body.calories));
         if (!Number.isFinite(calories) || calories < 1 || calories > 10000) {
-          return jsonResponse({ error: 'Geçerli bir kalori değeri girin (1-10000 kcal).' }, 400);
+          return jsonResponse({ error: t('Geçerli bir kalori değeri girin (1-10000 kcal).') }, 400);
         }
         const durRaw =
           body.duration_minutes !== null &&
@@ -3752,14 +3753,14 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         (b) => !(b.id === id && (!profileId || b.profile_id === profileId))
       );
       if (state.calorieBurnLogs.length === before) {
-        return jsonResponse({ error: 'Aktivite kaydı bulunamadı.' }, 404);
+        return jsonResponse({ error: t('Aktivite kaydı bulunamadı.') }, 404);
       }
       await persistState(state);
       return jsonResponse({ ok: true });
     }
 
-    return jsonResponse({ error: `Tarayıcı modunda desteklenmeyen uç nokta: ${method} ${pathname}` }, 404);
+    return jsonResponse({ error: t('Tarayıcı modunda desteklenmeyen uç nokta: {method} {path}', { method, path: pathname }) }, 404);
   } catch (err) {
-    return jsonResponse({ error: (err as Error).message || 'Beklenmeyen hata' }, 500);
+    return jsonResponse({ error: (err as Error).message || t('Beklenmeyen hata') }, 500);
   }
 }

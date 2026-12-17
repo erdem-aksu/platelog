@@ -17,7 +17,7 @@
 > - Anytime you can download a **JSON backup** and move to your own Docker server in one tap.
 
 > [!NOTE]
-> The app UI is currently available in Turkish; built-in exercise instructions and food data are also in Turkish. An English UI toggle is planned.
+> The app UI is available in Turkish and English: the first launch follows your browser language, and you can change it on the Profile page. Built-in exercise instructions and food data are still in Turkish.
 
 ## 📸 Screenshots
 

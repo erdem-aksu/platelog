@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getExercisePRs, getPreviousSetsForExercises, resolveProfileId } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const url = new URL(req.url);
     const profileId = resolveProfileId(url.searchParams.get('profileId'));
@@ -20,3 +21,5 @@ export async function GET(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);

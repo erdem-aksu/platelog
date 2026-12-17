@@ -7,6 +7,7 @@ import { useDialog } from '@/components/DialogProvider';
 import { ViewportPortal } from '@/components/ViewportPortal';
 import type { FoodItem, RecipeFoodItem, RecipeIngredientItem } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 interface RecipeBuilderModalProps {
   open: boolean;
@@ -119,11 +120,11 @@ export function RecipeBuilderModal({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      toast('Tarif adı girin.', 'error');
+      toast(t('Tarif adı girin.'), 'error');
       return;
     }
     if (items.length === 0) {
-      toast('En az bir malzeme ekleyin.', 'error');
+      toast(t('En az bir malzeme ekleyin.'), 'error');
       return;
     }
     setSaving(true);
@@ -143,10 +144,10 @@ export function RecipeBuilderModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        toast(data.error || 'Tarif kaydedilemedi.', 'error');
+        toast(data.error || t('Tarif kaydedilemedi.'), 'error');
         return;
       }
-      toast('Tarif kaydedildi.', 'success');
+      toast(t('Tarif kaydedildi.'), 'success');
       onSaved(data.food);
       onClose();
     } finally {
@@ -164,7 +165,7 @@ export function RecipeBuilderModal({
           <div className="flex items-center gap-2">
             <ChefHat className="h-5 w-5 text-accent-text" />
             <h2 className="text-base font-semibold text-fg">
-              {editingRecipe ? 'Tarifi Düzenle' : 'Yeni Tarif / Hazır Öğün'}
+              {editingRecipe ? t('Tarifi Düzenle') : t('Yeni Tarif / Hazır Öğün')}
             </h2>
           </div>
           <button
@@ -179,18 +180,18 @@ export function RecipeBuilderModal({
         <form onSubmit={handleSave} className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
-              <label className="mb-1 block text-xs text-muted">Tarif Adı</label>
+              <label className="mb-1 block text-xs text-muted">{t('Tarif Adı')}</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Örn: Yulaflı Protein Kase"
+                placeholder={t('Örn: Yulaflı Protein Kase')}
                 className="w-full rounded-xl border border-strong bg-input px-3 py-2 text-sm text-fg"
                 required
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-muted">Porsiyon Sayısı</label>
+              <label className="mb-1 block text-xs text-muted">{t('Porsiyon Sayısı')}</label>
               <input
                 type="number"
                 min={1}
@@ -206,34 +207,34 @@ export function RecipeBuilderModal({
           <div className="rounded-xl border border-line bg-subtle/60 p-3">
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted">
-                Toplam ({Math.round(agg.total_grams)} g)
+                {t('Toplam ({g} g)', { g: Math.round(agg.total_grams) })}
               </span>
               <span className="font-semibold text-fg">
-                1 porsiyon: {Math.round(agg.total_calories / portionCount)} kcal
+                {t('1 porsiyon: {kcal} kcal', { kcal: Math.round(agg.total_calories / portionCount) })}
               </span>
             </div>
             <div className="mt-1.5 grid grid-cols-4 gap-2 text-center text-[11px]">
               <div className="rounded-lg bg-card p-1.5 border border-line">
                 <div className="font-semibold text-fg">{Math.round(agg.total_calories / portionCount)}</div>
-                <div className="text-muted">kcal/pors</div>
+                <div className="text-muted">{t('kcal/pors')}</div>
               </div>
               <div className="rounded-lg bg-card p-1.5 border border-line">
                 <div className="font-semibold text-emerald-500">
                   {(agg.total_protein_g / portionCount).toFixed(1)}g
                 </div>
-                <div className="text-muted">Protein</div>
+                <div className="text-muted">{t('Protein')}</div>
               </div>
               <div className="rounded-lg bg-card p-1.5 border border-line">
                 <div className="font-semibold text-blue-500">
                   {(agg.total_carbs_g / portionCount).toFixed(1)}g
                 </div>
-                <div className="text-muted">Karb</div>
+                <div className="text-muted">{t('Karb')}</div>
               </div>
               <div className="rounded-lg bg-card p-1.5 border border-line">
                 <div className="font-semibold text-amber-500">
                   {(agg.total_fat_g / portionCount).toFixed(1)}g
                 </div>
-                <div className="text-muted">Yağ</div>
+                <div className="text-muted">{t('Yağ')}</div>
               </div>
             </div>
           </div>
@@ -242,7 +243,7 @@ export function RecipeBuilderModal({
           {items.length > 0 && (
             <div className="space-y-1.5">
               <div className="text-xs font-medium text-fg-secondary">
-                Malzemeler ({items.length})
+                {t('Malzemeler ({n})', { n: items.length })}
               </div>
               {items.map((it, idx) => (
                 <div
@@ -252,7 +253,7 @@ export function RecipeBuilderModal({
                   <div className="min-w-0 flex-1 pr-2">
                     <div className="truncate font-medium text-fg">{it.ingredient_name}</div>
                     <div className="text-[11px] text-muted">
-                      {it.grams} g · {Math.round(it.calories)} kcal · P {it.protein_g}g · K {it.carbs_g}g · Y {it.fat_g}g
+                      {it.grams} g · {Math.round(it.calories)} kcal · {t('P {p}g · K {c}g · Y {f}g', { p: it.protein_g, c: it.carbs_g, f: it.fat_g })}
                     </div>
                   </div>
                   <button
@@ -275,7 +276,7 @@ export function RecipeBuilderModal({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Malzeme ara ve ekle (yulaf, süt, yumurta...)"
+                placeholder={t('Malzeme ara ve ekle (yulaf, süt, yumurta...)')}
                 className="w-full rounded-lg border border-strong bg-input pl-8 pr-3 py-1.5 text-xs text-fg"
               />
             </div>
@@ -289,7 +290,7 @@ export function RecipeBuilderModal({
                     onClick={() => setSelectedIng(null)}
                     className="text-xs text-muted hover:text-fg"
                   >
-                    Değiştir
+                    {t('food::Değiştir')}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -336,7 +337,7 @@ export function RecipeBuilderModal({
                     className="ml-auto inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Malzeme Ekle
+                    {t('Malzeme Ekle')}
                   </button>
                 </div>
               </div>
@@ -365,14 +366,14 @@ export function RecipeBuilderModal({
               onClick={onClose}
               className="flex-1 rounded-xl border border-line bg-subtle py-2.5 text-sm font-medium text-fg-secondary"
             >
-              İptal
+              {t('İptal')}
             </button>
             <button
               type="submit"
               disabled={saving || items.length === 0}
               className="flex-1 rounded-xl bg-accent py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {saving ? 'Kaydediliyor...' : 'Tarifi Kaydet'}
+              {saving ? t('Kaydediliyor...') : t('Tarifi Kaydet')}
             </button>
           </div>
         </form>

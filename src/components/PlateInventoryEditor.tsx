@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
-import { formatKg, safeUuid } from '@/lib/labels';
+import { t } from '@/lib/i18n';
+import { displayName, formatKg, safeUuid } from '@/lib/labels';
 import {
   DEFAULT_BAR_INVENTORY,
   DEFAULT_PLATE_INVENTORY,
@@ -113,7 +114,7 @@ function fromStationDrafts(drafts: StationDraftRow[]): StationPreset[] {
   return normalizeStationPresets(
     drafts.map((d) => ({
       id: d.id,
-      name: d.name.trim() || 'Sabit İstasyon',
+      name: d.name.trim() || t('Sabit İstasyon'),
       bar_id: d.bar_id,
       quantity: d.quantity,
       plates_per_side: d.plates_per_side,
@@ -155,7 +156,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
     if (!activeGym) return [];
     return profiles
       .filter((p) => p.active_gym_id === activeGym.id)
-      .map((p) => p.name);
+      .map((p) => displayName(p.name));
   }, [profiles, activeGym]);
 
   const inventory = useMemo(
@@ -341,7 +342,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
         bore: newBarBore,
         single_sided: newBarSingleSided,
         max_load_kg: '',
-        supports_pair: !newBarSingleSided && name.toLocaleLowerCase('tr-TR').includes('dambıl'),
+        supports_pair: !newBarSingleSided && ['dambıl', 'dumbbell'].some((part) => name.toLocaleLowerCase('tr-TR').includes(part)),
       },
     ];
     setNewBarName('');
@@ -424,11 +425,15 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
 
   async function handleDetachProfileFromSharedGym() {
     if (!activeGym || !activeProfile || sharedProfileNames.length <= 1) return;
-    const newName = `${activeProfile.name} Salonu`;
+    const profileName = displayName(activeProfile.name);
+    const newName = t('{name} Salonu', { name: profileName });
     const ok = await confirm({
-      title: 'Ortak Salondan Ayrıl',
-      message: `"${activeProfile.name}" profili "${activeGym.name}" paylaşımından ayrılıp mevcut ekipmanın bağımsız bir kopyasını ("${newName}") alsın mı? Diğer profiller "${activeGym.name}" salonunu kullanmaya devam eder.`,
-      confirmLabel: 'Ayır',
+      title: t('Ortak Salondan Ayrıl'),
+      message: t(
+        '"{profile}" profili "{gym}" paylaşımından ayrılıp mevcut ekipmanın bağımsız bir kopyasını ("{copy}") alsın mı? Diğer profiller "{gym}" salonunu kullanmaya devam eder.',
+        { profile: profileName, gym: displayName(activeGym.name), copy: newName }
+      ),
+      confirmLabel: t('Ayır'),
     });
     if (!ok) return;
     const created = await createGym({
@@ -452,9 +457,12 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
   async function handleDeleteGym() {
     if (!activeGym || gyms.length <= 1) return;
     const ok = await confirm({
-      title: 'Salonu Sil',
-      message: `"${activeGym.name}" salonunu silmek istediğinize emin misiniz? Bu salonu kullanan profiller diğer salona aktarılır.`,
-      confirmLabel: 'Sil',
+      title: t('Salonu Sil'),
+      message: t(
+        '"{gym}" salonunu silmek istediğinize emin misiniz? Bu salonu kullanan profiller diğer salona aktarılır.',
+        { gym: displayName(activeGym.name) }
+      ),
+      confirmLabel: t('Sil'),
       tone: 'danger',
     });
     if (!ok) return;
@@ -474,7 +482,9 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
             <Layers className="h-4 w-4 shrink-0 text-accent-text" />
           )}
           <h2 className="truncate text-xs font-bold uppercase tracking-wider text-muted">
-            Ekipman & Plaka ({activeGym?.name || activeProfile?.name || 'Salon'})
+            {t('Ekipman & Plaka ({name})', {
+              name: displayName(activeGym?.name || activeProfile?.name || 'Salon'),
+            })}
           </h2>
         </div>
 
@@ -482,7 +492,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
           {savedNotice && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
               <Check className="h-3 w-3" />
-              Kaydedildi
+              {t('Kaydedildi')}
             </span>
           )}
           {onOpenCalculator && (
@@ -491,7 +501,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               onClick={onOpenCalculator}
               className="rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text hover:opacity-90"
             >
-              Hesaplayıcı
+              {t('Hesaplayıcı')}
             </button>
           )}
         </div>
@@ -515,14 +525,14 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                   type="submit"
                   className="rounded-lg bg-accent px-2 py-1 text-[11px] font-bold text-white"
                 >
-                  Kaydet
+                  {t('Kaydet')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setRenamingGym(false)}
                   className="rounded-lg bg-card px-2 py-1 text-[11px] text-muted"
                 >
-                  İptal
+                  {t('İptal')}
                 </button>
               </form>
             ) : (
@@ -532,12 +542,12 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                   setProfileActiveGym(e.target.value);
                   flashSaved();
                 }}
-                aria-label="Aktif salon veya alan seç"
+                aria-label={t('Aktif salon veya alan seç')}
                 className="min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-bold text-fg outline-none focus:border-accent"
               >
                 {gyms.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.name}
+                    {displayName(g.name)}
                   </option>
                 ))}
               </select>
@@ -553,7 +563,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                   setRenamingGym(true);
                 }}
                 className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-muted hover:text-fg"
-                title="Salon adını düzenle"
+                title={t('Salon adını düzenle')}
               >
                 <Edit2 className="h-3 w-3" />
               </button>
@@ -562,7 +572,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                   type="button"
                   onClick={handleDeleteGym}
                   className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-muted hover:text-red-500"
-                  title="Salonu sil"
+                  title={t('Salonu sil')}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -573,7 +583,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 className="inline-flex items-center gap-1 rounded-lg bg-card border border-line px-2 py-1 text-[11px] font-bold text-accent-text hover:border-accent/50"
               >
                 <Plus className="h-3 w-3" />
-                Salon
+                {t('Salon')}
               </button>
             </div>
           )}
@@ -585,21 +595,24 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
             {sharedProfileNames.length > 1 ? (
               <>
                 <span>
-                  Ortak kullananlar:{' '}
+                  {t('Ortak kullananlar:')}{' '}
                   <strong className="text-fg-secondary">{sharedProfileNames.join(', ')}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={handleDetachProfileFromSharedGym}
                   className="rounded-md border border-line bg-card px-1.5 py-0.5 text-[10px] font-bold text-accent-text hover:border-accent/50"
-                  title="Bu profil için mevcut ekipmanın bağımsız bir kopyasını oluştur ve ortaklıktan ayır"
+                  title={t('Bu profil için mevcut ekipmanın bağımsız bir kopyasını oluştur ve ortaklıktan ayır')}
                 >
-                  Bu profili ayır
+                  {t('Bu profili ayır')}
                 </button>
               </>
             ) : (
               <span>
-                Kullanan: <strong className="text-fg-secondary">{sharedProfileNames[0] || activeProfile?.name}</strong>
+                {t('Kullanan:')}{' '}
+                <strong className="text-fg-secondary">
+                  {sharedProfileNames[0] || (activeProfile ? displayName(activeProfile.name) : '')}
+                </strong>
               </span>
             )}
           </div>
@@ -615,7 +628,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 }}
                 className="h-3.5 w-3.5 rounded border-line accent-accent"
               />
-              <span>Hazır Döküm Dambıl</span>
+              <span>{t('Hazır Döküm Dambıl')}</span>
             </label>
           )}
         </div>
@@ -626,7 +639,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               type="text"
               value={newGymName}
               onChange={(e) => setNewGymName(e.target.value)}
-              placeholder="Salon adı (örn. Ticari Salon)"
+              placeholder={t('Salon adı (örn. Ticari Salon)')}
               className="w-full rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs font-semibold text-fg outline-none focus:border-accent"
               autoFocus
             />
@@ -636,15 +649,15 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 onChange={(e) => setNewGymPreset(e.target.value as 'commercial' | 'home' | 'copy')}
                 className="col-span-8 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
               >
-                <option value="commercial">Ticari Salon (20 kg Bar + Hazır Dambıl)</option>
-                <option value="copy">Mevcut Salondan Kopyala</option>
-                <option value="home">Ev Salonu (Varsayılan Plaka & İstasyon)</option>
+                <option value="commercial">{t('Ticari Salon (20 kg Bar + Hazır Dambıl)')}</option>
+                <option value="copy">{t('Mevcut Salondan Kopyala')}</option>
+                <option value="home">{t('Ev Salonu (Varsayılan Plaka & İstasyon)')}</option>
               </select>
               <button
                 type="submit"
                 className="col-span-4 rounded-lg bg-accent px-2 py-1.5 text-[11px] font-bold text-white hover:opacity-90"
               >
-                Oluştur
+                {t('Oluştur')}
               </button>
             </div>
           </form>
@@ -661,7 +674,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
           }`}
         >
           <Disc className="h-3.5 w-3.5" />
-          Plakalar ({totals.count})
+          {t('Plakalar ({n})', { n: totals.count })}
         </button>
         <button
           type="button"
@@ -671,7 +684,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
           }`}
         >
           <Dumbbell className="h-3.5 w-3.5" />
-          Barlar ({bars.length})
+          {t('Barlar ({n})', { n: bars.length })}
         </button>
         <button
           type="button"
@@ -681,19 +694,19 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
           }`}
         >
           <Layers className="h-3.5 w-3.5" />
-          İstasyon ({stations.length})
+          {t('İstasyon ({n})', { n: stations.length })}
         </button>
       </div>
 
       {tab === 'plates' && (
         <>
           <p className="text-[11px] text-muted">
-            Elindeki toplam plaka sayılarını gir (örn: 4× 7.5 kg). Plaka hesaplayıcı ve şeritler yalnızca kayıtlı plakalarınla hesaplama yapar.
+            {t('Elindeki toplam plaka sayılarını gir (örn: 4× 7.5 kg). Plaka hesaplayıcı ve şeritler yalnızca kayıtlı plakalarınla hesaplama yapar.')}
           </p>
 
           {inventory.length === 0 ? (
             <div className="rounded-xl border border-dashed border-line bg-subtle/40 p-3 text-center text-xs text-muted">
-              Henüz kayıtlı plaka yok. Aşağıdan yeni ağırlık ekleyebilir veya varsayılana dönebilirsin.
+              {t('Henüz kayıtlı plaka yok. Aşağıdan yeni ağırlık ekleyebilir veya varsayılana dönebilirsin.')}
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -721,14 +734,14 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                               ? 'bg-accent-soft text-accent-text hover:opacity-85'
                               : 'bg-amber-500/15 text-amber-500 hover:opacity-85'
                           }`}
-                          title="Delik tipini değiştirmek için tıkla"
+                          title={t('Delik tipini değiştirmek için tıkla')}
                         >
-                          {bore === 'wide' ? 'Geniş delik' : 'Dar delik'}
+                          {t(bore === 'wide' ? 'Geniş delik' : 'Dar delik')}
                         </button>
                         <div className="text-[10px] text-muted truncate">
                           {perSideMax > 0
-                            ? `Her yana maks ${perSideMax}`
-                            : 'Yalnızca tek taraf / pim'}
+                            ? t('Her yana maks {n}', { n: perSideMax })
+                            : t('Yalnızca tek taraf / pim')}
                         </div>
                       </div>
                     </div>
@@ -739,7 +752,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                         onClick={() => adjustCount(item.weight_kg, bore, -1)}
                         disabled={item.count <= 1}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-fg-secondary hover:text-fg disabled:opacity-40"
-                        title="Azalt"
+                        title={t('Azalt')}
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -751,13 +764,13 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                         value={item.count}
                         onChange={(e) => setExactCount(item.weight_kg, bore, e.target.value)}
                         className="h-7 w-11 rounded-lg border border-line bg-input text-center text-xs font-bold text-fg outline-none focus:border-accent"
-                        aria-label={`${item.weight_kg} kg plaka adedi`}
+                        aria-label={t('{kg} kg plaka adedi', { kg: item.weight_kg })}
                       />
                       <button
                         type="button"
                         onClick={() => adjustCount(item.weight_kg, bore, 1)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-fg-secondary hover:text-fg"
-                        title="Artır"
+                        title={t('Artır')}
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -765,7 +778,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                         type="button"
                         onClick={() => removePlate(item.weight_kg, bore)}
                         className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-red-500/15 hover:text-red-500"
-                        title="Plakayı sil"
+                        title={t('Plakayı sil')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -784,7 +797,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               inputMode="decimal"
               value={newWeight}
               onChange={(e) => setNewWeight(e.target.value)}
-              placeholder="Kilo (kg)"
+              placeholder={t('Kilo (kg)')}
               className="col-span-3 rounded-xl border border-line bg-input px-2.5 py-2 text-xs font-semibold text-fg outline-none focus:border-accent"
             />
             <input
@@ -794,30 +807,31 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               inputMode="numeric"
               value={newCount}
               onChange={(e) => setNewCount(e.target.value)}
-              placeholder="Adet"
+              placeholder={t('Adet')}
               className="col-span-2 rounded-xl border border-line bg-input px-2 py-2 text-center text-xs font-semibold text-fg outline-none focus:border-accent"
             />
             <select
               value={newPlateBore}
               onChange={(e) => setNewPlateBore(e.target.value as PlateBoreType)}
               className="col-span-4 rounded-xl border border-line bg-input px-2 py-2 text-xs font-medium text-fg-secondary outline-none focus:border-accent"
-              aria-label="Yeni plaka delik tipi"
+              aria-label={t('Yeni plaka delik tipi')}
             >
-              <option value="wide">Geniş delik</option>
-              <option value="narrow">Dar delik</option>
+              <option value="wide">{t('Geniş delik')}</option>
+              <option value="narrow">{t('Dar delik')}</option>
             </select>
             <button
               type="submit"
               className="col-span-3 inline-flex items-center justify-center gap-1 rounded-xl bg-accent px-2 py-2 text-xs font-bold text-white hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" />
-              Ekle
+              {t('Ekle')}
             </button>
           </form>
 
           <div className="flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-muted">
             <span>
-              Toplam: <strong className="text-fg">{totals.count}</strong> adet ·{' '}
+              {t('Toplam:')} <strong className="text-fg">{totals.count}</strong>{' '}
+              {t('count::adet', { n: totals.count })} ·{' '}
               <strong className="text-fg">{formatKg(totals.weight)} kg</strong>
             </span>
             <button
@@ -826,7 +840,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2.5 py-1 font-semibold text-fg-secondary hover:text-fg"
             >
               <RotateCcw className="h-3 w-3" />
-              Varsayılan
+              {t('Varsayılan')}
             </button>
           </div>
         </>
@@ -835,7 +849,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
       {tab === 'bars' && (
         <>
           <p className="text-[11px] text-muted">
-            Barbell, Z-Bar, dambıl ve pimlerin boş ağırlıklarını ve plaka delik uyumlarını profiline göre özelleştir.
+            {t('Barbell, Z-Bar, dambıl ve pimlerin boş ağırlıklarını ve plaka delik uyumlarını profiline göre özelleştir.')}
           </p>
 
           <div className="space-y-2">
@@ -850,7 +864,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                     value={bar.name}
                     onChange={(e) => updateBarDraft(bar.id, { name: e.target.value })}
                     onBlur={() => persistBars(barDrafts)}
-                    placeholder="Bar adı"
+                    placeholder={t('Bar adı')}
                     className="min-w-0 flex-1 rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs font-bold text-fg outline-none focus:border-accent"
                   />
 
@@ -874,7 +888,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                         onChange={(e) => updateBarDraft(bar.id, { bar_weight_kg: e.target.value })}
                         onBlur={() => persistBars(barDrafts)}
                         className="h-7 w-14 rounded-lg border border-line bg-input pr-5 pl-1.5 text-center text-xs font-bold text-fg outline-none focus:border-accent"
-                        aria-label={`${bar.name} boş ağırlığı`}
+                        aria-label={t('{name} boş ağırlığı', { name: displayName(bar.name) })}
                       />
                       <span className="pointer-events-none absolute right-1.5 text-[10px] text-muted">
                         kg
@@ -893,7 +907,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       disabled={barDrafts.length <= 1}
                       onClick={() => removeBar(bar.id)}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-red-500/15 hover:text-red-500 disabled:opacity-30"
-                      title="Barı sil"
+                      title={t('Barı sil')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -907,11 +921,11 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       updateBarDraft(bar.id, { bore: e.target.value as PlateBoreFilter }, true)
                     }
                     className="rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
-                    aria-label="Plaka delik uyumu"
+                    aria-label={t('Plaka delik uyumu')}
                   >
-                    <option value="wide">Geniş delik</option>
-                    <option value="narrow">Dar delik</option>
-                    <option value="all">Tüm plakalar</option>
+                    <option value="wide">{t('Geniş delik')}</option>
+                    <option value="narrow">{t('Dar delik')}</option>
+                    <option value="all">{t('Tüm plakalar')}</option>
                   </select>
 
                   <select
@@ -920,10 +934,10 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       updateBarDraft(bar.id, { single_sided: e.target.value === 'single' }, true)
                     }
                     className="rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
-                    aria-label="Yükleme tipi"
+                    aria-label={t('Yükleme tipi')}
                   >
-                    <option value="double">Çift taraf</option>
-                    <option value="single">Tek taraf / Pim</option>
+                    <option value="double">{t('Çift taraf')}</option>
+                    <option value="single">{t('Tek taraf / Pim')}</option>
                   </select>
 
                   <input
@@ -935,9 +949,9 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                     value={bar.max_load_kg}
                     onChange={(e) => updateBarDraft(bar.id, { max_load_kg: e.target.value })}
                     onBlur={() => persistBars(barDrafts)}
-                    placeholder="Maks yük: Yok"
+                    placeholder={t('Maks yük: Yok')}
                     className="rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
-                    aria-label="Maksimum plaka kapasitesi"
+                    aria-label={t('Maksimum plaka kapasitesi')}
                   />
                 </div>
               </div>
@@ -953,7 +967,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 type="text"
                 value={newBarName}
                 onChange={(e) => setNewBarName(e.target.value)}
-                placeholder="Yeni bar (örn. Olimpik Bar)"
+                placeholder={t('Yeni bar (örn. Olimpik Bar)')}
                 className="col-span-7 rounded-xl border border-line bg-input px-3 py-2 text-xs font-semibold text-fg outline-none focus:border-accent"
               />
               <input
@@ -964,7 +978,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 inputMode="decimal"
                 value={newBarWeight}
                 onChange={(e) => setNewBarWeight(e.target.value)}
-                placeholder="Boş kg"
+                placeholder={t('Boş kg')}
                 className="col-span-5 rounded-xl border border-line bg-input px-3 py-2 text-xs font-semibold text-fg outline-none focus:border-accent"
               />
             </div>
@@ -974,31 +988,32 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 onChange={(e) => setNewBarBore(e.target.value as PlateBoreFilter)}
                 className="col-span-5 rounded-xl border border-line bg-input px-2.5 py-2 text-xs font-medium text-fg-secondary outline-none focus:border-accent"
               >
-                <option value="wide">Geniş delik</option>
-                <option value="narrow">Dar delik</option>
-                <option value="all">Tüm plakalar</option>
+                <option value="wide">{t('Geniş delik')}</option>
+                <option value="narrow">{t('Dar delik')}</option>
+                <option value="all">{t('Tüm plakalar')}</option>
               </select>
               <select
                 value={newBarSingleSided ? 'single' : 'double'}
                 onChange={(e) => setNewBarSingleSided(e.target.value === 'single')}
                 className="col-span-4 rounded-xl border border-line bg-input px-2.5 py-2 text-xs font-medium text-fg-secondary outline-none focus:border-accent"
               >
-                <option value="double">Çift taraf</option>
-                <option value="single">Tek taraf</option>
+                <option value="double">{t('Çift taraf')}</option>
+                <option value="single">{t('Tek taraf')}</option>
               </select>
               <button
                 type="submit"
                 className="col-span-3 inline-flex items-center justify-center gap-1 rounded-xl bg-accent px-2 py-2 text-xs font-bold text-white hover:opacity-90"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Ekle
+                {t('Ekle')}
               </button>
             </div>
           </form>
 
           <div className="flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-muted">
             <span>
-              Kayıtlı: <strong className="text-fg">{bars.length}</strong> bar / ekipman
+              {t('Kayıtlı:')} <strong className="text-fg">{bars.length}</strong>{' '}
+              {t('bar / ekipman')}
             </span>
             <button
               type="button"
@@ -1006,7 +1021,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2.5 py-1 font-semibold text-fg-secondary hover:text-fg"
             >
               <RotateCcw className="h-3 w-3" />
-              Varsayılan
+              {t('Varsayılan')}
             </button>
           </div>
         </>
@@ -1015,15 +1030,15 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
       {tab === 'stations' && (
         <>
           <p className="text-[11px] text-muted">
-            Evde hazır kurulu bekleyen istasyonlarını tanımla. Plaka hesaplayıcı ve hareket şeritleri önce bu istasyonları ve boştaki plakaları kullanarak en az sök-tak hamlesini önerir.
+            {t('Evde hazır kurulu bekleyen istasyonlarını tanımla. Plaka hesaplayıcı ve hareket şeritleri önce bu istasyonları ve boştaki plakaları kullanarak en az sök-tak hamlesini önerir.')}
           </p>
 
           {/* Live Free Plates Banner */}
           <div className="rounded-xl border border-line bg-subtle/40 p-2.5 space-y-1.5 text-[11px]">
             <div className="flex flex-wrap items-center gap-1">
-              <span className="font-bold text-fg-secondary">Boştaki Plakalar:</span>
+              <span className="font-bold text-fg-secondary">{t('Boştaki Plakalar:')}</span>
               {freeSummary.free.length === 0 ? (
-                <span className="text-muted">Tüm plakalar istasyonlarda takılı</span>
+                <span className="text-muted">{t('Tüm plakalar istasyonlarda takılı')}</span>
               ) : (
                 freeSummary.free.map((item) => {
                   const bore = resolvePlateBore(item);
@@ -1033,7 +1048,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400"
                     >
                       {item.count}× {formatKg(item.weight_kg)} kg{' '}
-                      <span className="opacity-75">({bore === 'wide' ? 'Geniş' : 'Dar'})</span>
+                      <span className="opacity-75">({t(bore === 'wide' ? 'Geniş' : 'Dar')})</span>
                     </span>
                   );
                 })
@@ -1043,9 +1058,9 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               <div className="flex items-start gap-1.5 text-[11px] font-medium text-amber-500">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                 <span>
-                  Envanter aşımı:{' '}
+                  {t('Envanter aşımı:')}{' '}
                   {freeSummary.shortages
-                    .map((s) => `${s.missing}× ${formatKg(s.weight_kg)} kg eksik`)
+                    .map((s) => t('{n}× {kg} kg eksik', { n: s.missing, kg: formatKg(s.weight_kg) }))
                     .join(', ')}
                 </span>
               </div>
@@ -1080,7 +1095,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       value={st.name}
                       onChange={(e) => updateStationDraft(st.id, { name: e.target.value })}
                       onBlur={() => persistStations(stationDrafts)}
-                      placeholder="İstasyon adı"
+                      placeholder={t('İstasyon adı')}
                       className="min-w-0 flex-1 rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs font-bold text-fg outline-none focus:border-accent"
                     />
                     <span className="shrink-0 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-extrabold text-emerald-500">
@@ -1091,7 +1106,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       type="button"
                       onClick={() => removeStation(st.id)}
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-red-500/15 hover:text-red-500"
-                      title="İstasyonu sil"
+                      title={t('İstasyonu sil')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1102,7 +1117,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                       value={st.bar_id}
                       onChange={(e) => updateStationDraft(st.id, { bar_id: e.target.value }, true)}
                       className="col-span-8 rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
-                      aria-label="Bağlı bar"
+                      aria-label={t('Bağlı bar')}
                     >
                       {bars.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1116,10 +1131,10 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                         updateStationDraft(st.id, { quantity: Number(e.target.value) }, true)
                       }
                       className="col-span-4 rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-medium text-fg-secondary outline-none focus:border-accent"
-                      aria-label="İstasyon adedi"
+                      aria-label={t('İstasyon adedi')}
                     >
-                      <option value={1}>1× Tek</option>
-                      <option value={2}>2× Çift</option>
+                      <option value={1}>{t('1× Tek')}</option>
+                      <option value={2}>{t('2× Çift')}</option>
                     </select>
                   </div>
 
@@ -1127,12 +1142,12 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                   <div className="space-y-1">
                     <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">
                       {bar.single_sided
-                        ? 'Pimde takılı plakalar (kaldırmak için tıkla)'
-                        : 'Her yana takılı plakalar (kaldırmak için tıkla)'}
+                        ? t('Pimde takılı plakalar (kaldırmak için tıkla)')
+                        : t('Her yana takılı plakalar (kaldırmak için tıkla)')}
                     </div>
                     <div className="flex flex-wrap items-center gap-1 min-h-7 rounded-lg border border-line/70 bg-card p-1.5">
                       {st.plates_per_side.length === 0 ? (
-                        <span className="px-1 text-[11px] text-muted">Yalnızca boş bar</span>
+                        <span className="px-1 text-[11px] text-muted">{t('Yalnızca boş bar')}</span>
                       ) : (
                         st.plates_per_side.map((p, pIdx) => {
                           const style = getPlateStyle(p);
@@ -1142,7 +1157,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                               type="button"
                               onClick={() => removePlateFromStation(st.id, pIdx)}
                               className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold shadow-xs hover:opacity-85 ${style.bg}`}
-                              title="Bu plakayı çıkar"
+                              title={t('Bu plakayı çıkar')}
                             >
                               {formatKg(p)}
                               <X className="h-2.5 w-2.5 opacity-80" />
@@ -1155,7 +1170,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
 
                   {/* Quick add compatible plates */}
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] font-semibold text-muted mr-0.5">+ Ekle:</span>
+                    <span className="text-[10px] font-semibold text-muted mr-0.5">{t('+ Ekle:')}</span>
                     {compatibleWeights.map((w) => (
                       <button
                         key={w}
@@ -1180,7 +1195,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               type="text"
               value={newStationName}
               onChange={(e) => setNewStationName(e.target.value)}
-              placeholder="Yeni sabit istasyon adı (örn. Sabit 2. Barbell)"
+              placeholder={t('Yeni sabit istasyon adı (örn. Sabit 2. Barbell)')}
               className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs font-semibold text-fg outline-none focus:border-accent"
             />
             <div className="grid grid-cols-12 gap-1.5">
@@ -1200,22 +1215,23 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
                 onChange={(e) => setNewStationQty(Number(e.target.value))}
                 className="col-span-3 rounded-xl border border-line bg-input px-2 py-2 text-xs font-medium text-fg-secondary outline-none focus:border-accent"
               >
-                <option value={1}>1× Tek</option>
-                <option value={2}>2× Çift</option>
+                <option value={1}>{t('1× Tek')}</option>
+                <option value={2}>{t('2× Çift')}</option>
               </select>
               <button
                 type="submit"
                 className="col-span-3 inline-flex items-center justify-center gap-1 rounded-xl bg-accent px-2 py-2 text-xs font-bold text-white hover:opacity-90"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Ekle
+                {t('Ekle')}
               </button>
             </div>
           </form>
 
           <div className="flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-muted">
             <span>
-              Kayıtlı: <strong className="text-fg">{stations.length}</strong> sabit istasyon
+              {t('Kayıtlı:')} <strong className="text-fg">{stations.length}</strong>{' '}
+              {t('sabit istasyon')}
             </span>
             <button
               type="button"
@@ -1223,7 +1239,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
               className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2.5 py-1 font-semibold text-fg-secondary hover:text-fg"
             >
               <RotateCcw className="h-3 w-3" />
-              Varsayılan
+              {t('Varsayılan')}
             </button>
           </div>
         </>

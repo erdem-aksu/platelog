@@ -1,4 +1,5 @@
 import type { ExternalFoodCandidate, FoodCategory, FoodServing } from '@/lib/types';
+import { t, getLocale } from './i18n';
 
 const OFF_USER_AGENT = 'PlateLog/1.0 (https://github.com/platelog; self-hosted)';
 const OFF_FIELDS =
@@ -157,8 +158,8 @@ export function normalizeOffProduct(p: Record<string, unknown>): ExternalFoodCan
   if (Number.isFinite(servingQuantity) && servingQuantity > 0 && servingQuantity <= 1000) {
     servings.push({
       label: typeof p.serving_size === 'string' && p.serving_size.trim()
-        ? `1 porsiyon (${p.serving_size.trim()})`
-        : `1 porsiyon (${Math.round(servingQuantity)} g)`,
+        ? t('1 porsiyon ({size})', { size: p.serving_size.trim() })
+        : t('1 porsiyon ({size})', { size: `${Math.round(servingQuantity)} g` }),
       grams: Math.round(servingQuantity * 10) / 10,
     });
   }
@@ -302,7 +303,8 @@ async function fetchJsonWithRetry<T>(
 }
 
 export async function searchExternalFoods(q: string): Promise<ExternalFoodCandidate[]> {
-  const cacheKey = q.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+  // Serving labels and error texts depend on the locale, so it is part of the key.
+  const cacheKey = `${getLocale()}:${q.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim()}`;
   const cached = getCachedValue(searchCache, cacheKey);
   if (cached) return cached;
 
@@ -391,18 +393,18 @@ export async function searchExternalFoods(q: string): Promise<ExternalFoodCandid
 
     if (sawRateLimit) {
       throw new UpstreamSearchError(
-        'Open Food Facts istek limiti aşıldı. Lütfen birkaç saniye bekleyip tekrar deneyin.',
+        t('Open Food Facts istek limiti aşıldı. Lütfen birkaç saniye bekleyip tekrar deneyin.'),
         429
       );
     }
     if (sawTimeout) {
       throw new UpstreamSearchError(
-        'Online besin araması zaman aşımına uğradı (internet bağlantınızı veya sunucu erişimini kontrol edin).',
+        t('Online besin araması zaman aşımına uğradı (internet bağlantınızı veya sunucu erişimini kontrol edin).'),
         504
       );
     }
     throw new UpstreamSearchError(
-      'Open Food Facts sunucuları şu an yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.',
+      t('Open Food Facts sunucuları şu an yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.'),
       502
     );
   })().finally(() => {
@@ -414,10 +416,11 @@ export async function searchExternalFoods(q: string): Promise<ExternalFoodCandid
 }
 
 export async function lookupExternalBarcode(barcode: string): Promise<ExternalFoodCandidate | null> {
-  const cached = getCachedValue(barcodeCache, barcode);
+  const cacheKey = `${getLocale()}:${barcode}`;
+  const cached = getCachedValue(barcodeCache, cacheKey);
   if (cached !== undefined) return cached;
 
-  const existingFlight = inFlightBarcodes.get(barcode);
+  const existingFlight = inFlightBarcodes.get(cacheKey);
   if (existingFlight) return existingFlight;
 
   const promise = (async () => {
@@ -432,12 +435,12 @@ export async function lookupExternalBarcode(barcode: string): Promise<ExternalFo
         worldRes.data.status === 1 && worldRes.data.product
           ? normalizeOffProduct(worldRes.data.product)
           : null;
-      setCachedValue(barcodeCache, barcode, candidate, BARCODE_CACHE_TTL_MS);
+      setCachedValue(barcodeCache, cacheKey, candidate, BARCODE_CACHE_TTL_MS);
       return candidate;
     }
 
     if (worldRes.status === 404) {
-      setCachedValue(barcodeCache, barcode, null, BARCODE_CACHE_TTL_MS);
+      setCachedValue(barcodeCache, cacheKey, null, BARCODE_CACHE_TTL_MS);
       return null;
     }
 
@@ -452,32 +455,32 @@ export async function lookupExternalBarcode(barcode: string): Promise<ExternalFo
         trRes.data.status === 1 && trRes.data.product
           ? normalizeOffProduct(trRes.data.product)
           : null;
-      setCachedValue(barcodeCache, barcode, candidate, BARCODE_CACHE_TTL_MS);
+      setCachedValue(barcodeCache, cacheKey, candidate, BARCODE_CACHE_TTL_MS);
       return candidate;
     }
 
     if (trRes.status === 404) {
-      setCachedValue(barcodeCache, barcode, null, BARCODE_CACHE_TTL_MS);
+      setCachedValue(barcodeCache, cacheKey, null, BARCODE_CACHE_TTL_MS);
       return null;
     }
 
     if (worldRes.isRateLimit || trRes.isRateLimit) {
       throw new UpstreamSearchError(
-        'Open Food Facts istek limiti aşıldı. Lütfen birkaç saniye bekleyip tekrar deneyin.',
+        t('Open Food Facts istek limiti aşıldı. Lütfen birkaç saniye bekleyip tekrar deneyin.'),
         429
       );
     }
     if (worldRes.isTimeout || trRes.isTimeout) {
       throw new UpstreamSearchError(
-        'Barkod sorgulama zaman aşımına uğradı.',
+        t('Barkod sorgulama zaman aşımına uğradı.'),
         504
       );
     }
-    throw new UpstreamSearchError('Open Food Facts sunucusuna ulaşılamadı.', 502);
+    throw new UpstreamSearchError(t('Open Food Facts sunucusuna ulaşılamadı.'), 502);
   })().finally(() => {
-    inFlightBarcodes.delete(barcode);
+    inFlightBarcodes.delete(cacheKey);
   });
 
-  inFlightBarcodes.set(barcode, promise);
+  inFlightBarcodes.set(cacheKey, promise);
   return promise;
 }

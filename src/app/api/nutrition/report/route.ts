@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { errorResponse } from '@/lib/http';
 import { getLocalDateKey, parseLocalDateKey } from '@/lib/nutrition';
 import { getNutritionWeekReport } from '@/lib/nutrition-queries';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const profileId = searchParams.get('profileId') || undefined;
@@ -12,7 +14,7 @@ export async function GET(req: Request) {
       !/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ||
       getLocalDateKey(parseLocalDateKey(selectedDate)) !== selectedDate
     ) {
-      return NextResponse.json({ error: 'Geçersiz rapor tarihi.' }, { status: 400 });
+      return NextResponse.json({ error: t('Geçersiz rapor tarihi.') }, { status: 400 });
     }
 
     return NextResponse.json(getNutritionWeekReport(profileId, selectedDate));
@@ -20,3 +22,5 @@ export async function GET(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);

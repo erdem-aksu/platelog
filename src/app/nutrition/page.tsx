@@ -5,6 +5,8 @@ import { BarChart3, BookOpen, Scale, SlidersHorizontal, Utensils } from 'lucide-
 import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
 import { DEFAULT_NUTRITION_GOALS } from '@/lib/nutrition';
+import { t } from '@/lib/i18n';
+import { displayName } from '@/lib/labels';
 import { DailyNutritionTab } from '@/components/nutrition/DailyNutritionTab';
 import { WeightTrackerTab } from '@/components/nutrition/WeightTrackerTab';
 import { FoodsLibraryTab } from '@/components/nutrition/FoodsLibraryTab';
@@ -42,7 +44,7 @@ export default function NutritionPage() {
   async function handleSaveGoals(nextGoals: NutritionGoals) {
     await setProfileNutritionGoals(nextGoals);
     setGoalsVersion((v) => v + 1);
-    toast('Beslenme ve kilo hedefleri güncellendi.', 'success');
+    toast(t('Beslenme ve kilo hedefleri güncellendi.'), 'success');
   }
 
   return (
@@ -54,8 +56,8 @@ export default function NutritionPage() {
             <Utensils className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-fg">Beslenme & Kilo</h1>
-            <p className="text-xs text-muted">Günlük kalori, makro, su ve tartı takibi</p>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">{t('Beslenme & Kilo')}</h1>
+            <p className="text-xs text-muted">{t('Günlük kalori, makro, su ve tartı takibi')}</p>
           </div>
         </div>
 
@@ -65,8 +67,8 @@ export default function NutritionPage() {
             onClick={() => setGoalsOpen(true)}
             disabled={loadingProfiles || !activeProfile}
             className="rounded-full border border-line bg-card p-2 text-fg-secondary hover:border-strong hover:text-fg disabled:opacity-50"
-            aria-label="Beslenme hedefleri"
-            title="Hedefler & TDEE Hesaplayıcı"
+            aria-label={t('Beslenme hedefleri')}
+            title={t('Hedefler & TDEE Hesaplayıcı')}
           >
             <SlidersHorizontal className="h-4 w-4" />
           </button>
@@ -75,10 +77,10 @@ export default function NutritionPage() {
           ) : activeProfile ? (
             <div
               className="max-w-24 truncate rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-fg"
-              title={activeProfile.name}
-              aria-label={`Aktif profil: ${activeProfile.name}`}
+              title={displayName(activeProfile.name)}
+              aria-label={t('Aktif profil: {name}', { name: displayName(activeProfile.name) })}
             >
-              {activeProfile.name}
+              {displayName(activeProfile.name)}
             </div>
           ) : null}
         </div>
@@ -94,7 +96,7 @@ export default function NutritionPage() {
           }`}
         >
           <Utensils className="h-3.5 w-3.5" />
-          Günlük
+          {t('Günlük')}
         </button>
         <button
           type="button"
@@ -104,7 +106,7 @@ export default function NutritionPage() {
           }`}
         >
           <Scale className="h-3.5 w-3.5" />
-          Kilo
+          {t('Kilo')}
         </button>
         <button
           type="button"
@@ -114,7 +116,7 @@ export default function NutritionPage() {
           }`}
         >
           <BarChart3 className="h-3.5 w-3.5" />
-          Rapor
+          {t('Rapor')}
         </button>
         <button
           type="button"
@@ -124,7 +126,7 @@ export default function NutritionPage() {
           }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
-          Besinler
+          {t('Besinler')}
         </button>
       </div>
 

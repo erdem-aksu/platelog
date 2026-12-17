@@ -8,23 +8,25 @@ import { ProfileStatsSkeleton } from '@/components/Skeleton';
 import { formatKg } from '@/lib/labels';
 import type { CalendarWorkoutItem, ProfileStatsResponse } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { msg, getLocale, localeTag, t } from '@/lib/i18n';
 
 type MetricTab = 'duration' | 'reps' | 'volume';
 
 const WEEKDAY_HEADERS = ['P', 'S', 'Ç', 'P', 'C', 'C', 'P'];
+const WEEKDAY_HEADERS_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function formatHoursMinutes(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
-  if (m === 0) return '0d';
+  if (m === 0) return t('{m}d', { m: 0 });
   const h = Math.floor(m / 60);
   const rem = m % 60;
-  if (h === 0) return `${rem}d`;
-  return rem > 0 ? `${h} sa ${rem}d` : `${h} sa`;
+  if (h === 0) return t('{m}d', { m: rem });
+  return rem > 0 ? t('{h} sa {m}d', { h, m: rem }) : t('{h} sa', { h });
 }
 
 function formatMonthTitle(year: number, month: number): string {
   try {
-    const raw = new Intl.DateTimeFormat('tr-TR', {
+    const raw = new Intl.DateTimeFormat(localeTag(), {
       month: 'long',
       year: 'numeric',
     }).format(new Date(year, month, 1));
@@ -36,7 +38,7 @@ function formatMonthTitle(year: number, month: number): string {
 
 function formatDayShort(iso: string): string {
   try {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(localeTag(), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -133,7 +135,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
     const ticks = [1, 0.75, 0.5, 0.25].map((ratio) => {
       const v = Math.round(niceMax * ratio);
       if (metric === 'duration') {
-        return durationUnit === 'm' ? `${v}d` : `${Math.round(v / 60)} sa.`;
+        return durationUnit === 'm' ? t('{m}d', { m: v }) : t('{h} sa.', { h: Math.round(v / 60) });
       }
       if (metric === 'reps') return `${v}`;
       return v >= 1000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')}t` : `${v}kg`;
@@ -145,25 +147,25 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
       selectedWeekIdx !== null ? selectedWeekIdx : isDaily ? -1 : list.length - 1;
     const activeBucket = activeIdx >= 0 ? list[activeIdx] || null : null;
 
-    let headlineValue = '0d';
-    let headlineSub = isDaily ? 'Son 1 ay toplamı' : 'Bu hafta';
+    let headlineValue = t('{m}d', { m: 0 });
+    let headlineSub = isDaily ? t('Son 1 ay toplamı') : t('Bu hafta');
 
     if (isDaily && selectedWeekIdx === null) {
       const totalDuration = list.reduce((acc, b) => acc + b.duration_minutes, 0);
       const totalReps = list.reduce((acc, b) => acc + b.total_reps, 0);
       const totalVolume = list.reduce((acc, b) => acc + b.total_volume_kg, 0);
       if (metric === 'duration') headlineValue = formatHoursMinutes(totalDuration);
-      else if (metric === 'reps') headlineValue = `${totalReps} tekrar`;
+      else if (metric === 'reps') headlineValue = t('{n} tekrar', { n: totalReps });
       else headlineValue = `${formatKg(Math.round(totalVolume))} kg`;
     } else if (activeBucket) {
       if (metric === 'duration') headlineValue = formatHoursMinutes(activeBucket.duration_minutes);
-      else if (metric === 'reps') headlineValue = `${activeBucket.total_reps} tekrar`;
+      else if (metric === 'reps') headlineValue = t('{n} tekrar', { n: activeBucket.total_reps });
       else headlineValue = `${formatKg(activeBucket.total_volume_kg)} kg`;
 
       if (isDaily) {
         headlineSub = activeBucket.label;
       } else if (selectedWeekIdx !== null && selectedWeekIdx !== list.length - 1) {
-        headlineSub = `${activeBucket.label} haftası`;
+        headlineSub = t('{label} haftası', { label: activeBucket.label });
       }
     }
 
@@ -241,7 +243,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
       <section className="grid grid-cols-3 items-center gap-2 rounded-2xl border border-line bg-card p-3.5 text-center">
         <div className="flex flex-col items-center justify-center">
           <div className="flex h-4 items-center justify-center text-[11px] leading-none text-muted">
-            Antrenmanlar
+            {t('Antrenmanlar')}
           </div>
           <div className="mt-1 text-lg font-extrabold leading-tight text-fg">
             {stats.total_workouts}
@@ -249,7 +251,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
         </div>
         <div className="flex flex-col items-center justify-center">
           <div className="flex h-4 items-center justify-center text-[11px] leading-none text-muted">
-            Toplam Set
+            {t('Toplam Set')}
           </div>
           <div className="mt-1 text-lg font-extrabold leading-tight text-fg">
             {stats.total_sets}
@@ -258,10 +260,10 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
         <div className="flex flex-col items-center justify-center">
           <div className="flex h-4 items-center justify-center gap-1 text-[11px] leading-none text-muted">
             <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-            <span>Seri</span>
+            <span>{t('Seri')}</span>
           </div>
           <div className="mt-1 text-lg font-extrabold leading-tight text-fg">
-            {stats.week_streak} hf
+            {t('{n} hf', { n: stats.week_streak })}
           </div>
         </div>
       </section>
@@ -271,7 +273,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-accent-text" />
-            <h2 className="text-sm font-bold text-fg">İstatistikler</h2>
+            <h2 className="text-sm font-bold text-fg">{t('İstatistikler')}</h2>
           </div>
 
           <select
@@ -282,10 +284,10 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
             }}
             className="rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-medium text-fg outline-none"
           >
-            <option value="30d">Son 1 ay</option>
-            <option value="12w">Son 12 hafta</option>
-            <option value="26w">Son 6 ay</option>
-            <option value="52w">Son 1 yıl</option>
+            <option value="30d">{t('Son 1 ay')}</option>
+            <option value="12w">{t('Son 12 hafta')}</option>
+            <option value="26w">{t('Son 6 ay')}</option>
+            <option value="52w">{t('Son 1 yıl')}</option>
           </select>
         </div>
 
@@ -293,24 +295,24 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
         <div className="flex items-center gap-5 border-b border-line text-xs font-semibold">
           {(
             [
-              { id: 'duration', label: 'Süre' },
-              { id: 'reps', label: 'Tekrarlar' },
-              { id: 'volume', label: 'Hacim' },
+              { id: 'duration', label: msg('Süre') },
+              { id: 'reps', label: msg('Tekrarlar') },
+              { id: 'volume', label: msg('Hacim') },
             ] as const
-          ).map((t) => {
-            const active = metric === t.id;
+          ).map((tab) => {
+            const active = metric === tab.id;
             return (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
-                onClick={() => setMetric(t.id)}
+                onClick={() => setMetric(tab.id)}
                 className={`border-b-2 pb-2 transition-colors ${
                   active
                     ? 'border-[#0ea5e9] text-fg'
                     : 'border-transparent text-muted hover:text-fg'
                 }`}
               >
-                {t.label}
+                {t(tab.label)}
               </button>
             );
           })}
@@ -388,7 +390,15 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
                     idx === chart.list.length - 1 ||
                     (idx % chart.xLabelStep === 0 && idx < chart.list.length - 1);
                   return (
-                    <span key={b.week_start} className="flex-1 truncate text-center">
+                    <span
+                      key={b.week_start}
+                      // Keep the day from being cut off in English labels ("Sep 28").
+                      className={
+                        getLocale() === 'en'
+                          ? 'flex min-w-0 flex-1 justify-center whitespace-nowrap'
+                          : 'flex-1 truncate text-center'
+                      }
+                    >
                       {show ? b.label : ''}
                     </span>
                   );
@@ -411,7 +421,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
               type="button"
               onClick={() => changeMonth(-1)}
               className="rounded-full bg-subtle p-1.5 text-fg-secondary hover:text-fg"
-              title="Önceki Ay"
+              title={t('Önceki Ay')}
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -419,7 +429,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
               type="button"
               onClick={() => changeMonth(1)}
               className="rounded-full bg-subtle p-1.5 text-fg-secondary hover:text-fg"
-              title="Sonraki Ay"
+              title={t('Sonraki Ay')}
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -436,13 +446,13 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
               >
                 <div className="text-xs font-bold text-fg">{w.title}</div>
                 <div className="text-[11px] text-muted">
-                  {w.duration_minutes}d • {formatDayShort(w.start_time)}
+                  {t('{m}d', { m: w.duration_minutes })} • {formatDayShort(w.start_time)}
                 </div>
                 <Link
                   href={`/history/detail?id=${encodeURIComponent(w.id)}`}
                   className="mt-0.5 text-xs font-semibold text-accent-text hover:underline"
                 >
-                  Antrenmanı Gör
+                  {t('Antrenmanı Gör')}
                 </Link>
               </div>
             ))}
@@ -451,7 +461,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
 
         {/* Weekday Headers */}
         <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted">
-          {WEEKDAY_HEADERS.map((d, i) => (
+          {(getLocale() === 'en' ? WEEKDAY_HEADERS_EN : WEEKDAY_HEADERS).map((d, i) => (
             <div key={i} className="py-1">
               {d}
             </div>
@@ -493,7 +503,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-xs font-bold uppercase tracking-wider text-fg-secondary">
-            Çalışılan Kaslar (Isı Haritası)
+            {t('Çalışılan Kaslar (Isı Haritası)')}
           </h2>
           <div className="flex items-center gap-1 rounded-full border border-line bg-card p-0.5 text-[11px] font-semibold">
             <button
@@ -503,7 +513,7 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
                 heatmapWindow === '7d' ? 'bg-accent text-white' : 'text-muted'
               }`}
             >
-              Son 7 Gün
+              {t('Son 7 Gün')}
             </button>
             <button
               type="button"
@@ -512,13 +522,13 @@ export function ProfileStatsSection({ profileId }: { profileId: string }) {
                 heatmapWindow === '30d' ? 'bg-accent text-white' : 'text-muted'
               }`}
             >
-              Son 30 Gün
+              {t('Son 30 Gün')}
             </button>
           </div>
         </div>
 
         <RoutineHeatmapCard
-          title={heatmapWindow === '7d' ? 'Son 7 Gün Kas Dağılımı' : 'Son 30 Gün Kas Dağılımı'}
+          title={heatmapWindow === '7d' ? t('Son 7 Gün Kas Dağılımı') : t('Son 30 Gün Kas Dağılımı')}
           exercises={heatmapWindow === '7d' ? stats.heatmap_7d : stats.heatmap_30d}
           actualMinutes={heatmapWindow === '7d' ? stats.duration_7d_minutes : stats.duration_30d_minutes}
         />

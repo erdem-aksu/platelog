@@ -11,8 +11,10 @@ import {
   listWorkouts,
 } from '@/lib/queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
-export async function GET() {
+async function handleGET() {
   try {
     const gyms = listGyms();
     const profiles = getProfiles();
@@ -52,11 +54,11 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     if (!body || typeof body !== 'object') {
-      return NextResponse.json({ error: 'Geçersiz yedek dosyası.' }, { status: 400 });
+      return NextResponse.json({ error: t('Geçersiz yedek dosyası.') }, { status: 400 });
     }
     const hasKnownKey =
       Array.isArray(body.gyms) ||
@@ -71,7 +73,7 @@ export async function POST(req: Request) {
       (body.calorieBurnLogsByProfile && typeof body.calorieBurnLogsByProfile === 'object');
     if (!hasKnownKey) {
       return NextResponse.json(
-        { error: 'Yedek dosyasında profil, hareket, rutin veya antrenman verisi bulunamadı.' },
+        { error: t('Yedek dosyasında profil, hareket, rutin veya antrenman verisi bulunamadı.') },
         { status: 400 }
       );
     }
@@ -99,3 +101,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

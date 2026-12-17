@@ -1,6 +1,8 @@
 import os from 'node:os';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabaseBackupStatus, getDb, getDbPath } from '@/lib/db';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
 function isPrivateOrLoopbackHost(rawHost: string | null): boolean {
   if (!rawHost) return false;
@@ -58,7 +60,7 @@ function isLocalEnvironment(req: NextRequest): boolean {
   return isPrivateOrLoopbackHost(req.headers.get('host'));
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const db = getDb();
     const counts = {
@@ -115,8 +117,10 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     const message =
       process.env.NODE_ENV === 'production'
-        ? 'Sistem bilgisi alınamadı.'
+        ? t('Sistem bilgisi alınamadı.')
         : (err as Error).message;
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withLocale(handleGET);

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Disc, Info, Layers, X } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { ViewportPortal } from '@/components/ViewportPortal';
-import { formatKg } from '@/lib/labels';
+import { t } from '@/lib/i18n';
+import { displayName, formatKg } from '@/lib/labels';
 import {
   DEFAULT_BAR_INVENTORY,
   DEFAULT_PLATE_INVENTORY,
@@ -90,6 +91,16 @@ export function PlateCalculatorModal({
 
   if (!open) return null;
 
+  const [fixedBefore, fixedAfter] = t(
+    'Bu salonda {mode} modu açık; antrenman ve rutin ekranlarında dambıl hareketleri için plaka çizimi gizlenir.'
+  ).split('{mode}');
+  const [editBefore, editAfter] = t(
+    'Plaka, bar ve sabit istasyonları {section} bölümünden düzenleyebilirsin.'
+  ).split('{section}');
+  const [emptyBefore, emptyAfter] = t(
+    'Henüz kayıtlı sabit istasyon yok. {section} sekmesinden ekleyebilirsin.'
+  ).split('{section}');
+
   return (
     <ViewportPortal
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
@@ -103,7 +114,7 @@ export function PlateCalculatorModal({
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div className="flex items-center gap-2">
             <Disc className="h-5 w-5 text-accent-text" />
-            <h2 className="text-base font-extrabold text-fg">Plaka & İstasyon Yardımcısı</h2>
+            <h2 className="text-base font-extrabold text-fg">{t('Plaka & İstasyon Yardımcısı')}</h2>
           </div>
           <button
             type="button"
@@ -123,7 +134,7 @@ export function PlateCalculatorModal({
                 tab === 'calc' ? 'bg-accent text-white' : 'text-muted'
               }`}
             >
-              Hesaplayıcı
+              {t('Hesaplayıcı')}
             </button>
             <button
               type="button"
@@ -132,7 +143,7 @@ export function PlateCalculatorModal({
                 tab === 'stations' ? 'bg-accent text-white' : 'text-muted'
               }`}
             >
-              Sabit İstasyonlar ({stations.length})
+              {t('Sabit İstasyonlar ({n})', { n: stations.length })}
             </button>
           </div>
 
@@ -141,7 +152,7 @@ export function PlateCalculatorModal({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase text-muted">
-                    Bar / Ekipman
+                    {t('Bar / Ekipman')}
                   </label>
                   <select
                     value={barId}
@@ -158,7 +169,7 @@ export function PlateCalculatorModal({
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase text-muted">
-                    Hedef Toplam Kilo (kg)
+                    {t('Hedef Toplam Kilo (kg)')}
                   </label>
                   <input
                     type="number"
@@ -180,7 +191,7 @@ export function PlateCalculatorModal({
                       !pairMode ? 'bg-card text-fg shadow-xs' : 'text-muted'
                     }`}
                   >
-                    Tek Dambıl (2 uç)
+                    {t('Tek Dambıl (2 uç)')}
                   </button>
                   <button
                     type="button"
@@ -189,7 +200,7 @@ export function PlateCalculatorModal({
                       pairMode ? 'bg-card text-fg shadow-xs' : 'text-muted'
                     }`}
                   >
-                    Çift Dambıl (4 uç)
+                    {t('Çift Dambıl (4 uç)')}
                   </button>
                 </div>
               )}
@@ -215,7 +226,7 @@ export function PlateCalculatorModal({
               <div className="rounded-2xl border border-line bg-subtle/60 p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-muted">
-                    {selectedBar.single_sided ? 'Pime Takılacak Plakalar' : 'Her Bir Yana Takılacak'}
+                    {t(selectedBar.single_sided ? 'Pime Takılacak Plakalar' : 'Her Bir Yana Takılacak')}
                   </span>
                   <span className="font-bold text-fg">
                     {formatKg(calculation.achievedPerSide)} kg
@@ -226,7 +237,7 @@ export function PlateCalculatorModal({
                 <div className="flex min-h-20 items-center justify-center gap-1 rounded-xl bg-card p-3 border border-line overflow-x-auto">
                   <div className="h-3 w-12 shrink-0 rounded-l-full bg-slate-500" />
                   {calculation.plates.length === 0 ? (
-                    <span className="px-3 text-xs text-muted">Yalnızca boş bar</span>
+                    <span className="px-3 text-xs text-muted">{t('Yalnızca boş bar')}</span>
                   ) : (
                     calculation.plates.map((p, idx) => {
                       const style = getPlateStyle(p);
@@ -258,17 +269,23 @@ export function PlateCalculatorModal({
 
                 {calculation.pinCapExceeded ? (
                   <div className="text-xs font-medium text-amber-500">
-                    {selectedBar.name} fiziksel olarak en fazla{' '}
-                    {formatKg(selectedBar.max_load_kg ?? 15)} kg plaka alır.
+                    {t('{name} fiziksel olarak en fazla {kg} kg plaka alır.', {
+                      name: displayName(selectedBar.name),
+                      kg: formatKg(selectedBar.max_load_kg ?? 15),
+                    })}
                   </div>
                 ) : calculation.exceedsMax ? (
                   <div className="text-xs font-medium text-amber-500">
-                    Bu barla uyumlu plakalarla en fazla {formatKg(calculation.maxPossibleWeight)} kg yapılabilir.
+                    {t('Bu barla uyumlu plakalarla en fazla {kg} kg yapılabilir.', {
+                      kg: formatKg(calculation.maxPossibleWeight),
+                    })}
                   </div>
                 ) : calculation.remainderPerSide > 0 ? (
                   <div className="text-xs font-medium text-amber-500">
-                    Uyumlu plakalarla en yakın {formatKg(calculation.achievedTotalWeight)} kg
-                    yapılabiliyor (her yana {formatKg(calculation.remainderPerSide)} kg eksik).
+                    {t('Uyumlu plakalarla en yakın {kg} kg yapılabiliyor (her yana {missing} kg eksik).', {
+                      kg: formatKg(calculation.achievedTotalWeight),
+                      missing: formatKg(calculation.remainderPerSide),
+                    })}
                   </div>
                 ) : null}
               </div>
@@ -296,7 +313,9 @@ export function PlateCalculatorModal({
                 <div className="flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent-soft p-3 text-xs text-accent-text">
                   <Info className="h-4 w-4 shrink-0 mt-0.5" />
                   <span className="font-medium">
-                    Bu salonda <strong>Hazır Döküm Dambıl</strong> modu açık; antrenman ve rutin ekranlarında dambıl hareketleri için plaka çizimi gizlenir.
+                    {fixedBefore}
+                    <strong>{t('Hazır Döküm Dambıl')}</strong>
+                    {fixedAfter}
                   </span>
                 </div>
               )}
@@ -305,17 +324,19 @@ export function PlateCalculatorModal({
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-bold text-fg-secondary">
                     {selectedBar.bore === 'wide'
-                      ? 'Uyumlu Geniş Delikli Plakalar'
+                      ? t('Uyumlu Geniş Delikli Plakalar')
                       : selectedBar.bore === 'narrow'
-                        ? 'Uyumlu Dar Delikli Plakalar'
-                        : `Kayıtlı Envanter (${activeGym?.name || activeProfile?.name || 'Salon'})`}
+                        ? t('Uyumlu Dar Delikli Plakalar')
+                        : t('Kayıtlı Envanter ({name})', {
+                            name: displayName(activeGym?.name || activeProfile?.name || 'Salon'),
+                          })}
                   </span>
                   <span className="text-muted">
-                    Maks: {formatKg(calculation.maxPossibleWeight)} kg
+                    {t('Maks: {kg} kg', { kg: formatKg(calculation.maxPossibleWeight) })}
                   </span>
                 </div>
                 {compatibleInventory.length === 0 ? (
-                  <div className="text-[11px] text-amber-500">Bu barla uyumlu kayıtlı plaka bulunmuyor.</div>
+                  <div className="text-[11px] text-amber-500">{t('Bu barla uyumlu kayıtlı plaka bulunmuyor.')}</div>
                 ) : (
                   <div className="flex flex-wrap gap-1">
                     {compatibleInventory.map((item) => (
@@ -330,9 +351,9 @@ export function PlateCalculatorModal({
                 )}
 
                 <div className="flex flex-wrap items-center gap-1 border-t border-line/70 pt-2 text-[10px]">
-                  <span className="font-bold text-muted">Boşta:</span>
+                  <span className="font-bold text-muted">{t('Boşta:')}</span>
                   {freeSummary.free.length === 0 ? (
-                    <span className="text-muted">Tüm plakalar istasyonlarda takılı</span>
+                    <span className="text-muted">{t('Tüm plakalar istasyonlarda takılı')}</span>
                   ) : (
                     freeSummary.free.map((item) => (
                       <span
@@ -340,14 +361,16 @@ export function PlateCalculatorModal({
                         className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-600 dark:text-emerald-400"
                       >
                         {item.count}× {formatKg(item.weight_kg)} kg
-                        {item.bore === 'narrow' ? ' (Dar)' : ''}
+                        {item.bore === 'narrow' ? ` (${t('Dar')})` : ''}
                       </span>
                     ))
                   )}
                 </div>
 
                 <div className="text-[10px] text-muted">
-                  Plaka, bar ve sabit istasyonları <strong>Profil → Ekipman & Plaka</strong> bölümünden düzenleyebilirsin.
+                  {editBefore}
+                  <strong>{t('Profil → Ekipman & Plaka')}</strong>
+                  {editAfter}
                 </div>
               </div>
             </div>
@@ -355,7 +378,9 @@ export function PlateCalculatorModal({
             <div className="space-y-2.5">
               {stations.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-line bg-subtle/40 p-5 text-center text-xs text-muted">
-                  Henüz kayıtlı sabit istasyon yok. <strong>Profil → Ekipman & Plaka → İstasyonlar</strong> sekmesinden ekleyebilirsin.
+                  {emptyBefore}
+                  <strong>{t('Profil → Ekipman & Plaka → İstasyonlar')}</strong>
+                  {emptyAfter}
                 </div>
               ) : (
                 stations.map((st) => {
@@ -370,7 +395,7 @@ export function PlateCalculatorModal({
                           .sort((a, b) => b[0] - a[0])
                           .map(([kg, cnt]) => `${cnt}×${formatKg(kg)} kg`)
                           .join(' + ')
-                      : 'Yalnızca boş bar';
+                      : t('Yalnızca boş bar');
 
                   return (
                     <button
@@ -387,7 +412,7 @@ export function PlateCalculatorModal({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0 text-xs font-bold text-fg">
                           <Layers className="h-3.5 w-3.5 text-accent-text shrink-0" />
-                          <span className="truncate">{st.name}</span>
+                          <span className="truncate">{displayName(st.name)}</span>
                         </div>
                         <span className="shrink-0 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[11px] font-extrabold text-emerald-500">
                           {st.quantity > 1 ? `${st.quantity}× ` : ''}
@@ -396,7 +421,10 @@ export function PlateCalculatorModal({
                       </div>
 
                       <div className="text-[11px] font-medium text-accent-text">
-                        {formatBarOptionLabel(bar)} + {bar.single_sided ? 'Pimde' : 'Her yana'} {setupStr}
+                        {t(bar.single_sided ? '{bar} + Pimde {setup}' : '{bar} + Her yana {setup}', {
+                          bar: formatBarOptionLabel(bar),
+                          setup: setupStr,
+                        })}
                       </div>
 
                       {st.plates_per_side.length > 0 && (
@@ -424,9 +452,9 @@ export function PlateCalculatorModal({
               )}
 
               <div className="rounded-xl border border-line bg-subtle/30 p-3 space-y-1.5 text-[11px]">
-                <div className="font-bold text-fg-secondary">Boşta Kalan Plakalar (Dinamik)</div>
+                <div className="font-bold text-fg-secondary">{t('Boşta Kalan Plakalar (Dinamik)')}</div>
                 {freeSummary.free.length === 0 ? (
-                  <div className="text-muted">Tüm kayıtlı plakalar istasyonlarda kurulu.</div>
+                  <div className="text-muted">{t('Tüm kayıtlı plakalar istasyonlarda kurulu.')}</div>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {freeSummary.free.map((item) => (
@@ -436,7 +464,7 @@ export function PlateCalculatorModal({
                       >
                         {item.count}× {formatKg(item.weight_kg)} kg{' '}
                         <span className="opacity-75">
-                          ({item.bore === 'narrow' ? 'Dar' : 'Geniş'})
+                          ({t(item.bore === 'narrow' ? 'Dar' : 'Geniş')})
                         </span>
                       </span>
                     ))}
@@ -447,9 +475,9 @@ export function PlateCalculatorModal({
                   <div className="flex items-start gap-1.5 pt-1 text-amber-500 font-medium">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                     <span>
-                      Envanter aşımı:{' '}
+                      {t('Envanter aşımı:')}{' '}
                       {freeSummary.shortages
-                        .map((s) => `${s.missing}× ${formatKg(s.weight_kg)} kg eksik`)
+                        .map((s) => t('{n}× {kg} kg eksik', { n: s.missing, kg: formatKg(s.weight_kg) }))
                         .join(', ')}
                     </span>
                   </div>

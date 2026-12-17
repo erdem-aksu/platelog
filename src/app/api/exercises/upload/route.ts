@@ -4,13 +4,15 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { getDbPath } from '@/lib/db';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
-// Toplam yükleme klasörü kotası (MB). Disk doldurma saldırılarına karşı koruma.
+// Total upload folder quota (MB). Protects against disk-filling attacks.
 const MAX_TOTAL_BYTES = (Number(process.env.PLATELOG_UPLOADS_MAX_MB) || 500) * 1024 * 1024;
 
-/** Dosya içeriğinin ilk baytlarına bakarak gerçek görsel türünü belirler. */
+/** Determines the real image type from the first bytes of the file. */
 function detectImageExt(buf: Buffer): string | null {
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
   if (
@@ -60,17 +62,17 @@ export function getUploadsDir(): string {
   return path.join(path.dirname(getDbPath()), 'uploads');
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const formData = await req.formData();
     const file = formData.get('file');
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'Yüklenecek dosya bulunamadı.' }, { status: 400 });
+      return NextResponse.json({ error: t('Yüklenecek dosya bulunamadı.') }, { status: 400 });
     }
 
     if (file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
       return NextResponse.json(
-        { error: 'Dosya boyutu görsel için en fazla 8 MB, video için 50 MB olabilir.' },
+        { error: t('Dosya boyutu görsel için en fazla 8 MB, video için 50 MB olabilir.') },
         { status: 400 }
       );
     }
@@ -81,18 +83,18 @@ export async function POST(req: Request) {
     const ext = imageExt || videoExt;
     if (!ext) {
       return NextResponse.json(
-        { error: 'Yalnızca JPG, PNG, WebP, GIF görselleri veya MP4, MOV, WebM videoları desteklenir.' },
+        { error: t('Yalnızca JPG, PNG, WebP, GIF görselleri veya MP4, MOV, WebM videoları desteklenir.') },
         { status: 400 }
       );
     }
     if (imageExt && buffer.length > MAX_IMAGE_BYTES) {
-      return NextResponse.json({ error: 'Görsel boyutu en fazla 8 MB olabilir.' }, { status: 400 });
+      return NextResponse.json({ error: t('Görsel boyutu en fazla 8 MB olabilir.') }, { status: 400 });
     }
 
     const uploadsDir = getUploadsDir();
     fs.mkdirSync(uploadsDir, { recursive: true });
     if (uploadsDirSize(uploadsDir) + buffer.length > MAX_TOTAL_BYTES) {
-      return NextResponse.json({ error: 'Yükleme kotası doldu.' }, { status: 507 });
+      return NextResponse.json({ error: t('Yükleme kotası doldu.') }, { status: 507 });
     }
 
     const filename = `ex-${crypto.randomUUID()}${ext}`;
@@ -107,3 +109,5 @@ export async function POST(req: Request) {
     return errorResponse(err, 500);
   }
 }
+
+export const POST = withLocale(handlePOST);

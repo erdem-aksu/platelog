@@ -18,6 +18,7 @@ import { FoodsListSkeleton } from '@/components/Skeleton';
 import { RecipeBuilderModal } from './RecipeBuilderModal';
 import type { FoodCategory, FoodItem, RecipeFoodItem } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { msg, t } from '@/lib/i18n';
 
 type SourceFilter = 'all' | 'custom' | 'recipe' | 'openfoodfacts' | 'seed';
 
@@ -69,8 +70,8 @@ export function FoodsLibraryTab() {
   }, [query, sourceFilter, showArchived]);
 
   useEffect(() => {
-    const t = setTimeout(loadFoods, 120);
-    return () => clearTimeout(t);
+    const timer = setTimeout(loadFoods, 120);
+    return () => clearTimeout(timer);
   }, [loadFoods]);
 
   function openNewFoodModal() {
@@ -121,7 +122,7 @@ export function FoodsLibraryTab() {
   async function handleSaveFood(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      toast('Besin adı zorunludur.', 'error');
+      toast(t('Besin adı zorunludur.'), 'error');
       return;
     }
     setSaving(true);
@@ -151,10 +152,10 @@ export function FoodsLibraryTab() {
       });
       if (!res.ok) {
         const d = await res.json();
-        toast(d.error || 'Kaydedilemedi.', 'error');
+        toast(d.error || t('Kaydedilemedi.'), 'error');
         return;
       }
-      toast('Besin kaydedildi.', 'success');
+      toast(t('Besin kaydedildi.'), 'success');
       setFoodModalOpen(false);
       await loadFoods();
     } finally {
@@ -169,25 +170,25 @@ export function FoodsLibraryTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_archived: false }),
       });
-      toast('Besin geri yüklendi.', 'success');
+      toast(t('Besin geri yüklendi.'), 'success');
       await loadFoods();
       return;
     }
 
     const ok = await confirm({
-      title: food.source === 'seed' ? 'Besini Gizle' : 'Besini Sil / Arşivle',
+      title: food.source === 'seed' ? t('Besini Gizle') : t('Besini Sil / Arşivle'),
       message:
         food.source === 'seed'
-          ? `"${food.name}" arama listelerinden gizlenecek. İstediğiniz zaman arşivden geri alabilirsiniz.`
-          : `"${food.name}" silinecek (geçmiş öğünlerde kullanıldıysa arşivlenir).`,
-      confirmLabel: food.source === 'seed' ? 'Gizle' : 'Sil',
+          ? t('"{name}" arama listelerinden gizlenecek. İstediğiniz zaman arşivden geri alabilirsiniz.', { name: food.name })
+          : t('"{name}" silinecek (geçmiş öğünlerde kullanıldıysa arşivlenir).', { name: food.name }),
+      confirmLabel: food.source === 'seed' ? t('Gizle') : t('Sil'),
       tone: 'danger',
     });
     if (!ok) return;
 
     const res = await apiFetch(`/api/foods/${encodeURIComponent(food.id)}`, { method: 'DELETE' });
     if (res.ok) {
-      toast('İşlem tamamlandı.', 'info');
+      toast(t('İşlem tamamlandı.'), 'info');
       await loadFoods();
     }
   }
@@ -202,7 +203,7 @@ export function FoodsLibraryTab() {
           className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-card py-2.5 text-xs font-semibold text-fg hover:border-strong"
         >
           <Plus className="h-4 w-4 text-accent-text" />
-          Yeni Besin Oluştur
+          {t('Yeni Besin Oluştur')}
         </button>
         <button
           type="button"
@@ -213,7 +214,7 @@ export function FoodsLibraryTab() {
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-semibold text-white"
         >
           <ChefHat className="h-4 w-4" />
-          Yeni Tarif / Öğün
+          {t('Yeni Tarif / Öğün')}
         </button>
       </div>
 
@@ -226,7 +227,7 @@ export function FoodsLibraryTab() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Kütüphanede ara..."
+              placeholder={t('Kütüphanede ara...')}
               className="w-full rounded-xl border border-strong bg-input pl-9 pr-3 py-2 text-sm text-fg outline-none focus:border-accent"
             />
           </div>
@@ -238,7 +239,7 @@ export function FoodsLibraryTab() {
                 ? 'border-accent bg-accent-soft text-accent-text'
                 : 'border-line bg-card text-muted'
             }`}
-            title="Arşivlenenleri göster"
+            title={t('Arşivlenenleri göster')}
           >
             <Archive className="h-4 w-4" />
           </button>
@@ -247,11 +248,11 @@ export function FoodsLibraryTab() {
         <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
           {(
             [
-              ['all', 'Tümü'],
-              ['recipe', 'Tarifler'],
-              ['custom', 'Özel'],
-              ['openfoodfacts', 'Market'],
-              ['seed', 'Temel TR'],
+              ['all', msg('Tümü')],
+              ['recipe', msg('Tarifler')],
+              ['custom', msg('Özel')],
+              ['openfoodfacts', msg('Market')],
+              ['seed', msg('Temel TR')],
             ] as Array<[SourceFilter, string]>
           ).map(([key, label]) => (
             <button
@@ -262,7 +263,7 @@ export function FoodsLibraryTab() {
                 sourceFilter === key ? 'bg-accent text-white' : 'bg-card border border-line text-muted'
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -282,13 +283,13 @@ export function FoodsLibraryTab() {
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-medium text-fg">{f.name}</span>
                   <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted">
-                    {FOOD_SOURCE_LABELS[f.source]}
+                    {t(FOOD_SOURCE_LABELS[f.source])}
                   </span>
                 </div>
                 <div className="text-[11px] text-muted">
                   {f.brand ? `${f.brand} · ` : ''}
-                  100{f.base_unit}: <strong className="text-fg">{Math.round(f.calories_per_100)} kcal</strong> · P{' '}
-                  {f.protein_per_100}g · K {f.carbs_per_100}g · Y {f.fat_per_100}g
+                  100{f.base_unit}: <strong className="text-fg">{Math.round(f.calories_per_100)} kcal</strong> ·{' '}
+                  {t('P {p}g · K {c}g · Y {f}g', { p: f.protein_per_100, c: f.carbs_per_100, f: f.fat_per_100 })}
                 </div>
               </div>
 
@@ -297,7 +298,7 @@ export function FoodsLibraryTab() {
                   type="button"
                   onClick={() => openEditItem(f)}
                   className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-fg"
-                  aria-label="Düzenle"
+                  aria-label={t('Düzenle')}
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                 </button>
@@ -305,7 +306,7 @@ export function FoodsLibraryTab() {
                   type="button"
                   onClick={() => handleArchiveOrDelete(f)}
                   className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-rose-500"
-                  aria-label={f.is_archived ? 'Geri yükle' : 'Sil veya gizle'}
+                  aria-label={f.is_archived ? t('Geri yükle') : t('Sil veya gizle')}
                 >
                   {f.is_archived ? (
                     <RotateCcw className="h-3.5 w-3.5 text-emerald-500" />
@@ -319,7 +320,7 @@ export function FoodsLibraryTab() {
 
           {!loading && foods.length === 0 && (
             <div className="rounded-2xl border border-dashed border-line p-6 text-center text-xs text-muted">
-              Gösterilecek besin bulunamadı.
+              {t('Gösterilecek besin bulunamadı.')}
             </div>
           )}
         </div>
@@ -334,7 +335,7 @@ export function FoodsLibraryTab() {
           <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-card p-4 shadow-xl sm:rounded-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-base font-semibold text-fg">
-                {editingFood ? 'Besini Düzenle' : 'Yeni Özel Besin'}
+                {editingFood ? t('Besini Düzenle') : t('Yeni Özel Besin')}
               </h3>
               <button
                 type="button"
@@ -347,7 +348,7 @@ export function FoodsLibraryTab() {
 
             <form onSubmit={handleSaveFood} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs text-muted">Besin Adı *</label>
+                <label className="mb-1 block text-xs text-muted">{t('Besin Adı *')}</label>
                 <input
                   type="text"
                   required
@@ -359,7 +360,7 @@ export function FoodsLibraryTab() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Marka</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Marka')}</label>
                   <input
                     type="text"
                     value={brand}
@@ -368,7 +369,7 @@ export function FoodsLibraryTab() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Barkod</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Barkod')}</label>
                   <input
                     type="text"
                     value={barcode}
@@ -380,7 +381,7 @@ export function FoodsLibraryTab() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Kategori</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Kategori')}</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as FoodCategory)}
@@ -388,13 +389,13 @@ export function FoodsLibraryTab() {
                   >
                     {Object.entries(FOOD_CATEGORY_LABELS).map(([k, l]) => (
                       <option key={k} value={k}>
-                        {l}
+                        {t(l)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Baz Birim</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Baz Birim')}</label>
                   <select
                     value={baseUnit}
                     onChange={(e) => setBaseUnit(e.target.value === 'ml' ? 'ml' : 'g')}
@@ -406,7 +407,7 @@ export function FoodsLibraryTab() {
                 </div>
               </div>
 
-              <div className="text-[11px] font-medium text-muted">100 {baseUnit} Değerleri</div>
+              <div className="text-[11px] font-medium text-muted">{t('100 {unit} Değerleri', { unit: baseUnit })}</div>
               <div className="grid grid-cols-5 gap-1.5">
                 <div>
                   <label className="mb-1 block text-[10px] text-muted">kcal</label>
@@ -430,7 +431,7 @@ export function FoodsLibraryTab() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[10px] text-blue-500">K</label>
+                  <label className="mb-1 block text-[10px] text-blue-500">{t('macro::K')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -440,7 +441,7 @@ export function FoodsLibraryTab() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[10px] text-amber-500">Y</label>
+                  <label className="mb-1 block text-[10px] text-amber-500">{t('macro::Y')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -450,7 +451,7 @@ export function FoodsLibraryTab() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[10px] text-muted">Lif</label>
+                  <label className="mb-1 block text-[10px] text-muted">{t('Lif')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -463,7 +464,7 @@ export function FoodsLibraryTab() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted">Porsiyonlar</span>
+                  <span className="text-xs font-medium text-muted">{t('Porsiyonlar')}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -472,7 +473,7 @@ export function FoodsLibraryTab() {
                     className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-text hover:bg-accent/20"
                   >
                     <Plus className="h-3 w-3" />
-                    Porsiyon Ekle
+                    {t('Porsiyon Ekle')}
                   </button>
                 </div>
 
@@ -489,7 +490,7 @@ export function FoodsLibraryTab() {
                             )
                           )
                         }
-                        placeholder="Örn: Orta boy"
+                        placeholder={t('Örn: Orta boy')}
                         className="flex-1 rounded-xl border border-strong bg-input px-3 py-2 text-xs text-fg"
                       />
                       <input
@@ -516,7 +517,7 @@ export function FoodsLibraryTab() {
                           )
                         }
                         className="rounded-lg p-2 text-muted hover:bg-subtle hover:text-rose-500"
-                        aria-label="Porsiyonu sil"
+                        aria-label={t('Porsiyonu sil')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -531,14 +532,14 @@ export function FoodsLibraryTab() {
                   onClick={() => setFoodModalOpen(false)}
                   className="flex-1 rounded-xl border border-line bg-subtle py-2.5 text-xs font-medium text-fg-secondary"
                 >
-                  İptal
+                  {t('İptal')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="flex-1 rounded-xl bg-accent py-2.5 text-xs font-semibold text-white"
                 >
-                  {saving ? 'Kaydediliyor...' : 'Kaydet'}
+                  {saving ? t('Kaydediliyor...') : t('Kaydet')}
                 </button>
               </div>
             </form>

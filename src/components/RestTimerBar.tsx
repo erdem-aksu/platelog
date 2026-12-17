@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, Timer, X } from 'lucide-react';
+import { t } from '@/lib/i18n';
 import { formatDurationSeconds } from '@/lib/labels';
 import { useVisibleViewport } from '@/lib/use-visible-viewport';
 
@@ -177,8 +178,8 @@ export function RestTimerBar({
           }
           try {
             if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-              new Notification('Dinlenme Bitti!', {
-                body: 'Yeni sete geçebilirsin.',
+              new Notification(t('Dinlenme Bitti!'), {
+                body: t('Yeni sete geçebilirsin.'),
               });
             }
           } catch {
@@ -240,10 +241,10 @@ export function RestTimerBar({
             </div>
             <div>
               <div className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                {isFinished ? 'Dinlenme Tamamlandı' : 'Dinlenme Sayacı'}
+                {isFinished ? t('Dinlenme Tamamlandı') : t('Dinlenme Sayacı')}
               </div>
               <div className="font-mono text-2xl font-bold text-fg">
-                {isFinished ? 'HAZIR!' : formatDurationSeconds(remaining)}
+                {isFinished ? t('HAZIR!') : formatDurationSeconds(remaining)}
               </div>
             </div>
           </div>
@@ -277,7 +278,7 @@ export function RestTimerBar({
               }`}
             >
               <X className="h-3.5 w-3.5" />
-              {isFinished ? 'Kapat' : 'Geç'}
+              {isFinished ? t('Kapat') : t('Geç')}
             </button>
           </div>
         </div>

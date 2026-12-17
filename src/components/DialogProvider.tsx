@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { ViewportPortal } from '@/components/ViewportPortal';
+import { t } from '@/lib/i18n';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -38,9 +39,9 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const timersRef = useRef<Map<number, number>>(new Map());
 
   const dismissToast = useCallback((id: number) => {
-    const t = timersRef.current.get(id);
-    if (t !== undefined) {
-      window.clearTimeout(t);
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
       timersRef.current.delete(id);
     }
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -135,7 +136,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => dismissToast(item.id)}
                   className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-fg"
-                  aria-label="Kapat"
+                  aria-label={t('Kapat')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -189,7 +190,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 onClick={() => handleConfirmResult(false)}
                 className="rounded-xl border border-line bg-subtle py-2.5 text-xs font-bold text-fg-secondary hover:text-fg active:scale-[0.99]"
               >
-                {confirmState.cancelLabel || 'Vazgeç'}
+                {confirmState.cancelLabel || t('Vazgeç')}
               </button>
               <button
                 type="button"
@@ -200,7 +201,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                     : 'bg-accent hover:opacity-95'
                 }`}
               >
-                {confirmState.confirmLabel || 'Onayla'}
+                {confirmState.confirmLabel || t('Onayla')}
               </button>
             </div>
           </div>

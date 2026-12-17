@@ -24,7 +24,7 @@ import {
   DAILY_MOVEMENT_LABELS,
   MEAL_LABELS,
   MEAL_ORDER,
-  formatTurkishDateLabel,
+  formatDateLabel,
   getLocalDateKey,
   parseLocalDateKey,
   shiftDateKey,
@@ -35,6 +35,7 @@ import { DailyNutritionSkeleton } from '@/components/Skeleton';
 import { FoodPickerModal } from './FoodPickerModal';
 import type { DailyNutritionResponse, MealType, NutritionLogEntry } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { msg, getLocale, localeTag, t } from '@/lib/i18n';
 
 interface DailyNutritionTabProps {
   profileId: string;
@@ -50,11 +51,11 @@ const MEAL_ICONS: Record<MealType, typeof Coffee> = {
 };
 
 const QUICK_BURN_PRESETS = [
-  { title: 'Bisiklet Sürme', calories: 300, duration: 45 },
-  { title: 'Tempolu Yürüyüş', calories: 180, duration: 30 },
-  { title: 'Koşu', calories: 320, duration: 30 },
-  { title: 'Yüzme', calories: 260, duration: 30 },
-  { title: 'İp Atlama', calories: 180, duration: 15 },
+  { title: msg('Bisiklet Sürme'), calories: 300, duration: 45 },
+  { title: msg('Tempolu Yürüyüş'), calories: 180, duration: 30 },
+  { title: msg('Koşu'), calories: 320, duration: 30 },
+  { title: msg('Yüzme'), calories: 260, duration: 30 },
+  { title: msg('İp Atlama'), calories: 180, duration: 15 },
 ];
 
 export function DailyNutritionTab({
@@ -144,7 +145,7 @@ export function DailyNutritionTab({
         await loadDaily();
       }
     } catch {
-      toast('Su kaydı eklenemedi.', 'error');
+      toast(t('Su kaydı eklenemedi.'), 'error');
     }
   }
 
@@ -158,7 +159,7 @@ export function DailyNutritionTab({
       );
       if (res.ok) await loadDaily();
     } catch {
-      toast('Son su kaydı silinemedi.', 'error');
+      toast(t('Son su kaydı silinemedi.'), 'error');
     }
   }
 
@@ -172,7 +173,7 @@ export function DailyNutritionTab({
         await loadDaily();
       }
     } catch {
-      toast('Kayıt silinemedi.', 'error');
+      toast(t('Kayıt silinemedi.'), 'error');
     }
   }
 
@@ -191,17 +192,17 @@ export function DailyNutritionTab({
       });
       const json = await res.json();
       if (!res.ok) {
-        toast(json.error || 'Kopyalanamadı.', 'error');
+        toast(json.error || t('Kopyalanamadı.'), 'error');
         return;
       }
       if (json.copied === 0) {
-        toast('Dün için kayıtlı öğün bulunamadı.', 'info');
+        toast(t('Dün için kayıtlı öğün bulunamadı.'), 'info');
         return;
       }
-      toast(`${json.copied} besin kopyalandı.`, 'success');
+      toast(t('{n} besin kopyalandı.', { n: json.copied }), 'success');
       await loadDaily();
     } catch {
-      toast('Kopyalama sırasında hata oluştu.', 'error');
+      toast(t('Kopyalama sırasında hata oluştu.'), 'error');
     }
   }
 
@@ -216,7 +217,7 @@ export function DailyNutritionTab({
     if (!editingEntry) return;
     const g = Number(editGrams);
     if (!Number.isFinite(g) || g <= 0) {
-      toast('Geçerli bir gramaj girin.', 'error');
+      toast(t('Geçerli bir gramaj girin.'), 'error');
       return;
     }
     setSavingEdit(true);
@@ -236,7 +237,7 @@ export function DailyNutritionTab({
         setEditingEntry(null);
         await loadDaily();
       } else {
-        toast('Güncellenemedi.', 'error');
+        toast(t('Güncellenemedi.'), 'error');
       }
     } finally {
       setSavingEdit(false);
@@ -248,11 +249,11 @@ export function DailyNutritionTab({
     const title = burnTitle.trim();
     const calories = Math.round(Number(burnCalories));
     if (!title) {
-      toast('Aktivite adı girin.', 'error');
+      toast(t('Aktivite adı girin.'), 'error');
       return;
     }
     if (!Number.isFinite(calories) || calories < 1 || calories > 10000) {
-      toast('Geçerli bir kalori değeri girin (1-10000 kcal).', 'error');
+      toast(t('Geçerli bir kalori değeri girin (1-10000 kcal).'), 'error');
       return;
     }
     const durTrimmed = burnDuration.trim();
@@ -264,7 +265,7 @@ export function DailyNutritionTab({
       durationMinutes !== null &&
       (!Number.isFinite(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440)
     ) {
-      toast('Geçerli bir süre girin (1-1440 dk).', 'error');
+      toast(t('Geçerli bir süre girin (1-1440 dk).'), 'error');
       return;
     }
 
@@ -284,7 +285,7 @@ export function DailyNutritionTab({
       });
       const json = await res.json();
       if (!res.ok) {
-        toast(json.error || 'Aktivite eklenemedi.', 'error');
+        toast(json.error || t('Aktivite eklenemedi.'), 'error');
         return;
       }
       setBurnModalOpen(false);
@@ -292,10 +293,10 @@ export function DailyNutritionTab({
       setBurnCalories('');
       setBurnDuration('');
       setBurnNotes('');
-      toast('Aktivite kalorisi kaydedildi.', 'success');
+      toast(t('Aktivite kalorisi kaydedildi.'), 'success');
       await loadDaily();
     } catch {
-      toast('Aktivite eklenirken hata oluştu.', 'error');
+      toast(t('Aktivite eklenirken hata oluştu.'), 'error');
     } finally {
       setSavingBurn(false);
     }
@@ -310,10 +311,10 @@ export function DailyNutritionTab({
       if (res.ok) {
         await loadDaily();
       } else {
-        toast('Aktivite silinemedi.', 'error');
+        toast(t('Aktivite silinemedi.'), 'error');
       }
     } catch {
-      toast('Aktivite silinemedi.', 'error');
+      toast(t('Aktivite silinemedi.'), 'error');
     }
   }
 
@@ -366,7 +367,7 @@ export function DailyNutritionTab({
           type="button"
           onClick={() => setDateKey((d) => shiftDateKey(d, -1))}
           className="rounded-xl p-2 text-muted hover:bg-subtle hover:text-fg"
-          aria-label="Önceki gün"
+          aria-label={t('Önceki gün')}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -375,14 +376,16 @@ export function DailyNutritionTab({
           type="button"
           onClick={openCalendar}
           className="flex items-center gap-2 rounded-xl px-3 py-1.5 hover:bg-subtle transition-colors"
-          title="Takvimden gün seç"
+          title={t('Takvimden gün seç')}
         >
           <Calendar className="h-3.5 w-3.5 text-accent-text" />
           <span className="text-sm font-semibold text-fg">
-            {formatTurkishDateLabel(dateKey, todayKey)}
+            {formatDateLabel(dateKey, todayKey)}
           </span>
           <span className="text-xs text-muted">
-            ({dateKey.slice(5).split('-').reverse().join('.')})
+            ({getLocale() === 'en'
+              ? dateKey.slice(5).replace('-', '/')
+              : dateKey.slice(5).split('-').reverse().join('.')})
           </span>
         </button>
 
@@ -390,7 +393,7 @@ export function DailyNutritionTab({
           type="button"
           onClick={() => setDateKey((d) => shiftDateKey(d, 1))}
           className="rounded-xl p-2 text-muted hover:bg-subtle hover:text-fg"
-          aria-label="Sonraki gün"
+          aria-label={t('Sonraki gün')}
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -429,7 +432,7 @@ export function DailyNutritionTab({
                 {Math.abs(remainingKcal)}
               </span>
               <span className="mt-1 text-[10px] font-medium text-muted">
-                {overCal ? 'Aşım' : 'Kalan'}
+                {overCal ? t('Aşım') : t('Kalan')}
               </span>
             </div>
           </div>
@@ -438,7 +441,7 @@ export function DailyNutritionTab({
           <div className="flex-1 space-y-2">
             <div className="flex items-baseline justify-between">
               <div>
-                <div className="text-xs text-muted">Alınan / Hedef</div>
+                <div className="text-xs text-muted">{t('Alınan / Hedef')}</div>
                 <div className="text-lg font-bold text-fg">
                   {totals.calories}{' '}
                   <span className="text-xs font-normal text-muted">/ {calTarget} kcal</span>
@@ -449,13 +452,13 @@ export function DailyNutritionTab({
                 onClick={onOpenGoals}
                 className="rounded-lg border border-line bg-subtle px-2 py-1 text-[11px] font-medium text-fg-secondary hover:text-fg"
               >
-                Hedefler
+                {t('Hedefler')}
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">
-                Lif: <strong className="text-fg">{totals.fiber_g}g</strong>
+                {t('Lif')}: <strong className="text-fg">{totals.fiber_g}g</strong>
               </span>
               {data?.workouts.map((w) => (
                 <span
@@ -463,7 +466,7 @@ export function DailyNutritionTab({
                   className="inline-flex items-center gap-1 rounded-md bg-done px-2 py-0.5 font-medium text-emerald-500"
                 >
                   <Dumbbell className="h-3 w-3" />
-                  {w.title} · {w.duration_minutes} dk
+                  {w.title} · {t('{m} dk', { m: w.duration_minutes })}
                   {w.calories_burned && w.calories_burned > 0 ? ` · ${w.calories_burned} kcal` : ''}
                 </span>
               ))}
@@ -475,21 +478,21 @@ export function DailyNutritionTab({
         <div className="grid grid-cols-3 gap-2.5">
           {[
             {
-              label: 'Protein',
+              label: msg('Protein'),
               val: totals.protein_g,
               target: goals?.protein_g ?? 150,
               barClass: 'bg-emerald-500',
               textClass: 'text-emerald-500',
             },
             {
-              label: 'Karb',
+              label: msg('Karb'),
               val: totals.carbs_g,
               target: goals?.carbs_g ?? 230,
               barClass: 'bg-blue-500',
               textClass: 'text-blue-500',
             },
             {
-              label: 'Yağ',
+              label: msg('Yağ'),
               val: totals.fat_g,
               target: goals?.fat_g ?? 70,
               barClass: 'bg-amber-500',
@@ -500,7 +503,7 @@ export function DailyNutritionTab({
             return (
               <div key={m.label} className="rounded-xl border border-line bg-subtle/40 p-2">
                 <div className="mb-1 flex items-center justify-between text-[11px]">
-                  <span className={`font-semibold ${m.textClass}`}>{m.label}</span>
+                  <span className={`font-semibold ${m.textClass}`}>{t(m.label)}</span>
                   <span className="text-muted">
                     <strong className="text-fg">{Math.round(m.val)}</strong>/{m.target}g
                   </span>
@@ -523,7 +526,7 @@ export function DailyNutritionTab({
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-strong bg-subtle/40 py-2 text-xs font-medium text-fg-secondary hover:text-fg"
           >
             <Copy className="h-3.5 w-3.5 text-accent-text" />
-            Dünkü Tüm Öğünleri Bugüne Kopyala
+            {t('Dünkü Tüm Öğünleri Bugüne Kopyala')}
           </button>
         )}
       </div>
@@ -533,7 +536,7 @@ export function DailyNutritionTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-orange-500" />
-            <span className="text-xs font-semibold text-fg">Kalori Dengesi (Alınan / Harcanan)</span>
+            <span className="text-xs font-semibold text-fg">{t('Kalori Dengesi (Alınan / Harcanan)')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
@@ -542,23 +545,23 @@ export function DailyNutritionTab({
               className="inline-flex items-center gap-1 rounded-xl bg-orange-500/15 px-2.5 py-1 text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-500/25"
             >
               <Plus className="h-3 w-3" />
-              Aktivite
+              {t('Aktivite')}
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-line bg-subtle/40 px-2 py-2">
-            <div className="text-[10px] font-medium text-muted">Alınan</div>
+            <div className="text-[10px] font-medium text-muted">{t('Alınan')}</div>
             <div className="mt-0.5 text-sm font-bold text-fg">{totals.calories} kcal</div>
           </div>
           <div className="rounded-xl border border-line bg-subtle/40 px-2 py-2">
-            <div className="text-[10px] font-medium text-muted">Harcanan</div>
+            <div className="text-[10px] font-medium text-muted">{t('Harcanan')}</div>
             <div className="mt-0.5 text-sm font-bold text-orange-500">{totalBurned} kcal</div>
           </div>
           <div className="rounded-xl border border-line bg-subtle/40 px-2 py-2">
             <div className="text-[10px] font-medium text-muted">
-              {deficit > 0 ? 'Kalori Açığı' : deficit < 0 ? 'Kalori Fazlası' : 'Dengede'}
+              {deficit > 0 ? t('Kalori Açığı') : deficit < 0 ? t('Kalori Fazlası') : t('Dengede')}
             </div>
             <div
               className={`mt-0.5 text-sm font-bold ${
@@ -588,22 +591,22 @@ export function DailyNutritionTab({
               type="button"
               onClick={onOpenGoals}
               className="hover:text-fg text-left"
-              title="Boy, doğum yılı, cinsiyet ve günlük hareket düzeyini düzenle"
+              title={t('Boy, doğum yılı, cinsiyet ve günlük hareket düzeyini düzenle')}
             >
-              Bazal + günlük hareket:{' '}
+              {t('Bazal + günlük hareket:')}{' '}
               <strong className="text-fg">{baseBurn} kcal</strong> (BMR {eb.bmr} +{' '}
               {eb.movement_calories}) · {eb.weight_kg_used} kg
-              {!eb.has_weight_measurement && ' (varsayılan)'}
+              {!eb.has_weight_measurement && ` ${t('(varsayılan)')}`}
             </button>
             <span className="text-right">
               {eb.calorie_estimate_source === 'weight_trend'
-                ? 'Kilo eğilimine göre kalibre'
-                : DAILY_MOVEMENT_LABELS[goals.daily_movement_level]}
+                ? t('Kilo eğilimine göre kalibre')
+                : t(DAILY_MOVEMENT_LABELS[goals.daily_movement_level])}
             </span>
             <span>
-              Egzersiz: <strong className="text-orange-500">+{eb.exercise_calories} kcal</strong>
+              {t('Egzersiz')}: <strong className="text-orange-500">+{eb.exercise_calories} kcal</strong>
               {eb.exercise_calories > 0 && (
-                <> (Antrenman {eb.workout_calories} + Manuel {eb.manual_burn_calories})</>
+                <> {t('(Antrenman {workout} + Manuel {manual})', { workout: eb.workout_calories, manual: eb.manual_burn_calories })}</>
               )}
             </span>
           </div>
@@ -621,7 +624,7 @@ export function DailyNutritionTab({
                   <Dumbbell className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                   <div className="min-w-0">
                     <div className="truncate text-xs font-medium text-fg">{w.title}</div>
-                    <div className="text-[11px] text-muted">Antrenman · {w.duration_minutes} dk</div>
+                    <div className="text-[11px] text-muted">{t('Antrenman · {m} dk', { m: w.duration_minutes })}</div>
                   </div>
                 </div>
                 {w.calories_burned !== null && w.calories_burned !== undefined && w.calories_burned > 0 ? (
@@ -630,7 +633,7 @@ export function DailyNutritionTab({
                   </span>
                 ) : (
                   <span className="shrink-0 text-[11px] font-medium text-accent-text">
-                    Kalori gir →
+                    {t('Kalori gir →')}
                   </span>
                 )}
               </Link>
@@ -648,7 +651,7 @@ export function DailyNutritionTab({
                     {(entry.duration_minutes || entry.notes) && (
                       <div className="truncate text-[11px] text-muted">
                         {[
-                          entry.duration_minutes ? `${entry.duration_minutes} dk` : null,
+                          entry.duration_minutes ? t('{m} dk', { m: entry.duration_minutes }) : null,
                           entry.notes,
                         ]
                           .filter(Boolean)
@@ -665,7 +668,7 @@ export function DailyNutritionTab({
                     type="button"
                     onClick={() => handleDeleteBurn(entry.id)}
                     className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-rose-500"
-                    aria-label="Aktiviteyi sil"
+                    aria-label={t('Aktiviteyi sil')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -681,7 +684,7 @@ export function DailyNutritionTab({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-sky-500" />
-            <span className="text-xs font-semibold text-fg">Günlük Su</span>
+            <span className="text-xs font-semibold text-fg">{t('Günlük Su')}</span>
           </div>
           <div className="text-xs font-semibold text-fg">
             {(waterMl / 1000).toFixed(2)}{' '}
@@ -712,7 +715,7 @@ export function DailyNutritionTab({
             disabled={!data?.hydration_entries?.length}
             onClick={handleUndoWater}
             className="inline-flex items-center gap-1 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs text-muted hover:text-fg disabled:opacity-40"
-            title="Son su kaydını geri al"
+            title={t('Son su kaydını geri al')}
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -735,7 +738,7 @@ export function DailyNutritionTab({
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-fg">{MEAL_LABELS[mealType]}</div>
+                    <div className="text-sm font-semibold text-fg">{t(MEAL_LABELS[mealType])}</div>
                     {entries.length > 0 && (
                       <div className="text-[11px] text-muted">
                         {mealKcal} kcal · {mealPro}g protein
@@ -750,7 +753,7 @@ export function DailyNutritionTab({
                       type="button"
                       onClick={() => handleCopyFromYesterday(mealType)}
                       className="rounded-lg border border-line bg-subtle p-1.5 text-muted hover:text-fg"
-                      title="Dünkü bu öğünü kopyala"
+                      title={t('Dünkü bu öğünü kopyala')}
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
@@ -764,7 +767,7 @@ export function DailyNutritionTab({
                     className="inline-flex items-center gap-1 rounded-xl bg-accent-soft px-2.5 py-1.5 text-xs font-semibold text-accent-text hover:bg-accent/20"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Ekle
+                    {t('Ekle')}
                   </button>
                 </div>
               </div>
@@ -787,8 +790,8 @@ export function DailyNutritionTab({
                         <div className="text-[11px] text-muted">
                           {entry.brand ? `${entry.brand} · ` : ''}
                           {entry.serving_qty !== 1 ? `${entry.serving_qty} × ` : ''}
-                          {entry.serving_label} ({entry.grams}g) · P {entry.protein_g}g · K{' '}
-                          {entry.carbs_g}g · Y {entry.fat_g}g
+                          {entry.serving_label} ({entry.grams}g) ·{' '}
+                          {t('P {p}g · K {c}g · Y {f}g', { p: entry.protein_g, c: entry.carbs_g, f: entry.fat_g })}
                         </div>
                       </button>
 
@@ -800,7 +803,7 @@ export function DailyNutritionTab({
                           type="button"
                           onClick={() => handleDeleteLog(entry.id)}
                           className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-rose-500"
-                          aria-label="Sil"
+                          aria-label={t('Sil')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -846,7 +849,7 @@ export function DailyNutritionTab({
             </div>
             <form onSubmit={handleSaveEntryEdit} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs text-muted">Öğün</label>
+                <label className="mb-1 block text-xs text-muted">{t('Öğün')}</label>
                 <select
                   value={editMealType}
                   onChange={(e) => setEditMealType(e.target.value as MealType)}
@@ -854,13 +857,13 @@ export function DailyNutritionTab({
                 >
                   {MEAL_ORDER.map((m) => (
                     <option key={m} value={m}>
-                      {MEAL_LABELS[m]}
+                      {t(MEAL_LABELS[m])}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-muted">Miktar (g / ml)</label>
+                <label className="mb-1 block text-xs text-muted">{t('Miktar (g / ml)')}</label>
                 <input
                   type="number"
                   min="1"
@@ -876,14 +879,14 @@ export function DailyNutritionTab({
                   onClick={() => setEditingEntry(null)}
                   className="flex-1 rounded-xl border border-line bg-subtle py-2 text-xs font-medium text-fg-secondary"
                 >
-                  İptal
+                  {t('İptal')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
                   className="flex-1 rounded-xl bg-accent py-2 text-xs font-semibold text-white"
                 >
-                  {savingEdit ? 'Kaydediliyor...' : 'Güncelle'}
+                  {savingEdit ? t('Kaydediliyor...') : t('Güncelle')}
                 </button>
               </div>
             </form>
@@ -905,7 +908,7 @@ export function DailyNutritionTab({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-orange-500" />
-                <h3 className="text-sm font-semibold text-fg">Harcanan Kalori Ekle</h3>
+                <h3 className="text-sm font-semibold text-fg">{t('Harcanan Kalori Ekle')}</h3>
               </div>
               <button
                 type="button"
@@ -922,33 +925,33 @@ export function DailyNutritionTab({
                   key={preset.title}
                   type="button"
                   onClick={() => {
-                    setBurnTitle(preset.title);
+                    setBurnTitle(t(preset.title));
                     setBurnCalories(String(preset.calories));
                     setBurnDuration(String(preset.duration));
                   }}
                   className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-medium text-fg-secondary hover:border-orange-500/50 hover:text-fg"
                 >
-                  {preset.title} · {preset.calories} kcal
+                  {t(preset.title)} · {preset.calories} kcal
                 </button>
               ))}
             </div>
 
             <form onSubmit={handleAddBurn} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs text-muted">Aktivite Adı</label>
+                <label className="mb-1 block text-xs text-muted">{t('Aktivite Adı')}</label>
                 <input
                   type="text"
                   required
                   value={burnTitle}
                   onChange={(e) => setBurnTitle(e.target.value)}
-                  placeholder="Örn: Bisiklet sürme"
+                  placeholder={t('Örn: Bisiklet sürme')}
                   className="w-full rounded-xl border border-strong bg-input px-3 py-2 text-sm text-fg outline-none focus:border-accent"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Kalori (kcal)</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Kalori (kcal)')}</label>
                   <input
                     type="number"
                     min="1"
@@ -962,7 +965,7 @@ export function DailyNutritionTab({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-muted">Süre (dk, opsiyonel)</label>
+                  <label className="mb-1 block text-xs text-muted">{t('Süre (dk, opsiyonel)')}</label>
                   <input
                     type="number"
                     min="1"
@@ -977,12 +980,12 @@ export function DailyNutritionTab({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-muted">Not (opsiyonel)</label>
+                <label className="mb-1 block text-xs text-muted">{t('Not (opsiyonel)')}</label>
                 <input
                   type="text"
                   value={burnNotes}
                   onChange={(e) => setBurnNotes(e.target.value)}
-                  placeholder="Örn: Orta tempo sahil turu"
+                  placeholder={t('Örn: Orta tempo sahil turu')}
                   className="w-full rounded-xl border border-strong bg-input px-3 py-2 text-sm text-fg outline-none focus:border-accent"
                 />
               </div>
@@ -993,14 +996,14 @@ export function DailyNutritionTab({
                   onClick={() => setBurnModalOpen(false)}
                   className="flex-1 rounded-xl border border-line bg-subtle py-2 text-xs font-medium text-fg-secondary"
                 >
-                  İptal
+                  {t('İptal')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingBurn}
                   className="flex-1 rounded-xl bg-orange-500 py-2 text-xs font-semibold text-white disabled:opacity-50"
                 >
-                  {savingBurn ? 'Kaydediliyor...' : 'Kaydet'}
+                  {savingBurn ? t('Kaydediliyor...') : t('Kaydet')}
                 </button>
               </div>
             </form>
@@ -1012,7 +1015,7 @@ export function DailyNutritionTab({
       {calendarOpen && (() => {
         const { year, month } = calendarMonth;
         const monthDate = new Date(year, month, 1);
-        const monthTitle = monthDate.toLocaleDateString('tr-TR', {
+        const monthTitle = monthDate.toLocaleDateString(localeTag(), {
           month: 'long',
           year: 'numeric',
         });
@@ -1039,7 +1042,7 @@ export function DailyNutritionTab({
                   type="button"
                   onClick={() => shiftCalendarMonth(-1)}
                   className="rounded-xl p-1.5 text-muted hover:bg-subtle hover:text-fg"
-                  aria-label="Önceki ay"
+                  aria-label={t('Önceki ay')}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -1049,7 +1052,7 @@ export function DailyNutritionTab({
                     type="button"
                     onClick={() => shiftCalendarMonth(1)}
                     className="rounded-xl p-1.5 text-muted hover:bg-subtle hover:text-fg"
-                    aria-label="Sonraki ay"
+                    aria-label={t('Sonraki ay')}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -1057,7 +1060,7 @@ export function DailyNutritionTab({
                     type="button"
                     onClick={() => setCalendarOpen(false)}
                     className="rounded-xl p-1.5 text-muted hover:bg-subtle hover:text-fg"
-                    aria-label="Kapat"
+                    aria-label={t('Kapat')}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1065,9 +1068,9 @@ export function DailyNutritionTab({
               </div>
 
               <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted">
-                {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((d) => (
+                {[msg('Pzt'), msg('Sal'), msg('Çar'), msg('Per'), msg('Cum'), msg('Cmt'), msg('Paz')].map((d) => (
                   <div key={d} className="py-1">
-                    {d}
+                    {t(d)}
                   </div>
                 ))}
               </div>
@@ -1111,14 +1114,14 @@ export function DailyNutritionTab({
                   }}
                   className="flex-1 rounded-xl border border-accent/40 bg-accent-soft py-2 text-xs font-semibold text-accent-text hover:bg-accent/20"
                 >
-                  Bugüne Git
+                  {t('Bugüne Git')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setCalendarOpen(false)}
                   className="rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-medium text-fg-secondary"
                 >
-                  Kapat
+                  {t('Kapat')}
                 </button>
               </div>
             </div>

@@ -7,6 +7,8 @@ import {
 } from '@/lib/openfoodfacts';
 import type { ExternalFoodCandidate } from '@/lib/types';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
 const FOOD_CATEGORIES = new Set<string>([
   'protein', 'dairy', 'grain', 'vegetable', 'fruit', 'legume', 'fat', 'snack', 'drink', 'meal', 'other',
@@ -24,7 +26,7 @@ function cleanNum(v: unknown, max: number): number {
   return Math.min(n, max);
 }
 
-/** İstemciden gelen besin adayını doğrular ve güvenli alanlara indirger. */
+/** Validates a food candidate sent by the client and reduces it to safe fields. */
 function sanitizeCandidate(raw: unknown): ExternalFoodCandidate | null {
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Record<string, unknown>;
@@ -54,7 +56,7 @@ function sanitizeCandidate(raw: unknown): ExternalFoodCandidate | null {
     servings,
   };
 }
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const barcode = searchParams.get('barcode')?.trim();
@@ -88,7 +90,7 @@ export async function GET(req: Request) {
     }
     return NextResponse.json(
       {
-        error: 'Online besin araması sırasında beklenmeyen bir hata oluştu.',
+        error: t('Online besin araması sırasında beklenmeyen bir hata oluştu.'),
         candidates: [],
       },
       { status: 502 }
@@ -96,12 +98,12 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     const candidate = sanitizeCandidate(body?.candidate);
     if (!candidate) {
-      return NextResponse.json({ error: 'Geçersiz ürün verisi.' }, { status: 400 });
+      return NextResponse.json({ error: t('Geçersiz ürün verisi.') }, { status: 400 });
     }
     const food = upsertCachedExternalFood(candidate);
     return NextResponse.json({ food }, { status: 201 });
@@ -109,3 +111,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 400);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

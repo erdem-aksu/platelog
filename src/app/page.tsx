@@ -25,9 +25,10 @@ import { RoutineHeatmapCard } from '@/components/RoutineHeatmapCard';
 import { ExercisePlateStrip } from '@/components/ExercisePlateStrip';
 import { PlateCalculatorModal } from '@/components/PlateCalculatorModal';
 import { ProfilePillSkeleton, RoutineListSkeleton, Skeleton } from '@/components/Skeleton';
-import { alignPreviousSets, formatKg, getSetMetricsMode, safeUuid } from '@/lib/labels';
+import { alignPreviousSets, displayName, formatKg, getSetMetricsMode, safeUuid } from '@/lib/labels';
 import type { ActiveWorkoutDraft, Routine, WorkoutSet } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -100,9 +101,9 @@ export default function HomePage() {
   async function startEmptyWorkout() {
     if (activeDraft && activeDraft.exercises.length > 0) {
       const ok = await confirm({
-        title: 'Devam Eden Antrenman Var',
-        message: 'Yeni boş antrenman başlatırsan mevcut taslak silinecek. Devam edilsin mi?',
-        confirmLabel: 'Yeni Başlat',
+        title: t('Devam Eden Antrenman Var'),
+        message: t('Yeni boş antrenman başlatırsan mevcut taslak silinecek. Devam edilsin mi?'),
+        confirmLabel: t('Yeni Başlat'),
         tone: 'danger',
       });
       if (!ok) return;
@@ -111,7 +112,7 @@ export default function HomePage() {
       id: safeUuid(),
       profile_id: activeProfileId,
       routine_id: null,
-      title: 'Serbest Antrenman',
+      title: t('Serbest Antrenman'),
       description: '',
       start_time: new Date().toISOString(),
       exercises: [],
@@ -123,9 +124,9 @@ export default function HomePage() {
   async function startRoutine(routine: Routine) {
     if (activeDraft && activeDraft.exercises.length > 0) {
       const ok = await confirm({
-        title: 'Devam Eden Antrenman Var',
-        message: 'Yeni rutini başlatırsan mevcut taslak silinecek. Devam edilsin mi?',
-        confirmLabel: 'Rutini Başlat',
+        title: t('Devam Eden Antrenman Var'),
+        message: t('Yeni rutini başlatırsan mevcut taslak silinecek. Devam edilsin mi?'),
+        confirmLabel: t('Rutini Başlat'),
         tone: 'danger',
       });
       if (!ok) return;
@@ -159,7 +160,7 @@ export default function HomePage() {
           return {
             draft_key: uid(),
             exercise_template_id: ex.exercise_template_id,
-            title: ex.title || 'Egzersiz',
+            title: ex.title || t('Egzersiz'),
             type: ex.type || 'weight_reps',
             primary_muscle_group: ex.primary_muscle_group || 'other',
             equipment: ex.equipment || 'other',
@@ -219,7 +220,7 @@ export default function HomePage() {
       router.push('/workout');
     } catch (err) {
       console.error('Antrenman başlatılamadı:', err);
-      toast('Antrenman başlatılırken bir hata oluştu. Lütfen tekrar dene.', 'error');
+      toast(t('Antrenman başlatılırken bir hata oluştu. Lütfen tekrar dene.'), 'error');
     } finally {
       setStartingId(null);
     }
@@ -227,14 +228,14 @@ export default function HomePage() {
 
   async function handleDeleteRoutine(routine: Routine) {
     const ok = await confirm({
-      title: 'Rutini Sil',
-      message: `"${routine.title}" rutini kalıcı olarak silinsin mi?`,
-      confirmLabel: 'Sil',
+      title: t('Rutini Sil'),
+      message: t('"{title}" rutini kalıcı olarak silinsin mi?', { title: routine.title }),
+      confirmLabel: t('Sil'),
       tone: 'danger',
     });
     if (!ok) return;
     await apiFetch(`/api/routines/${encodeURIComponent(routine.id)}`, { method: 'DELETE' });
-    toast('Rutin silindi.', 'info');
+    toast(t('Rutin silindi.'), 'info');
     loadRoutines(activeProfileId);
   }
 
@@ -268,8 +269,8 @@ export default function HomePage() {
             <Dumbbell className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-fg">Antrenman</h1>
-            <p className="text-xs text-muted">Rutin seç veya boş antrenman başlat</p>
+            <h1 className="text-xl font-extrabold tracking-tight text-fg">{t('Antrenman')}</h1>
+            <p className="text-xs text-muted">{t('Rutin seç veya boş antrenman başlat')}</p>
           </div>
         </div>
 
@@ -278,7 +279,7 @@ export default function HomePage() {
             type="button"
             onClick={() => setProfileTheme(theme === 'dark' ? 'light' : 'dark')}
             className="rounded-full border border-line bg-card p-2 text-fg-secondary hover:text-fg"
-            title={theme === 'dark' ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
+            title={theme === 'dark' ? t('Açık Temaya Geç') : t('Koyu Temaya Geç')}
           >
             {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
           </button>
@@ -288,10 +289,10 @@ export default function HomePage() {
           ) : activeProfile ? (
             <div
               className="max-w-24 truncate rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-fg"
-              title={activeProfile.name}
-              aria-label={`Aktif profil: ${activeProfile.name}`}
+              title={displayName(activeProfile.name)}
+              aria-label={t('Aktif profil: {name}', { name: displayName(activeProfile.name) })}
             >
-              {activeProfile.name}
+              {displayName(activeProfile.name)}
             </div>
           ) : null}
         </div>
@@ -302,7 +303,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-wider text-accent-text">
-                Devam Eden Antrenman
+                {t('Devam Eden Antrenman')}
               </div>
               <div className="truncate text-sm font-bold text-fg">{activeDraft.title}</div>
             </div>
@@ -311,26 +312,26 @@ export default function HomePage() {
                 type="button"
                 onClick={async () => {
                   const ok = await confirm({
-                    title: 'Taslağı İptal Et',
-                    message: 'Devam eden antrenman taslağı silinsin mi?',
-                    confirmLabel: 'İptal Et',
+                    title: t('Taslağı İptal Et'),
+                    message: t('Devam eden antrenman taslağı silinsin mi?'),
+                    confirmLabel: t('İptal Et'),
                     tone: 'danger',
                   });
                   if (ok) {
                     saveDraft(null);
-                    toast('Antrenman taslağı iptal edildi.', 'info');
+                    toast(t('Antrenman taslağı iptal edildi.'), 'info');
                   }
                 }}
                 className="rounded-xl border border-line bg-card px-2.5 py-2 text-xs font-semibold text-fg-secondary"
               >
-                İptal
+                {t('İptal')}
               </button>
               <Link
                 href="/workout"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-bold text-white"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                Devam Et
+                {t('Devam Et')}
               </Link>
             </div>
           </div>
@@ -343,7 +344,7 @@ export default function HomePage() {
         className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-card py-3.5 text-sm font-bold text-accent-text shadow-xs transition-colors hover:border-accent/50 active:scale-[0.99]"
       >
         <Zap className="h-4 w-4" />
-        Boş Antrenman Başlat
+        {t('Boş Antrenman Başlat')}
       </button>
 
       <section className="space-y-3">
@@ -352,7 +353,7 @@ export default function HomePage() {
             <Skeleton className="h-4 w-28" />
           ) : (
             <h2 className="text-sm font-bold uppercase tracking-wider text-fg-secondary">
-              Rutinlerim ({routines.length})
+              {t('Rutinlerim ({n})', { n: routines.length })}
             </h2>
           )}
           <div className="flex items-center gap-1.5">
@@ -367,7 +368,7 @@ export default function HomePage() {
                 }`}
               >
                 <ArrowUpDown className="h-3.5 w-3.5" />
-                {reordering ? 'Bitti' : 'Sırala'}
+                {reordering ? t('Bitti') : t('Sırala')}
               </button>
             )}
             <Link
@@ -375,7 +376,7 @@ export default function HomePage() {
               className="inline-flex items-center gap-1 rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-text"
             >
               <Plus className="h-4 w-4" />
-              Yeni Rutin
+              {t('Yeni Rutin')}
             </Link>
           </div>
         </div>
@@ -385,9 +386,9 @@ export default function HomePage() {
         ) : routines.length === 0 ? (
           <div className="rounded-2xl border border-line bg-card p-8 text-center space-y-2">
             <Dumbbell className="mx-auto h-8 w-8 text-muted" />
-            <div className="text-sm font-semibold text-fg-secondary">Henüz rutin yok</div>
+            <div className="text-sm font-semibold text-fg-secondary">{t('Henüz rutin yok')}</div>
             <p className="text-xs text-muted">
-              Yeni Rutin butonuna basarak ilk programını oluşturabilirsin.
+              {t('Yeni Rutin butonuna basarak ilk programını oluşturabilirsin.')}
             </p>
           </div>
         ) : (
@@ -409,7 +410,7 @@ export default function HomePage() {
                         {r.title}
                       </h3>
                       <div className="mt-0.5 text-xs text-muted">
-                        {r.exercises.length} hareket • {totalSets} set
+                        {t('{n} hareket • {sets} set', { n: r.exercises.length, sets: totalSets })}
                       </div>
                     </button>
                     <div className="flex shrink-0 items-center gap-1">
@@ -420,7 +421,7 @@ export default function HomePage() {
                             disabled={rIdx === 0}
                             onClick={() => moveRoutine(rIdx, -1)}
                             className="rounded-xl bg-subtle p-2 text-fg disabled:opacity-30"
-                            title="Yukarı Taşı"
+                            title={t('Yukarı Taşı')}
                           >
                             <ArrowUp className="h-4 w-4" />
                           </button>
@@ -429,7 +430,7 @@ export default function HomePage() {
                             disabled={rIdx === routines.length - 1}
                             onClick={() => moveRoutine(rIdx, 1)}
                             className="rounded-xl bg-subtle p-2 text-fg disabled:opacity-30"
-                            title="Aşağı Taşı"
+                            title={t('Aşağı Taşı')}
                           >
                             <ArrowDown className="h-4 w-4" />
                           </button>
@@ -440,14 +441,14 @@ export default function HomePage() {
                             type="button"
                             onClick={() => setSummaryRoutine(r)}
                             className="rounded-xl bg-subtle p-2 text-accent-text hover:opacity-90"
-                            title="Rutin Özeti & Isı Haritası"
+                            title={t('Rutin Özeti & Isı Haritası')}
                           >
                             <Activity className="h-4 w-4" />
                           </button>
                           <Link
                             href={`/routines/edit?id=${encodeURIComponent(r.id)}`}
                             className="rounded-xl bg-subtle p-2 text-fg-secondary hover:text-fg"
-                            title="Düzenle"
+                            title={t('Düzenle')}
                           >
                             <Edit3 className="h-4 w-4" />
                           </Link>
@@ -455,7 +456,7 @@ export default function HomePage() {
                             type="button"
                             onClick={() => handleDeleteRoutine(r)}
                             className="rounded-xl bg-subtle p-2 text-muted hover:text-red-500"
-                            title="Sil"
+                            title={t('Sil')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -480,7 +481,7 @@ export default function HomePage() {
                       ))}
                       {r.exercises.length > 4 && (
                         <div className="text-[11px] opacity-75">
-                          +{r.exercises.length - 4} hareket daha...
+                          {t('+{n} hareket daha...', { n: r.exercises.length - 4 })}
                         </div>
                       )}
                     </div>
@@ -493,7 +494,7 @@ export default function HomePage() {
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-bold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    {startingId === r.id ? 'Hazırlanıyor...' : 'Antrenmanı Başlat'}
+                    {startingId === r.id ? t('Hazırlanıyor...') : t('Antrenmanı Başlat')}
                   </button>
                 </div>
               );
@@ -530,7 +531,7 @@ export default function HomePage() {
             {summaryRoutine.exercises.length > 0 && (
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-muted px-1">
-                  Hareketler & Plaka Dizilimi
+                  {t('Hareketler & Plaka Dizilimi')}
                 </div>
                 <div className="space-y-2">
                   {summaryRoutine.exercises.map((ex, i) => {
@@ -580,7 +581,7 @@ export default function HomePage() {
                 className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-card py-3 text-xs font-bold text-fg"
               >
                 <Edit3 className="h-4 w-4" />
-                Düzenle
+                {t('Düzenle')}
               </Link>
               <button
                 type="button"
@@ -592,7 +593,7 @@ export default function HomePage() {
                 className="flex items-center justify-center gap-1.5 rounded-xl bg-accent py-3 text-xs font-bold text-white"
               >
                 <Play className="h-4 w-4 fill-current" />
-                Antrenmanı Başlat
+                {t('Antrenmanı Başlat')}
               </button>
             </div>
           </div>

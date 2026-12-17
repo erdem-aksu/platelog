@@ -8,8 +8,8 @@ import {
   calculateFoodMacros,
   computeWeightTrend,
   diffDateKeysDays,
-  formatTurkishMonthYear,
-  formatTurkishShortDate,
+  formatMonthYear,
+  formatShortDate,
   getLocalDateKey,
   normalizeNutritionGoals,
   normalizeServings,
@@ -40,6 +40,7 @@ import type {
   WeeklyCorrelationBucket,
   WeightSummary,
 } from './types';
+import { t, localeTag, foldSearch } from './i18n';
 
 function resolveProfile(db: SqliteDatabase, requestedId?: string | null): string {
   const trimmed = requestedId?.trim();
@@ -285,7 +286,7 @@ export function upsertBodyMeasurement(input: {
       : getLocalDateKey();
   const weightKg = roundTo(Number(input.weight_kg), 2);
   if (!Number.isFinite(weightKg) || weightKg < 20 || weightKg > 350) {
-    throw new Error('Geçerli bir kilo değeri girin (20-350 kg).');
+    throw new Error(t('Geçerli bir kilo değeri girin (20-350 kg).'));
   }
   const bf =
     input.body_fat_pct !== null && input.body_fat_pct !== undefined && Number.isFinite(Number(input.body_fat_pct))
@@ -365,7 +366,7 @@ export function addHydration(input: {
       : getLocalDateKey();
   const amountMl = Math.round(Number(input.amount_ml));
   if (!Number.isFinite(amountMl) || amountMl <= 0 || amountMl > 5000) {
-    throw new Error('Geçerli bir su miktarı girin (1-5000 ml).');
+    throw new Error(t('Geçerli bir su miktarı girin (1-5000 ml).'));
   }
   const now = new Date().toISOString();
   const res = db
@@ -445,11 +446,11 @@ export function addCalorieBurn(input: {
       : getLocalDateKey();
   const title = (input.title || '').trim().slice(0, 120);
   if (!title) {
-    throw new Error('Aktivite adı zorunludur.');
+    throw new Error(t('Aktivite adı zorunludur.'));
   }
   const calories = Math.round(Number(input.calories));
   if (!Number.isFinite(calories) || calories < 1 || calories > 10000) {
-    throw new Error('Geçerli bir kalori değeri girin (1-10000 kcal).');
+    throw new Error(t('Geçerli bir kalori değeri girin (1-10000 kcal).'));
   }
   const durationRaw =
     input.duration_minutes !== null &&
@@ -516,22 +517,22 @@ export function searchFoods(filters?: {
   const sql = `SELECT * FROM foods ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY CASE source WHEN 'recipe' THEN 0 WHEN 'custom' THEN 1 WHEN 'openfoodfacts' THEN 2 ELSE 3 END, name ASC`;
   const rows = db.prepare(sql).all(...params).map(mapFoodRow);
 
-  const needle = filters?.q?.trim().toLocaleLowerCase('tr-TR') || '';
+  const needle = foldSearch(filters?.q?.trim() || '');
   let filtered = rows;
   if (needle) {
     const tokens = needle.split(/\s+/).filter(Boolean);
     filtered = rows
       .filter((item) => {
-        const hay = `${item.name} ${item.brand ?? ''} ${item.barcode ?? ''}`.toLocaleLowerCase('tr-TR');
+        const hay = foldSearch(`${item.name} ${item.brand ?? ''} ${item.barcode ?? ''}`);
         return tokens.every((t) => hay.includes(t));
       })
       .sort((a, b) => {
-        const aName = a.name.toLocaleLowerCase('tr-TR');
-        const bName = b.name.toLocaleLowerCase('tr-TR');
+        const aName = foldSearch(a.name);
+        const bName = foldSearch(b.name);
         const aStarts = aName.startsWith(needle) ? 0 : 1;
         const bStarts = bName.startsWith(needle) ? 0 : 1;
         if (aStarts !== bStarts) return aStarts - bStarts;
-        return aName.localeCompare(bName, 'tr-TR');
+        return aName.localeCompare(bName, localeTag());
       });
   }
 
@@ -661,7 +662,7 @@ export function createCustomFood(input: {
   const db = getDb();
   ensureSeedFoods(db);
   const name = input.name.trim();
-  if (!name) throw new Error('Besin adı zorunludur.');
+  if (!name) throw new Error(t('Besin adı zorunludur.'));
   const now = new Date().toISOString();
   const id = `custom_${crypto.randomUUID()}`;
   const servings = normalizeServings(input.servings);
@@ -847,14 +848,14 @@ export function createOrUpdateRecipe(input: {
   ensureSeedFoods(db);
 
   const name = input.name.trim();
-  if (!name) throw new Error('Tarif adı zorunludur.');
+  if (!name) throw new Error(t('Tarif adı zorunludur.'));
   if (!Array.isArray(input.items) || input.items.length === 0) {
-    throw new Error('Tarife en az bir malzeme ekleyin.');
+    throw new Error(t('Tarife en az bir malzeme ekleyin.'));
   }
 
   const normalizedItems = input.items.map((it) => ({
     ingredient_food_id: it.ingredient_food_id || null,
-    ingredient_name: it.ingredient_name.trim() || 'Malzeme',
+    ingredient_name: it.ingredient_name.trim() || t('Malzeme'),
     serving_label: it.serving_label?.trim() || `${roundTo(Number(it.grams) || 0, 1)} g`,
     serving_qty: Number(it.serving_qty) > 0 ? Number(it.serving_qty) : 1,
     grams: Math.max(1, roundTo(Number(it.grams) || 0, 1)),
@@ -871,10 +872,10 @@ export function createOrUpdateRecipe(input: {
 
   const servings: FoodServing[] = [];
   if (portions > 1) {
-    servings.push({ label: `1 porsiyon (1/${portions} tarif)`, grams: perPortionGrams });
-    servings.push({ label: `Tüm tarif (${portions} porsiyon)`, grams: agg.total_grams });
+    servings.push({ label: t('1 porsiyon (1/{n} tarif)', { n: portions }), grams: perPortionGrams });
+    servings.push({ label: t('Tüm tarif ({n} porsiyon)', { n: portions }), grams: agg.total_grams });
   } else {
-    servings.push({ label: '1 porsiyon (Tüm tarif)', grams: agg.total_grams });
+    servings.push({ label: t('1 porsiyon (Tüm tarif)'), grams: agg.total_grams });
   }
 
   const now = new Date().toISOString();
@@ -1113,7 +1114,7 @@ export function addNutritionLog(input: {
   if (foodId) {
     const foodRow = db.prepare('SELECT * FROM foods WHERE id = ?').get(foodId);
     if (!foodRow) {
-      throw new Error('Seçilen besin bulunamadı.');
+      throw new Error(t('Seçilen besin bulunamadı.'));
     }
     const food = mapFoodRow(foodRow);
     foodName = foodName || food.name;
@@ -1123,7 +1124,7 @@ export function addNutritionLog(input: {
       grams = roundTo(Number(input.grams), 1);
     } else if (input.serving_label) {
       const matched = food.servings.find(
-        (s) => s.label.toLocaleLowerCase('tr-TR') === input.serving_label!.trim().toLocaleLowerCase('tr-TR')
+        (s) => foldSearch(s.label) === foldSearch(input.serving_label!.trim())
       );
       if (matched) {
         grams = roundTo(matched.grams * servingQty, 1);
@@ -1141,7 +1142,7 @@ export function addNutritionLog(input: {
   } else {
     foodId = null;
     if (!foodName) {
-      foodName = 'Hızlı Kalori Girişi';
+      foodName = t('Hızlı Kalori Girişi');
     }
     if (!input.serving_label) {
       servingLabel = '1 porsiyon';
@@ -1293,7 +1294,7 @@ export function copyNutritionDayOrMeal(input: {
   const fromDate = input.from_date.trim();
   const toDate = input.to_date.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
-    throw new Error('Geçersiz tarih formatı.');
+    throw new Error(t('Geçersiz tarih formatı.'));
   }
 
   const rows = input.meal_type
@@ -1577,7 +1578,7 @@ export function getNutritionWeeklyCorrelation(
   for (let w = 0; w < weekCount; w++) {
     const weekStart = shiftDateKey(startMonday, w * 7);
     const weekEnd = shiftDateKey(weekStart, 6);
-    const label = `${formatTurkishShortDate(weekStart)} - ${formatTurkishShortDate(weekEnd)}`;
+    const label = `${formatShortDate(weekStart)} - ${formatShortDate(weekEnd)}`;
 
     const calibrationEndDate = shiftDateKey(weekStart, -1);
     const calibrationBmr = getBmrForDate(db, pid, calibrationEndDate, goals).bmr;
@@ -1894,7 +1895,7 @@ export function getNutritionMonthlyCorrelation(
 
     return {
       month_key: monthKey,
-      label: formatTurkishMonthYear(monthKey),
+      label: formatMonthYear(monthKey),
       days_logged: daysLogged,
       avg_calories: avgCalories,
       avg_protein_g: avgProtein,
@@ -2092,7 +2093,7 @@ export function importNutritionBackupDataInTx(
         insRecipe.run(
           rid,
           ingId,
-          typeof it.ingredient_name === 'string' ? it.ingredient_name : 'Malzeme',
+          typeof it.ingredient_name === 'string' ? it.ingredient_name : t('Malzeme'),
           typeof it.serving_label === 'string' ? it.serving_label : '100 g',
           Number(it.serving_qty) || 1,
           Number(it.grams) || 100,
@@ -2174,7 +2175,7 @@ export function importNutritionBackupDataInTx(
           dateKey,
           typeof l.meal_type === 'string' ? l.meal_type : 'breakfast',
           fid,
-          typeof l.food_name === 'string' ? l.food_name : 'Besin',
+          typeof l.food_name === 'string' ? l.food_name : t('Besin'),
           typeof l.brand === 'string' ? l.brand : null,
           typeof l.serving_label === 'string' ? l.serving_label : '100 g',
           Number(l.serving_qty) || 1,

@@ -46,6 +46,7 @@ import {
 } from '@/lib/labels';
 import type { ActiveWorkoutDraft, ExercisePR, ExerciseTemplate, SetType, WorkoutSet } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
+import { t } from '@/lib/i18n';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -100,7 +101,7 @@ export default function ActiveWorkoutPage() {
         id: safeUuid(),
         profile_id: activeProfileId,
         routine_id: null,
-        title: 'Serbest Antrenman',
+        title: t('Serbest Antrenman'),
         description: '',
         start_time: new Date().toISOString(),
         exercises: [],
@@ -289,7 +290,7 @@ export default function ActiveWorkoutPage() {
       if (next <= Date.now()) return Date.now();
       return next;
     });
-    if (deltaSec > 0) setRestTotalSec((t) => t + deltaSec);
+    if (deltaSec > 0) setRestTotalSec((total) => total + deltaSec);
   }
 
   async function handleAddOrReplaceExercises(picked: ExerciseTemplate[]) {
@@ -656,9 +657,9 @@ export default function ActiveWorkoutPage() {
 
   async function cancelWorkout() {
     const ok = await confirm({
-      title: 'Antrenmanı İptal Et',
-      message: 'Antrenmanı iptal edip çıkmak istediğine emin misin? Kaydedilmemiş veriler silinecek.',
-      confirmLabel: 'İptal Et ve Çık',
+      title: t('Antrenmanı İptal Et'),
+      message: t('Antrenmanı iptal edip çıkmak istediğine emin misin? Kaydedilmemiş veriler silinecek.'),
+      confirmLabel: t('İptal Et ve Çık'),
       tone: 'danger',
     });
     if (!ok) return;
@@ -670,9 +671,9 @@ export default function ActiveWorkoutPage() {
     if (!draft) return;
     if (draft.exercises.length > 0 && stats.completedSets === 0) {
       const ok = await confirm({
-        title: 'Tamamlanan Set Yok',
-        message: 'Henüz hiçbir seti tamamlandı olarak işaretlemedin. Yine de tüm setleri kaydedip bitirmek istiyor musun?',
-        confirmLabel: 'Yine de Kaydet',
+        title: t('Tamamlanan Set Yok'),
+        message: t('Henüz hiçbir seti tamamlandı olarak işaretlemedin. Yine de tüm setleri kaydedip bitirmek istiyor musun?'),
+        confirmLabel: t('Yine de Kaydet'),
         tone: 'primary',
       });
       if (!ok) return;
@@ -696,7 +697,7 @@ export default function ActiveWorkoutPage() {
       const payload = {
         profile_id: draft.profile_id,
         routine_id: draft.routine_id,
-        title: draft.title.trim() || 'Antrenman',
+        title: draft.title.trim() || t('Antrenman'),
         description: draft.description.trim() || null,
         calories_burned:
           parsedCalories !== null && Number.isFinite(parsedCalories) ? parsedCalories : null,
@@ -753,14 +754,14 @@ export default function ActiveWorkoutPage() {
       });
       if (!res.ok) {
         const err = await res.json();
-        toast(err.error || 'Antrenman kaydedilemedi.', 'error');
+        toast(err.error || t('Antrenman kaydedilemedi.'), 'error');
         return;
       }
 
       const data = await res.json();
       saveDraft(null);
       setFinishModalOpen(false);
-      toast('Antrenman kaydedildi!', 'success');
+      toast(t('Antrenman kaydedildi!'), 'success');
       router.push(`/history/detail?id=${encodeURIComponent(data.workout.id)}`);
     } finally {
       setSaving(false);
@@ -768,7 +769,7 @@ export default function ActiveWorkoutPage() {
   }
 
   if (!draft) {
-    return <div className="p-8 text-center text-sm text-muted">Antrenman hazırlanıyor...</div>;
+    return <div className="p-8 text-center text-sm text-muted">{t('Antrenman hazırlanıyor...')}</div>;
   }
 
   return (
@@ -780,7 +781,7 @@ export default function ActiveWorkoutPage() {
             onClick={cancelWorkout}
             className="rounded-xl bg-subtle px-3 py-2 text-xs font-semibold text-red-500"
           >
-            İptal
+            {t('İptal')}
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -792,10 +793,10 @@ export default function ActiveWorkoutPage() {
                 setPlateCalcOpen(true);
               }}
               className="inline-flex items-center gap-1 rounded-xl bg-subtle px-2.5 py-2 text-xs font-semibold text-fg-secondary hover:text-fg"
-              title="Plaka & İstasyon Yardımcısı"
+              title={t('Plaka & İstasyon Yardımcısı')}
             >
               <Disc className="h-4 w-4 text-accent-text" />
-              Plaka
+              {t('button::Plaka')}
             </button>
             <button
               type="button"
@@ -806,7 +807,7 @@ export default function ActiveWorkoutPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-text"
             >
               <Timer className="h-4 w-4" />
-              Sayaç
+              {t('Sayaç')}
             </button>
           </div>
 
@@ -820,23 +821,23 @@ export default function ActiveWorkoutPage() {
             }}
             className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-white active:scale-95"
           >
-            Bitir
+            {t('Bitir')}
           </button>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-2.5 text-center">
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted">Süre</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted">{t('Süre')}</div>
             <div className="font-mono text-sm font-bold text-accent-text">
               {formatDurationSeconds(elapsedSec)}
             </div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted">Hacim</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted">{t('Hacim')}</div>
             <div className="text-sm font-bold text-fg">{formatKg(stats.volume)} kg</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted">Setler</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted">{t('Setler')}</div>
             <div className="text-sm font-bold text-emerald-500">
               {stats.completedSets}/{stats.totalSets}
             </div>
@@ -858,9 +859,9 @@ export default function ActiveWorkoutPage() {
         {draft.exercises.length === 0 ? (
           <div className="rounded-2xl border border-line bg-card p-8 text-center space-y-2">
             <Dumbbell className="mx-auto h-8 w-8 text-muted" />
-            <div className="text-sm font-semibold text-fg-secondary">Henüz hareket eklenmedi</div>
+            <div className="text-sm font-semibold text-fg-secondary">{t('Henüz hareket eklenmedi')}</div>
             <p className="text-xs text-muted">
-              Aşağıdaki &quot;Hareket Ekle&quot; butonundan egzersiz seçebilirsin.
+              {t('Aşağıdaki "Hareket Ekle" butonundan egzersiz seçebilirsin.')}
             </p>
           </div>
         ) : (
@@ -890,7 +891,7 @@ export default function ActiveWorkoutPage() {
                       className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${ss.badgeBg} ${ss.badgeText}`}
                     >
                       <Link2 className="h-3 w-3" />
-                      Süperset {ss.letter}
+                      {t('Süperset {letter}', { letter: ss.letter })}
                     </span>
                   </div>
                 )}
@@ -933,7 +934,7 @@ export default function ActiveWorkoutPage() {
                           setPlateCalcOpen(true);
                         }}
                         className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-accent-text"
-                        title="Bu hareket için plaka hesapla"
+                        title={t('Bu hareket için plaka hesapla')}
                       >
                         <Disc className="h-4 w-4" />
                       </button>
@@ -955,14 +956,14 @@ export default function ActiveWorkoutPage() {
                       onClick={() => moveExercise(exIdx, -1)}
                       className="inline-flex items-center gap-1 rounded-lg bg-card px-2.5 py-1.5 text-fg"
                     >
-                      <ArrowUp className="h-3.5 w-3.5" /> Yukarı
+                      <ArrowUp className="h-3.5 w-3.5" /> {t('Yukarı')}
                     </button>
                     <button
                       type="button"
                       onClick={() => moveExercise(exIdx, 1)}
                       className="inline-flex items-center gap-1 rounded-lg bg-card px-2.5 py-1.5 text-fg"
                     >
-                      <ArrowDown className="h-3.5 w-3.5" /> Aşağı
+                      <ArrowDown className="h-3.5 w-3.5" /> {t('Aşağı')}
                     </button>
                     <button
                       type="button"
@@ -973,7 +974,7 @@ export default function ActiveWorkoutPage() {
                       }}
                       className="inline-flex items-center gap-1 rounded-lg bg-card px-2.5 py-1.5 text-accent-text"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" /> Değiştir
+                      <RefreshCw className="h-3.5 w-3.5" /> {t('Değiştir')}
                     </button>
                     {draft.exercises.length >= 2 && (
                       <button
@@ -981,7 +982,7 @@ export default function ActiveWorkoutPage() {
                         onClick={() => toggleSuperset(exIdx)}
                         className="inline-flex items-center gap-1 rounded-lg bg-card px-2.5 py-1.5 text-purple-500"
                       >
-                        <Link2 className="h-3.5 w-3.5" /> {ss ? 'Süperseti Ayır' : 'Süperset Yap'}
+                        <Link2 className="h-3.5 w-3.5" /> {ss ? t('Süperseti Ayır') : t('Süperset Yap')}
                       </button>
                     )}
                     <button
@@ -989,7 +990,7 @@ export default function ActiveWorkoutPage() {
                       onClick={() => removeExercise(exIdx)}
                       className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-2.5 py-1.5 text-red-500"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Sil
+                      <Trash2 className="h-3.5 w-3.5" /> {t('Sil')}
                     </button>
                   </div>
                 )}
@@ -1008,14 +1009,14 @@ export default function ActiveWorkoutPage() {
                         : prev
                     )
                   }
-                  placeholder="Hareket notu..."
+                  placeholder={t('Hareket notu...')}
                   className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
                 />
 
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 text-accent-text">
                     <Timer className="h-3.5 w-3.5" />
-                    Dinlenme:
+                    {t('Dinlenme:')}
                   </span>
                   <select
                     value={ex.rest_seconds}
@@ -1037,7 +1038,7 @@ export default function ActiveWorkoutPage() {
                   >
                     {REST_OPTIONS.map((sec) => (
                       <option key={sec} value={sec}>
-                        {sec === 0 ? 'Kapalı' : `${sec} sn`}
+                        {sec === 0 ? t('Kapalı') : t('{n} sn', { n: sec })}
                       </option>
                     ))}
                   </select>
@@ -1061,19 +1062,19 @@ export default function ActiveWorkoutPage() {
 
                 <div className={`grid ${rowGridClass} items-center gap-1.5 px-1 text-[10px] font-bold uppercase text-muted`}>
                   <div className="text-center">Set</div>
-                  <div className="text-center">Önceki</div>
+                  <div className="text-center">{t('Önceki')}</div>
                   {mode === 'weight_reps' && (
                     <>
                       <div className="text-center">KG</div>
-                      <div className="text-center">Tekrar</div>
+                      <div className="text-center">{t('Tekrar')}</div>
                     </>
                   )}
-                  {mode === 'reps_only' && <div className="text-center">Tekrar</div>}
-                  {mode === 'duration' && <div className="text-center">Süre (sn)</div>}
+                  {mode === 'reps_only' && <div className="text-center">{t('Tekrar')}</div>}
+                  {mode === 'duration' && <div className="text-center">{t('Süre (sn)')}</div>}
                   {mode === 'distance_duration' && (
                     <>
                       <div className="text-center">m</div>
-                      <div className="text-center">sn</div>
+                      <div className="text-center">{t('sn')}</div>
                     </>
                   )}
                   <div className="flex items-center justify-end gap-1">
@@ -1090,7 +1091,7 @@ export default function ActiveWorkoutPage() {
                     const prevSet = alignedPrevSets[setIdx];
                     const prevLabel = prevSet
                       ? mode === 'duration'
-                        ? `${prevSet.duration_seconds ?? '-'}sn`
+                        ? t('{n}sn', { n: prevSet.duration_seconds ?? '-' })
                         : mode === 'reps_only'
                           ? `${prevSet.reps ?? '-'}`
                           : `${prevSet.weight_kg ?? '-'}×${prevSet.reps ?? '-'}`
@@ -1141,7 +1142,7 @@ export default function ActiveWorkoutPage() {
                           type="button"
                           onClick={() => copyPreviousToSet(exIdx, setIdx)}
                           className="truncate text-center text-xs font-medium text-muted hover:text-accent-text"
-                          title="Önceki değeri kopyala"
+                          title={t('Önceki değeri kopyala')}
                         >
                           {prevLabel}
                         </button>
@@ -1193,7 +1194,7 @@ export default function ActiveWorkoutPage() {
                             onChange={(e) =>
                               updateSet(exIdx, setIdx, { duration_seconds: e.target.value })
                             }
-                            placeholder="sn"
+                            placeholder={t('sn')}
                             className="w-full min-w-0 rounded-lg border border-line bg-input py-2 text-center text-sm font-semibold text-fg outline-none focus:border-accent"
                           />
                         )}
@@ -1219,7 +1220,7 @@ export default function ActiveWorkoutPage() {
                               onChange={(e) =>
                                 updateSet(exIdx, setIdx, { duration_seconds: e.target.value })
                               }
-                              placeholder="sn"
+                              placeholder={t('sn')}
                               className="w-full min-w-0 rounded-lg border border-line bg-input py-2 text-center text-sm font-semibold text-fg outline-none focus:border-accent"
                             />
                           </>
@@ -1230,7 +1231,7 @@ export default function ActiveWorkoutPage() {
                             <button
                               type="button"
                               onClick={() => toggleSetComplete(exIdx, setIdx)}
-                              title={isPr ? 'Tamamlandı · Yeni Kişisel Rekor (PR)!' : undefined}
+                              title={isPr ? t('Tamamlandı · Yeni Kişisel Rekor (PR)!') : undefined}
                               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors active:scale-95 ${
                                 s.completed
                                   ? 'bg-emerald-500 text-white'
@@ -1242,7 +1243,7 @@ export default function ActiveWorkoutPage() {
                             {isPr && (
                               <span
                                 className="pointer-events-none absolute -top-1.5 -left-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs ring-2 ring-card"
-                                title="Yeni Kişisel Rekor (PR)!"
+                                title={t('Yeni Kişisel Rekor (PR)!')}
                               >
                                 <Trophy className="h-2.5 w-2.5" />
                               </span>
@@ -1253,7 +1254,7 @@ export default function ActiveWorkoutPage() {
                               type="button"
                               onClick={() => removeSet(exIdx, setIdx)}
                               className="flex h-7 w-5 shrink-0 items-center justify-center text-muted hover:text-red-500"
-                              title="Seti Sil"
+                              title={t('Seti Sil')}
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -1269,7 +1270,7 @@ export default function ActiveWorkoutPage() {
 
                 {ex.sets.some((st) => st.type === 'failure') && (
                   <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-500">
-                    Güvenlik notu: Aşırı tükeniş (F / RPE 10) yerine 1-2 tekrar rezerv bırakman önerilir.
+                    {t('Güvenlik notu: Aşırı tükeniş (F / RPE 10) yerine 1-2 tekrar rezerv bırakman önerilir.')}
                   </div>
                 )}
 
@@ -1278,7 +1279,7 @@ export default function ActiveWorkoutPage() {
                   onClick={() => addSet(exIdx)}
                   className="w-full rounded-xl bg-subtle py-2 text-xs font-semibold text-fg hover:opacity-90"
                 >
-                  + Set Ekle
+                  {t('+ Set Ekle')}
                 </button>
               </div>
             );
@@ -1294,7 +1295,7 @@ export default function ActiveWorkoutPage() {
           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-strong bg-card py-4 text-sm font-bold text-accent-text hover:border-accent"
         >
           <Plus className="h-5 w-5" />
-          Hareket Ekle
+          {t('Hareket Ekle')}
         </button>
       </div>
 
@@ -1339,7 +1340,7 @@ export default function ActiveWorkoutPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-fg">Antrenmanı Bitir</h2>
+              <h2 className="text-lg font-extrabold text-fg">{t('Antrenmanı Bitir')}</h2>
               <button
                 type="button"
                 onClick={() => setFinishModalOpen(false)}
@@ -1351,23 +1352,23 @@ export default function ActiveWorkoutPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl bg-subtle p-3 text-center">
               <div>
-                <div className="text-[10px] uppercase text-muted">Süre</div>
+                <div className="text-[10px] uppercase text-muted">{t('Süre')}</div>
                 <div className="text-sm font-bold text-accent-text">
                   {formatDurationSeconds(elapsedSec)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] uppercase text-muted">Hacim</div>
+                <div className="text-[10px] uppercase text-muted">{t('Hacim')}</div>
                 <div className="text-sm font-bold text-fg">{formatKg(stats.volume)} kg</div>
               </div>
               <div>
-                <div className="text-[10px] uppercase text-muted">Tamamlanan</div>
+                <div className="text-[10px] uppercase text-muted">{t('Tamamlanan')}</div>
                 <div className="text-sm font-bold text-emerald-500">
-                  {stats.completedSets} set
+                  {t('{n} set', { n: stats.completedSets })}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] uppercase text-muted">Yakılan</div>
+                <div className="text-[10px] uppercase text-muted">{t('Yakılan')}</div>
                 <div className="text-sm font-bold text-orange-500">
                   ~{caloriesBurnedInput.trim() ? Number(caloriesBurnedInput) || 0 : 0} kcal
                 </div>
@@ -1377,13 +1378,13 @@ export default function ActiveWorkoutPage() {
             {stats.prCount > 0 && (
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 py-2.5 text-xs font-extrabold text-amber-500">
                 <Trophy className="h-4 w-4" />
-                Bugün {stats.prCount} Yeni Kişisel Rekor (PR)!
+                {t('Bugün {n} Yeni Kişisel Rekor (PR)!', { n: stats.prCount })}
               </div>
             )}
 
             <div className="space-y-2.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted">Başlık</label>
+                <label className="mb-1 block text-xs font-medium text-muted">{t('Başlık')}</label>
                 <input
                   type="text"
                   autoComplete="off"
@@ -1396,7 +1397,7 @@ export default function ActiveWorkoutPage() {
                 <div className="mb-1 flex items-center justify-between">
                   <label className="inline-flex items-center gap-1 text-xs font-medium text-muted">
                     <Flame className="h-3.5 w-3.5 text-orange-500" />
-                    Tahmini Yakılan Kalori (kcal)
+                    {t('Tahmini Yakılan Kalori (kcal)')}
                   </label>
                   {caloriesManuallyEdited && (
                     <button
@@ -1407,7 +1408,7 @@ export default function ActiveWorkoutPage() {
                       }}
                       className="text-[11px] font-medium text-accent-text hover:underline"
                     >
-                      Tahmine sıfırla
+                      {t('Tahmine sıfırla')}
                     </button>
                   )}
                 </div>
@@ -1426,18 +1427,21 @@ export default function ActiveWorkoutPage() {
                   className="w-full rounded-xl border border-line bg-input px-3 py-2 text-sm font-semibold text-fg outline-none"
                 />
                 <div className="mt-1 text-[11px] text-muted">
-                  Otomatik tahmin: {estimatedCalories} kcal ({latestWeightKg ? `${latestWeightKg} kg` : 'varsayılan 75 kg'})
+                  {t('Otomatik tahmin: {kcal} kcal ({weight})', {
+                    kcal: estimatedCalories,
+                    weight: latestWeightKg ? `${latestWeightKg} kg` : t('varsayılan 75 kg'),
+                  })}
                 </div>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted">
-                  Antrenman Notu (opsiyonel)
+                  {t('Antrenman Notu (opsiyonel)')}
                 </label>
                 <textarea
                   rows={2}
                   value={draft.description}
                   onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  placeholder="Bugün nasıl geçti?"
+                  placeholder={t('Bugün nasıl geçti?')}
                   className="w-full rounded-xl border border-line bg-input px-3 py-2 text-sm text-fg outline-none"
                 />
               </div>
@@ -1453,10 +1457,10 @@ export default function ActiveWorkoutPage() {
                 />
                 <div className="text-xs">
                   <div className="font-semibold text-fg">
-                    Rutin değerlerini bu antrenmana göre güncelle
+                    {t('Rutin değerlerini bu antrenmana göre güncelle')}
                   </div>
                   <div className="text-muted">
-                    Kilo, not, dinlenme ve düzenlemeler şablona işlenir; tiklenmeyen set veya hareketler silinmez.
+                    {t('Kilo, not, dinlenme ve düzenlemeler şablona işlenir; tiklenmeyen set veya hareketler silinmez.')}
                   </div>
                 </div>
               </label>
@@ -1468,7 +1472,7 @@ export default function ActiveWorkoutPage() {
               onClick={finishWorkout}
               className="w-full rounded-2xl bg-emerald-500 py-3.5 text-sm font-extrabold text-white active:scale-[0.99] disabled:opacity-50"
             >
-              {saving ? 'Kaydediliyor...' : 'Antrenmanı Kaydet'}
+              {saving ? t('Kaydediliyor...') : t('Antrenmanı Kaydet')}
             </button>
           </div>
         </ViewportPortal>

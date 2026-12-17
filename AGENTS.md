@@ -1,49 +1,54 @@
-# AGENTS.md — PlateLog Geliştirici & Ajan Kılavuzu
+# AGENTS.md — PlateLog Developer & Agent Guide
 
-Bu belge, **PlateLog** kod tabanında çalışan geliştiriciler ve yapay zeka ajanları için mimariyi, ikili veri katmanını (Self-Hosted SQLite & Tarayıcı IndexedDB), komutları ve MCP sunucusunu özetler.
-
----
-
-## 1. Proje Genel Bakışı
-
-- **Stack:** Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript 5, Node.js 24 yerleşik `node:sqlite`, `@modelcontextprotocol/sdk`.
-- **İki Çalışma Modu:**
-  1. **Self-Hosted (Varsayılan):** Tüm `/api/*` uç noktaları yerel SQLite veritabanı (`data/gym.db`) ile konuşur. Otomatik günlük `VACUUM INTO` yedekleme ve yerleşik `/api/mcp` sunucusu aktiftir.
-  2. **Tarayıcı Modu (`NEXT_PUBLIC_STORAGE_MODE=browser`):** GitHub Pages gibi statik ortamlarda çalışır. `src/lib/api-client.ts` (`apiFetch`) tüm `/api/*` isteklerini `src/lib/browser-db.ts` üzerinden tarayıcı içi IndexedDB (`platelog_local_db`) katmanına yönlendirir.
-- **Taşınabilirlik:** `GET/POST /api/backup` her iki modda aynı JSON şemasını üretir ve geri yükler.
+This document summarizes the architecture, the dual data layer (self-hosted SQLite & browser IndexedDB), the commands and the MCP server for developers and AI agents working on the **PlateLog** codebase.
 
 ---
 
-## 2. Dizin & Veri Mimarisi
+## 1. Project Overview
 
-- `src/lib/db.ts` — SQLite bağlantısı, runtime şeması ve migrasyonlar, otomatik başlangıç seed'i (`ensureSeedExercises`, `seedFoods`) ve günlük yedekleme.
-- `src/lib/api-client.ts` — `apiFetch`, `IS_BROWSER_STORAGE`, `BASE_PATH`, `withBasePath`. Tüm istemci `/api/*` çağrıları bu sarmalayıcı üzerinden yapılmalıdır.
-- `src/lib/browser-db.ts` — Tarayıcı modu için eksiksiz IndexedDB API yönlendiricisi (Node testleri için bellek içi fallback destekli).
-- `src/lib/demo-seed.ts` — Tarayıcı modu ilk açılışında yüklenen örnek profil, 3 rutin, 6 antrenman, kilo trendi ve beslenme kayıtları.
-- `src/lib/plates.ts` — Sınırlı dinamik programlama (bounded DP) tabanlı plaka hesaplama motoru, bar/plaka envanteri ve sabit istasyon algoritması. Envanterler paylaşımlı salon (`gyms`) kayıtlarında tutulur; her profil `active_gym_id` ile aktif salona bağlanır.
-- `src/lib/seed-exercises.ts` — 451 standart egzersiz (Türkçe talimatlı, medya bağımsız).
-- `src/lib/seed-foods.ts` — 196 yerleşik Türkçe besin.
-- `src/lib/nutrition-queries.ts` & `src/lib/browser-db.ts` — Kalori harcama tahmini hem SQLite hem IndexedDB modunda aynı hesaplamayı kullanır; ortak hareket ve kalibrasyon yardımcıları `src/lib/nutrition.ts` içindedir.
-- `src/lib/mcp-server.ts` & `src/app/api/mcp/route.ts` — Self-hosted modda çalışan Streamable HTTP MCP sunucusu (41 araç, opsiyonel `PLATELOG_MCP_TOKEN` Bearer doğrulaması; browser modda aktif değildir).
-- `src/lib/oauth.ts` & `src/app/.well-known/`, `/authorize`, `/register`, `/token`, `/revoke` — Yalnızca `PLATELOG_OAUTH_ISSUER` tanımlı self-hosted kurulumlarda MCP OAuth 2.1; static browser export kapsamı dışındadır.
-- `src/lib/routine-version-diff.ts` & `src/components/RoutineVersionHistoryModal.tsx` — Kayıtlı rutin sürümlerini mevcut rutinle karşılaştırır.
-- `src/components/SvgMuscleHeatmap.tsx` & `src/components/RoutineHeatmapCard.tsx` — Harici görsel bağımlılığı olmayan vektörel ön/arka kas ısı haritası.
+- **Stack:** Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript 5, Node.js 24 built-in `node:sqlite`, `@modelcontextprotocol/sdk`.
+- **Two run modes:**
+  1. **Self-Hosted (default):** All `/api/*` endpoints talk to a local SQLite database (`data/gym.db`). Automatic daily `VACUUM INTO` backups and the built-in `/api/mcp` server are active.
+  2. **Browser Mode (`NEXT_PUBLIC_STORAGE_MODE=browser`):** Runs in static environments such as GitHub Pages. `src/lib/api-client.ts` (`apiFetch`) routes all `/api/*` requests to the in-browser IndexedDB (`platelog_local_db`) layer through `src/lib/browser-db.ts`.
+- **Portability:** `GET/POST /api/backup` produces and restores the same JSON schema in both modes.
 
 ---
 
-## 3. Geliştirme & Derleme Komutları
+## 2. Directory & Data Architecture
 
-- `npm run dev` — Geliştirme sunucusunu LAN erişimli (`0.0.0.0:3000`) başlatır.
-- `npx tsc --noEmit` — `.next/` dizinine dokunmadan TypeScript tip kontrolü yapar.
-- `npm run build` — Self-hosted üretim derlemesi oluşturur.
-- `npm run start` — Self-hosted üretim sunucusunu başlatır.
-- `npm run build:pages` — Statik GitHub Pages çıktısı (`out/`) üretir (`scripts/build-pages.mjs` derleme sırasında API ve yalnızca self-hosted OAuth route dosyalarını aynı dizinde geçici olarak yeniden adlandırır ve `finally` bloğunda geri yükler).
+- `src/lib/db.ts` — SQLite connection, runtime schema and migrations, automatic initial seeding (`ensureSeedExercises`, `seedFoods`) and daily backups.
+- `src/lib/api-client.ts` — `apiFetch`, `IS_BROWSER_STORAGE`, `BASE_PATH`, `withBasePath`. All client `/api/*` calls must go through this wrapper.
+- `src/lib/browser-db.ts` — Complete IndexedDB API router for browser mode (with an in-memory fallback for Node tests).
+- `src/lib/demo-seed.ts` — Sample profile, 3 routines, 6 workouts, weight trend and nutrition logs loaded on the first launch in browser mode.
+- `src/lib/i18n/` — Turkish/English UI. `index.ts` holds `t()`, locale detection and `localeTag()`; `server.ts` holds `withLocale` for API routes; `en/` holds the English dictionaries.
+- `src/lib/plates.ts` — Plate calculation engine based on bounded dynamic programming (bounded DP), bar/plate inventory and the loaded station algorithm. Inventories are stored in shared gym (`gyms`) records; each profile is linked to its active gym through `active_gym_id`.
+- `src/lib/seed-exercises.ts` — 451 standard exercises (with Turkish instructions, media-independent).
+- `src/lib/seed-foods.ts` — 196 built-in Turkish foods.
+- `src/lib/nutrition-queries.ts` & `src/lib/browser-db.ts` — Calorie expenditure estimation uses the same calculation in both SQLite and IndexedDB mode; shared movement and calibration helpers live in `src/lib/nutrition.ts`.
+- `src/lib/mcp-server.ts` & `src/app/api/mcp/route.ts` — Streamable HTTP MCP server running in self-hosted mode (41 tools, optional `PLATELOG_MCP_TOKEN` Bearer authentication; not active in browser mode).
+- `src/lib/oauth.ts` & `src/app/.well-known/`, `/authorize`, `/register`, `/token`, `/revoke` — MCP OAuth 2.1, only on self-hosted installations with `PLATELOG_OAUTH_ISSUER` set; not part of the static browser export.
+- `src/lib/routine-version-diff.ts` & `src/components/RoutineVersionHistoryModal.tsx` — Compare saved routine versions with the current routine.
+- `src/components/SvgMuscleHeatmap.tsx` & `src/components/RoutineHeatmapCard.tsx` — Vector front/back muscle heatmap with no external image dependencies.
 
 ---
 
-## 4. Geliştirme Kuralları
+## 3. Development & Build Commands
 
-1. İstemci bileşenlerinde doğrudan `fetch('/api/...')` yerine her zaman `apiFetch('/api/...')` kullanın ki hem Self-Hosted hem Tarayıcı Modu birebir çalışsın.
-2. Yeni bir API uç noktası eklediğinizde karşılığını `src/lib/browser-db.ts` içine de ekleyin.
-3. Dinamik yol parametreleri yerine statik export ile uyumlu sorgu parametreleri (`/history/detail?id=...`, `/routines/edit?id=...`) kullanın.
-4. PWA varlık yolları için `withBasePath(...)` veya göreli `./` yollarını koruyun.
+- `npm run dev` — Starts the development server with LAN access (`0.0.0.0:3000`).
+- `npx tsc --noEmit` — Type-checks TypeScript without touching the `.next/` directory.
+- `npm test` — Runs the unit tests (Vitest).
+- `npm run i18n` — Adds missing translation keys to `src/lib/i18n/en/common.ts` with empty values and lists unused ones (`-- --check` only reports).
+- `npm run build` — Creates the self-hosted production build.
+- `npm run start` — Starts the self-hosted production server.
+- `npm run build:pages` — Produces the static GitHub Pages output (`out/`). During the build, `scripts/build-pages.mjs` temporarily renames the API and self-hosted-only OAuth route files in place and restores them in a `finally` block.
+
+---
+
+## 4. Development Rules
+
+1. In client components, always use `apiFetch('/api/...')` instead of calling `fetch('/api/...')` directly, so that Self-Hosted and Browser Mode behave identically.
+2. When you add a new API endpoint, also add its counterpart to `src/lib/browser-db.ts`.
+3. Instead of dynamic path parameters, use query parameters that are compatible with static export (`/history/detail?id=...`, `/routines/edit?id=...`).
+4. Write every user-facing string as `t('Turkish text')` (`src/lib/i18n`; the Turkish text is the key) and add its English translation under `src/lib/i18n/en/`. Do not call `t()` at module level. Text kept in a constant and translated later with `t(variable)` must be marked with `msg('...')` where it is defined. Run `npm run i18n` to add empty entries for new keys and fill in the English text. Use `localeTag()` for date/number formatting and `withLocale(...)` for language handling in new API routes.
+5. For PWA asset paths, keep using `withBasePath(...)` or relative `./` paths.
+6. Write code comments in English.

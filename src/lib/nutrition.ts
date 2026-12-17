@@ -13,6 +13,7 @@ import type {
   WeightSummary,
   WeightTrendPoint,
 } from './types';
+import { msg, localeTag, t } from './i18n';
 
 export const DEFAULT_NUTRITION_GOALS: NutritionGoals = {
   calorie_target: 2200,
@@ -32,53 +33,53 @@ export const DEFAULT_NUTRITION_GOALS: NutritionGoals = {
 export const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 export const MEAL_LABELS: Record<MealType, string> = {
-  breakfast: 'Kahvaltı',
-  lunch: 'Öğle',
-  dinner: 'Akşam',
-  snack: 'Ara Öğün',
+  breakfast: msg('Kahvaltı'),
+  lunch: msg('Öğle'),
+  dinner: msg('Akşam'),
+  snack: msg('Ara Öğün'),
 };
 
 export const FOOD_CATEGORY_LABELS: Record<FoodCategory, string> = {
-  protein: 'Et, Tavuk & Yumurta',
-  dairy: 'Süt & Peynir',
-  grain: 'Tahıl & Ekmek',
-  legume: 'Baklagil',
-  fat: 'Yağ & Kuruyemiş',
-  fruit: 'Meyve',
-  vegetable: 'Sebze',
-  meal: 'Yemek & Hazır',
-  drink: 'İçecek',
-  snack: 'Atıştırmalık',
-  other: 'Diğer',
+  protein: msg('Et, Tavuk & Yumurta'),
+  dairy: msg('Süt & Peynir'),
+  grain: msg('Tahıl & Ekmek'),
+  legume: msg('Baklagil'),
+  fat: msg('Yağ & Kuruyemiş'),
+  fruit: msg('Meyve'),
+  vegetable: msg('Sebze'),
+  meal: msg('Yemek & Hazır'),
+  drink: msg('İçecek'),
+  snack: msg('Atıştırmalık'),
+  other: msg('Diğer'),
 };
 
 export const FOOD_SOURCE_LABELS: Record<FoodSource, string> = {
-  seed: 'Temel',
-  custom: 'Özel',
-  openfoodfacts: 'Market',
-  recipe: 'Tarif',
+  seed: msg('Temel'),
+  custom: msg('Özel'),
+  openfoodfacts: msg('Market'),
+  recipe: msg('Tarif'),
 };
 
 export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
-  sedentary: 'Hareketsiz (Masa başı)',
-  light: 'Hafif Aktif (Haftada 1-2 gün)',
-  moderate: 'Orta Aktif (Haftada 3-4 gün)',
-  active: 'Çok Aktif (Haftada 5-6 gün)',
-  very_active: 'Ekstra Aktif (Ağır iş / çift idman)',
+  sedentary: msg('Hareketsiz (Masa başı)'),
+  light: msg('Hafif Aktif (Haftada 1-2 gün)'),
+  moderate: msg('Orta Aktif (Haftada 3-4 gün)'),
+  active: msg('Çok Aktif (Haftada 5-6 gün)'),
+  very_active: msg('Ekstra Aktif (Ağır iş / çift idman)'),
 };
 
 export const DAILY_MOVEMENT_LABELS: Record<DailyMovementLevel, string> = {
-  mostly_sitting: 'Çoğunlukla oturarak (masa başı)',
-  light: 'Hafif hareketli (kısa yürüyüşler / ev işleri)',
-  moderate: 'Günün önemli kısmı ayakta veya yürüyerek',
-  high: 'Gün boyu hareketli iş / uzun yürüyüşler',
-  very_high: 'Çok yoğun fiziksel iş',
+  mostly_sitting: msg('Çoğunlukla oturarak (masa başı)'),
+  light: msg('Hafif hareketli (kısa yürüyüşler / ev işleri)'),
+  moderate: msg('Günün önemli kısmı ayakta veya yürüyerek'),
+  high: msg('Gün boyu hareketli iş / uzun yürüyüşler'),
+  very_high: msg('Çok yoğun fiziksel iş'),
 };
 
 export const GOAL_MODE_LABELS: Record<GoalMode, string> = {
-  cut: 'Yağ Yakımı (-400 kcal)',
-  maintain: 'Kilo Koruma',
-  bulk: 'Temiz Kas Kazanımı (+250 kcal)',
+  cut: msg('Yağ Yakımı (-400 kcal)'),
+  maintain: msg('Kilo Koruma'),
+  bulk: msg('Temiz Kas Kazanımı (+250 kcal)'),
 };
 
 const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
@@ -214,46 +215,46 @@ export function diffDateKeysDays(laterKey: string, earlierKey: string): number {
   return Math.round((a - b) / 86_400_000);
 }
 
-export function formatTurkishDateLabel(dateKey: string, todayKey = getLocalDateKey()): string {
-  if (dateKey === todayKey) return 'Bugün';
-  if (dateKey === shiftDateKey(todayKey, -1)) return 'Dün';
-  if (dateKey === shiftDateKey(todayKey, 1)) return 'Yarın';
+export function formatDateLabel(dateKey: string, todayKey = getLocalDateKey()): string {
+  if (dateKey === todayKey) return t('Bugün');
+  if (dateKey === shiftDateKey(todayKey, -1)) return t('Dün');
+  if (dateKey === shiftDateKey(todayKey, 1)) return t('Yarın');
   const dt = parseLocalDateKey(dateKey);
-  return dt.toLocaleDateString('tr-TR', {
+  return dt.toLocaleDateString(localeTag(), {
     day: 'numeric',
     month: 'short',
     weekday: 'short',
   });
 }
 
-export function formatTurkishShortDate(dateKey: string): string {
+export function formatShortDate(dateKey: string): string {
   const dt = parseLocalDateKey(dateKey);
-  return dt.toLocaleDateString('tr-TR', {
+  return dt.toLocaleDateString(localeTag(), {
     day: 'numeric',
     month: 'short',
   });
 }
 
-export function formatTurkishShortDateWithYearIfDifferent(
+export function formatShortDateWithYearIfDifferent(
   dateKey: string,
   refDateKey = getLocalDateKey()
 ): string {
-  const short = formatTurkishShortDate(dateKey);
+  const short = formatShortDate(dateKey);
   if (dateKey.slice(0, 4) !== refDateKey.slice(0, 4)) {
     return `${short} ${dateKey.slice(0, 4)}`;
   }
   return short;
 }
 
-export function formatTurkishMonthYear(monthKey: string): string {
+export function formatMonthYear(monthKey: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(monthKey.trim());
   if (!match) return monthKey;
   const dt = new Date(Number(match[1]), Number(match[2]) - 1, 1, 12, 0, 0, 0);
-  const formatted = dt.toLocaleDateString('tr-TR', {
+  const formatted = dt.toLocaleDateString(localeTag(), {
     month: 'long',
     year: 'numeric',
   });
-  return formatted.charAt(0).toLocaleUpperCase('tr-TR') + formatted.slice(1);
+  return formatted.charAt(0).toLocaleUpperCase(localeTag()) + formatted.slice(1);
 }
 
 export interface TdeeSuggestionResult {

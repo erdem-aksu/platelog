@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Search, X } from 'lucide-react';
 import { ViewportPortal } from '@/components/ViewportPortal';
+import { t } from '@/lib/i18n';
 
 interface BarcodeScannerModalProps {
   open: boolean;
@@ -31,7 +32,7 @@ export function BarcodeScannerModal({
       setCameraError(null);
       setCameraActive(false);
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
       }
       return;
@@ -50,13 +51,13 @@ export function BarcodeScannerModal({
 
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(
-          'Tarayıcı kamera erişimi bu bağlantıda kullanılamıyor (HTTP LAN). Barkod numarasını aşağıya elle girebilirsiniz.'
+          t('Tarayıcı kamera erişimi bu bağlantıda kullanılamıyor (HTTP LAN). Barkod numarasını aşağıya elle girebilirsiniz.')
         );
         return;
       }
       if (!DetectorCtor) {
         setCameraError(
-          'Bu tarayıcıda yerleşik kamera barkod okuyucu desteklenmiyor. Barkod numarasını aşağıya elle yazabilirsiniz.'
+          t('Bu tarayıcıda yerleşik kamera barkod okuyucu desteklenmiyor. Barkod numarasını aşağıya elle yazabilirsiniz.')
         );
         return;
       }
@@ -67,7 +68,7 @@ export function BarcodeScannerModal({
           audio: false,
         });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stream.getTracks().forEach((track) => track.stop());
           return;
         }
         streamRef.current = stream;
@@ -103,7 +104,7 @@ export function BarcodeScannerModal({
         rafId = requestAnimationFrame(scanLoop);
       } catch {
         setCameraError(
-          'Kamera başlatılamadı (izin verilmedi veya güvenli bağlantı gerekli). Barkodu aşağıya elle girin.'
+          t('Kamera başlatılamadı (izin verilmedi veya güvenli bağlantı gerekli). Barkodu aşağıya elle girin.')
         );
       }
     }
@@ -114,7 +115,7 @@ export function BarcodeScannerModal({
       cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
       }
       setCameraActive(false);
@@ -139,13 +140,13 @@ export function BarcodeScannerModal({
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Camera className="h-4 w-4 text-accent-text" />
-            <h3 className="text-base font-semibold text-fg">Barkod Tara / Ara</h3>
+            <h3 className="text-base font-semibold text-fg">{t('Barkod Tara / Ara')}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-fg"
-            aria-label="Kapat"
+            aria-label={t('Kapat')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -167,7 +168,7 @@ export function BarcodeScannerModal({
             <div className="flex flex-col items-center justify-center px-4 py-6 text-center">
               <Camera className="mb-2 h-7 w-7 text-muted" />
               <p className="text-xs leading-relaxed text-muted">
-                {cameraError || 'Kamera hazırlanıyor...'}
+                {cameraError || t('Kamera hazırlanıyor...')}
               </p>
             </div>
           )}
@@ -175,7 +176,7 @@ export function BarcodeScannerModal({
 
         <form onSubmit={handleManualSubmit} className="space-y-2">
           <label className="block text-xs font-medium text-fg-secondary">
-            Barkod Numarası (EAN-13 / EAN-8)
+            {t('Barkod Numarası (EAN-13 / EAN-8)')}
           </label>
           <div className="flex gap-2">
             <input
@@ -183,7 +184,7 @@ export function BarcodeScannerModal({
               inputMode="numeric"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder="Örn: 8690504012345"
+              placeholder={t('Örn: 8690504012345')}
               className="flex-1 rounded-xl border border-strong bg-input px-3 py-2 text-sm text-fg outline-none focus:border-accent"
             />
             <button
@@ -192,11 +193,11 @@ export function BarcodeScannerModal({
               className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
               <Search className="h-4 w-4" />
-              Bul
+              {t('Bul')}
             </button>
           </div>
           <p className="text-[11px] text-muted">
-            Önce yerel kayıtlı ürünlerde arar, bulunamazsa Open Food Facts Türkiye üzerinden sorgular.
+            {t('Önce yerel kayıtlı ürünlerde arar, bulunamazsa Open Food Facts Türkiye üzerinden sorgular.')}
           </p>
         </form>
       </div>

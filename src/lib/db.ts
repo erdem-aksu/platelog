@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensureSeedExercises } from './seed-exercises';
 import { runMigrations } from './migrations';
+import { t } from './i18n';
 
 export const MAX_ROUTINE_VERSIONS = 30;
 
@@ -304,7 +305,7 @@ export function getDatabaseBackupStatus(): DatabaseBackupStatus {
       };
     }).getBuiltinModule;
     const sqliteMod = getBuiltin?.('node:sqlite');
-    if (!sqliteMod?.DatabaseSync) throw new Error('node:sqlite modülü yüklenemedi.');
+    if (!sqliteMod?.DatabaseSync) throw new Error(t('node:sqlite modülü yüklenemedi.'));
     backupDb = new sqliteMod.DatabaseSync(fullPath, { readOnly: true });
     const result = backupDb.prepare('PRAGMA quick_check').get();
     health = result && Object.values(result)[0] === 'ok' ? 'healthy' : 'corrupt';
@@ -371,7 +372,7 @@ export function initSchema(db: SqliteDatabase): void {
     const insertProfile = db.prepare(
       'INSERT OR IGNORE INTO profiles (id, name, avatar_color, created_at) VALUES (?, ?, ?, ?)'
     );
-    insertProfile.run('sporcu-1', 'Sporcu 1', '#3b82f6', now);
+    insertProfile.run('sporcu-1', t('Sporcu 1'), '#3b82f6', now);
   }
   ensureSeedExercises(db);
   runMigrations(db);
@@ -505,7 +506,7 @@ export function getDb(): SqliteDatabase {
   }).getBuiltinModule;
   const sqliteMod = getBuiltin?.('node:sqlite');
   if (!sqliteMod?.DatabaseSync) {
-    throw new Error('node:sqlite modülü yüklenemedi (Node.js 22.5+ / 24 gerekli).');
+    throw new Error(t('node:sqlite modülü yüklenemedi (Node.js 22.5+ / 24 gerekli).'));
   }
   const { DatabaseSync } = sqliteMod;
 

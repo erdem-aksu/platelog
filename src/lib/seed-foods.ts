@@ -16,7 +16,7 @@ export interface SeedFoodDefinition {
 }
 
 export const SEED_FOODS: SeedFoodDefinition[] = [
-  // ---------------- ET, TAVUK, BALIK & YUMURTA (protein) ----------------
+  // ---------------- MEAT, POULTRY, FISH & EGGS (protein) ----------------
   {
     id: 'seed_tavuk_gogsu_cig',
     name: 'Tavuk Göğsü (Çiğ, Derisiz)',
@@ -265,7 +265,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Adet beyaz', grams: 33 }],
   },
 
-  // ---------------- SÜT ÜRÜNLERİ & PEYNİR (dairy) ----------------
+  // ---------------- DAIRY & CHEESE (dairy) ----------------
   {
     id: 'seed_sut_yarim_yagli',
     name: 'Süt (Yarım Yağlı %1.5)',
@@ -491,7 +491,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Kibrit kutusu', grams: 30 }],
   },
 
-  // ---------------- TAHIL, EKMEK & KARBONHİDRAT (grain) ----------------
+  // ---------------- GRAINS, BREAD & CARBOHYDRATES (grain) ----------------
   {
     id: 'seed_yulaf_ezmesi',
     name: 'Yulaf Ezmesi (Kuru)',
@@ -740,7 +740,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Kase', grams: 40 }],
   },
 
-  // ---------------- BAKLAGİLLER (legume) ----------------
+  // ---------------- LEGUMES (legume) ----------------
   {
     id: 'seed_kirmizi_mercimek_cig',
     name: 'Kırmızı Mercimek (Kuru)',
@@ -814,7 +814,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Porsiyon', grams: 180 }],
   },
 
-  // ---------------- YAĞLAR & KURUYEMİŞ (fat) ----------------
+  // ---------------- FATS & NUTS (fat) ----------------
   {
     id: 'seed_zeytinyagi',
     name: 'Zeytinyağı',
@@ -994,7 +994,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Adet', grams: 4 }],
   },
 
-  // ---------------- MEYVELER (fruit) ----------------
+  // ---------------- FRUITS (fruit) ----------------
   {
     id: 'seed_muz',
     name: 'Muz (Soyulmuş)',
@@ -1187,7 +1187,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Yemek kaşığı', grams: 15 }],
   },
 
-  // ---------------- SEBZELER (vegetable) ----------------
+  // ---------------- VEGETABLES (vegetable) ----------------
   {
     id: 'seed_domates',
     name: 'Domates',
@@ -1354,7 +1354,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Kase', grams: 120 }],
   },
 
-  // ---------------- TÜRK EV YEMEKLERİ & HAZIR ÖĞÜNLER (meal) ----------------
+  // ---------------- TURKISH HOME COOKING & READY MEALS (meal) ----------------
   {
     id: 'seed_mercimek_corbasi',
     name: 'Mercimek Çorbası',
@@ -1612,7 +1612,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Porsiyon', grams: 150 }],
   },
 
-  // ---------------- İÇECEKLER & TATLANDIRICILAR & ATIŞTIRMALIK (drink / snack) ----------------
+  // ---------------- DRINKS, SWEETENERS & SNACKS (drink / snack) ----------------
   {
     id: 'seed_turk_kahvesi_sade',
     name: 'Türk Kahvesi (Sade)',
@@ -1808,7 +1808,7 @@ export const SEED_FOODS: SeedFoodDefinition[] = [
     servings: [{ label: 'Adet', grams: 12 }],
   },
 
-  // ---------------- EK TEMEL TÜRK BESİNLERİ (150+ kapsamı için) ----------------
+  // ---------------- ADDITIONAL STAPLE TURKISH FOODS (for 150+ coverage) ----------------
   {
     id: 'seed_dana_kusbasi_cig',
     name: 'Dana Kuşbaşı (Yağsız, Çiğ)',

@@ -7,8 +7,9 @@ import {
   searchFoods,
 } from '@/lib/nutrition-queries';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const barcode = searchParams.get('barcode');
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     const body = await req.json();
     if (body?.source === 'recipe' || Array.isArray(body?.items)) {
@@ -77,3 +78,6 @@ export async function POST(req: Request) {
     return errorResponse(err, 400);
   }
 }
+
+export const GET = withLocale(handleGET);
+export const POST = withLocale(handlePOST);

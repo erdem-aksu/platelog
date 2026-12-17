@@ -51,6 +51,7 @@ import type {
   WorkoutExercise,
   WorkoutSet,
 } from './types';
+import { msg, t, localeTag } from './i18n';
 
 function parseJsonArray(raw: unknown): string[] {
   if (typeof raw !== 'string' || !raw.trim()) return [];
@@ -147,11 +148,11 @@ export function createGym(input: {
   const db = getDb();
   const name = input.name.trim();
   if (!name) {
-    throw new Error('Salon adı zorunludur.');
+    throw new Error(t('Salon adı zorunludur.'));
   }
   const sourceGym = input.copy_from_gym_id?.trim() ? getGym(input.copy_from_gym_id.trim()) : null;
   if (input.copy_from_gym_id?.trim() && !sourceGym) {
-    throw new Error(`Kaynak salon bulunamadı: ${input.copy_from_gym_id.trim()}`);
+    throw new Error(t('Kaynak salon bulunamadı: {id}', { id: input.copy_from_gym_id.trim() }));
   }
 
   const baseSlug =
@@ -304,7 +305,7 @@ export function deleteGym(id: string): boolean {
   const db = getDb();
   const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM gyms').get();
   if (Number(countRow?.cnt ?? 0) <= 1) {
-    throw new Error('En az bir salon/alan bulunmalıdır.');
+    throw new Error(t('En az bir salon/alan bulunmalıdır.'));
   }
   const existing = db.prepare('SELECT id FROM gyms WHERE id = ?').get(id);
   if (!existing) return false;
@@ -394,7 +395,7 @@ export function createProfile(input: {
   if (input.active_gym_id?.trim()) {
     const requested = getGym(input.active_gym_id.trim());
     if (!requested) {
-      throw new Error(`Salon bulunamadı: ${input.active_gym_id.trim()}`);
+      throw new Error(t('Salon bulunamadı: {id}', { id: input.active_gym_id.trim() }));
     }
     activeGymId = requested.id;
   } else if (
@@ -405,7 +406,7 @@ export function createProfile(input: {
   ) {
     const createdGym = createGym({
       id: `${id}-gym`,
-      name: `${input.name.trim()} Salonu`,
+      name: t('{name} Salonu', { name: input.name.trim() }),
       plate_inventory: input.plate_inventory,
       bar_inventory: input.bar_inventory,
       station_presets: input.station_presets,
@@ -476,7 +477,7 @@ export function updateProfile(
   if (input.active_gym_id !== undefined) {
     const requested = getGym(input.active_gym_id.trim());
     if (!requested) {
-      throw new Error(`Salon bulunamadı: ${input.active_gym_id.trim()}`);
+      throw new Error(t('Salon bulunamadı: {id}', { id: input.active_gym_id.trim() }));
     }
     activeGymId = requested.id;
   } else if (!getGym(activeGymId)) {
@@ -540,7 +541,7 @@ export function deleteProfile(id: string): boolean {
   const db = getDb();
   const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM profiles').get();
   if (Number(countRow?.cnt ?? 0) <= 1) {
-    throw new Error('En az bir profil bulunmalıdır.');
+    throw new Error(t('En az bir profil bulunmalıdır.'));
   }
   const res = db.prepare('DELETE FROM profiles WHERE id = ?').run(id);
   return Number(res.changes) > 0;
@@ -752,7 +753,7 @@ export function deleteExercise(id: string): boolean {
   const existing = getExercise(id);
   if (!existing) return false;
   if (!existing.is_custom) {
-    throw new Error('Yalnızca özel hareketler silinebilir.');
+    throw new Error(t('Yalnızca özel hareketler silinebilir.'));
   }
   const inRoutine = db
     .prepare('SELECT 1 FROM routine_exercises WHERE exercise_template_id = ? LIMIT 1')
@@ -762,7 +763,7 @@ export function deleteExercise(id: string): boolean {
     .get(id);
   if (inRoutine || inWorkout) {
     throw new Error(
-      'Bu özel hareket bir rutinde veya geçmiş antrenmanda kullanıldığı için silinemez.'
+      t('Bu özel hareket bir rutinde veya geçmiş antrenmanda kullanıldığı için silinemez.')
     );
   }
   const res = db.prepare('DELETE FROM exercise_templates WHERE id = ?').run(id);
@@ -1063,7 +1064,7 @@ export function updateRoutine(
       insertRoutineChildren(id, input.exercises);
     }
     const updated = getRoutine(id);
-    if (!updated) throw new Error(`Rutin güncellemeden sonra bulunamadı: ${id}`);
+    if (!updated) throw new Error(t('Rutin güncellemeden sonra bulunamadı: {id}', { id }));
     if (JSON.stringify(createRoutineVersionSnapshot(updated)) !== existingSnapshot) {
       insertRoutineVersion(db, existing);
     }
@@ -1164,7 +1165,7 @@ export function updateRoutineExercise(
     }
 
     const updated = getRoutine(routineId);
-    if (!updated) throw new Error(`Rutin güncellemeden sonra bulunamadı: ${routineId}`);
+    if (!updated) throw new Error(t('Rutin güncellemeden sonra bulunamadı: {id}', { id: routineId }));
     const changed = JSON.stringify(createRoutineVersionSnapshot(updated)) !== before;
     if (changed) {
       db.prepare('UPDATE routines SET updated_at = ? WHERE id = ?').run(
@@ -1174,7 +1175,7 @@ export function updateRoutineExercise(
       insertRoutineVersion(db, existing);
     }
     const result = getRoutine(routineId);
-    if (!result) throw new Error(`Rutin güncellemeden sonra bulunamadı: ${routineId}`);
+    if (!result) throw new Error(t('Rutin güncellemeden sonra bulunamadı: {id}', { id: routineId }));
     return { ok: true, routine: result, changed };
   });
 }
@@ -1307,7 +1308,7 @@ export function applyRoutineExerciseWeight(
   const db = getDb();
   const safeWeight = Math.round(newWeightKg * 100) / 100;
   if (!Number.isFinite(safeWeight) || safeWeight <= 0 || safeWeight > 500) {
-    throw new Error('Geçersiz hedef ağırlık.');
+    throw new Error(t('Geçersiz hedef ağırlık.'));
   }
 
   const now = new Date().toISOString();
@@ -1503,7 +1504,7 @@ function insertWorkoutChildren(
 
   exercises.forEach((ex, exIdx) => {
     const tpl = findTemplate.get(ex.exercise_template_id);
-    const title = ex.title || (tpl ? String(tpl.title) : 'Egzersiz');
+    const title = ex.title || (tpl ? String(tpl.title) : t('Egzersiz'));
     const res = insertEx.run(
       workoutId,
       ex.exercise_template_id,
@@ -1733,13 +1734,13 @@ function formatRoutineSetReps(s: RoutineSet): string {
   if (s.rep_range_start !== null || s.rep_range_end !== null) {
     return `${s.rep_range_start ?? ''}-${s.rep_range_end ?? ''}`;
   }
-  if (s.duration_seconds !== null) return `${s.duration_seconds}sn`;
+  if (s.duration_seconds !== null) return t('{n}sn', { n: s.duration_seconds });
   return '-';
 }
 
 function formatWorkoutSetReps(s: WorkoutSet): string {
   if (s.reps !== null && s.reps !== undefined) return String(s.reps);
-  if (s.duration_seconds !== null) return `${s.duration_seconds}sn`;
+  if (s.duration_seconds !== null) return t('{n}sn', { n: s.duration_seconds });
   return '-';
 }
 
@@ -1812,9 +1813,9 @@ export function auditProgression(profileId: string): AuditItem[] {
         .join(', ');
 
       if (Math.abs(wMaxWeight - lMaxWeight) > 0.01 && (wMaxWeight > 0 || lMaxWeight > 0)) {
-        let tag: AuditItem['tag'] = 'HEDEF';
-        if (wMaxWeight > lMaxWeight) tag = 'ARTIŞ';
-        else if (pMaxWeight !== null && pMaxWeight > wMaxWeight + 0.01) tag = 'DÜŞÜŞ';
+        let tag: AuditItem['tag'] = msg('HEDEF');
+        if (wMaxWeight > lMaxWeight) tag = msg('ARTIŞ');
+        else if (pMaxWeight !== null && pMaxWeight > wMaxWeight + 0.01) tag = msg('DÜŞÜŞ');
 
         items.push({
           routine_id: routine.id,
@@ -1872,17 +1873,17 @@ export function auditProgression(profileId: string): AuditItem[] {
               prev_workout_date: prevDateStr,
               exercise_template_id: we.exercise_template_id,
               exercise_title: we.title,
-              tag: 'KİLO ARTIR',
+              tag: msg('KİLO ARTIR'),
               workout_max_weight: wMaxWeight,
               routine_max_weight: lMaxWeight,
               prev_max_weight: pMaxWeight,
               workout_summary: wSummary,
               routine_summary: lSummary,
-              note: `Toplam ${wTotalReps} tekrar yapıldı (Hedef tavan: ${lMaxTargetReps}).`,
+              note: t('Toplam {total} tekrar yapıldı (Hedef tavan: {target}).', { total: wTotalReps, target: lMaxTargetReps }),
               recommended_weight_kg: nextWeight,
               recommended_pct: pct,
               recommended_bar_name: inferredBar.name,
-              recommended_plate_hint: 'Hazır döküm dambıl (+1 / +2.5 kg adım)',
+              recommended_plate_hint: t('Hazır döküm dambıl (+1 / +2.5 kg adım)'),
               at_equipment_limit: false,
             });
           } else {
@@ -1902,13 +1903,13 @@ export function auditProgression(profileId: string): AuditItem[] {
               prev_workout_date: prevDateStr,
               exercise_template_id: we.exercise_template_id,
               exercise_title: we.title,
-              tag: 'KİLO ARTIR',
+              tag: msg('KİLO ARTIR'),
               workout_max_weight: wMaxWeight,
               routine_max_weight: lMaxWeight,
               prev_max_weight: pMaxWeight,
               workout_summary: wSummary,
               routine_summary: lSummary,
-              note: `Toplam ${wTotalReps} tekrar yapıldı (Hedef tavan: ${lMaxTargetReps}).`,
+              note: t('Toplam {total} tekrar yapıldı (Hedef tavan: {target}).', { total: wTotalReps, target: lMaxTargetReps }),
               recommended_weight_kg: rec.nextWeightKg,
               recommended_pct: rec.increasePct,
               recommended_bar_name: rec.bar.name,
@@ -1941,9 +1942,9 @@ function getMondayStart(date: Date): Date {
   return d;
 }
 
-function formatWeekShortTr(date: Date): string {
+function formatWeekShort(date: Date): string {
   try {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(localeTag(), {
       day: 'numeric',
       month: 'short',
     }).format(date);
@@ -2002,7 +2003,7 @@ export function getProfileStats(profileId: string, weeks = 12): ProfileStatsResp
     const key = toLocalDateKey(d);
     const bucket: WeeklyStatBucket = {
       week_start: key,
-      label: formatWeekShortTr(d),
+      label: formatWeekShort(d),
       duration_minutes: 0,
       total_reps: 0,
       total_volume_kg: 0,
@@ -2020,7 +2021,7 @@ export function getProfileStats(profileId: string, weeks = 12): ProfileStatsResp
     const key = toLocalDateKey(d);
     const dayBucket: WeeklyStatBucket = {
       week_start: key,
-      label: formatWeekShortTr(d),
+      label: formatWeekShort(d),
       duration_minutes: 0,
       total_reps: 0,
       total_volume_kg: 0,
@@ -2498,7 +2499,7 @@ export function importBackupData(payload: {
             activeGymId = `${id}-gym`;
             upsertGym.run(
               activeGymId,
-              `${name} Salonu`,
+              t('{name} Salonu', { name }),
               plates,
               bars,
               stations,
@@ -2627,17 +2628,17 @@ export function importBackupData(payload: {
         const routineId = typeof row.routine_id === 'string' ? row.routine_id.trim() : '';
         if (!routineId || !importedRoutineIds.has(routineId)) continue;
         if (typeof row.snapshot_json !== 'string') {
-          throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
+          throw new Error(t('Yedek dosyasında geçersiz rutin sürüm verisi.'));
         }
         let parsedJson: unknown;
         try {
           parsedJson = JSON.parse(row.snapshot_json);
         } catch {
-          throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
+          throw new Error(t('Yedek dosyasında geçersiz rutin sürüm verisi.'));
         }
         const snapshot = routineVersionSnapshotSchema.safeParse(parsedJson);
         if (!snapshot.success) {
-          throw new Error('Yedek dosyasında geçersiz rutin sürüm verisi.');
+          throw new Error(t('Yedek dosyasında geçersiz rutin sürüm verisi.'));
         }
         const requestedVersionNumber = row.version_number;
         const versionNumber =

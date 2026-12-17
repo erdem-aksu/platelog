@@ -20,5 +20,5 @@ services:
     volumes:
       - ${PLATELOG_DATA_DIR:-./data}:/app/data
 
-# Reverse proxy (Traefik / Caddy / Nginx) kullanıyorsanız 'ports' bölümünü kaldırıp
-# mevcut proxy ağınızı ekleyebilirsiniz.
+# If you use a reverse proxy (Traefik / Caddy / Nginx), remove the 'ports' section
+# and add your existing proxy network.

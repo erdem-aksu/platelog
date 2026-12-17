@@ -3,6 +3,8 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { getDbPath } from '@/lib/db';
 import { errorResponse } from '@/lib/http';
+import { withLocale } from '@/lib/i18n/server';
+import { t } from '@/lib/i18n';
 
 const MIME_BY_EXT: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -15,26 +17,26 @@ const MIME_BY_EXT: Record<string, string> = {
   '.webm': 'video/webm',
 };
 
-export async function GET(
+async function handleGET(
   req: Request,
   context: { params: Promise<{ filename: string }> }
 ) {
   try {
     const { filename } = await context.params;
     if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
-      return NextResponse.json({ error: 'Geçersiz dosya adı.' }, { status: 400 });
+      return NextResponse.json({ error: t('Geçersiz dosya adı.') }, { status: 400 });
     }
 
     const ext = path.extname(filename).toLowerCase();
     const contentType = MIME_BY_EXT[ext];
     if (!contentType) {
-      return NextResponse.json({ error: 'Desteklenmeyen dosya türü.' }, { status: 400 });
+      return NextResponse.json({ error: t('Desteklenmeyen dosya türü.') }, { status: 400 });
     }
 
     const uploadsDir = path.join(path.dirname(getDbPath()), 'uploads');
     const fullPath = path.join(uploadsDir, filename);
     if (!fs.existsSync(fullPath)) {
-      return NextResponse.json({ error: 'Dosya bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ error: t('Dosya bulunamadı.') }, { status: 404 });
     }
 
     const bytes = fs.readFileSync(fullPath);
@@ -73,3 +75,5 @@ export async function GET(
     return errorResponse(err, 500);
   }
 }
+
+export const GET = withLocale(handleGET);

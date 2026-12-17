@@ -84,3 +84,8 @@ input[type="number"]::-webkit-outer-spin-button {
     cursor: not-allowed;
   }
 }
+
+/* Prevents the Turkish text from showing and then changing before translation is applied. */
+html[data-i18n-pending] body {
+  visibility: hidden;
+}
