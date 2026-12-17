@@ -109,7 +109,7 @@ Kendi GitHub Pages sitende barındırmak veya statik çıktı üretmek için:
 npm run build:pages
 ```
 
-Çıktı `out/` klasörüne üretilir. Depodaki `.github/workflows/pages.yml` iş akışı `main` dalına her push işleminde otomatik olarak GitHub Pages'e yayınlar.
+Çıktı `out/` klasörüne üretilir. Depodaki `.github/workflows/pages.yml` iş akışı bir sürüm etiketi (`vX.Y.Z`) push edildiğinde otomatik olarak GitHub Pages'e yayınlar.
 
 Tarayıcı modunu bilgisayarında denemek için (derler ve `out/` klasörünü `npx serve` ile http://localhost:4173 adresinde sunar):
 

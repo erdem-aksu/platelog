@@ -112,7 +112,7 @@ To host on your own GitHub Pages site or produce a static build:
 npm run build:pages
 ```
 
-Output is generated in the `out/` folder. The `.github/workflows/pages.yml` workflow in this repo automatically publishes to GitHub Pages on every push to the `main` branch.
+Output is generated in the `out/` folder. The `.github/workflows/pages.yml` workflow in this repo automatically publishes to GitHub Pages when a version tag (`vX.Y.Z`) is pushed.
 
 To try browser mode locally (builds and serves `out/` with `npx serve` at http://localhost:4173):
 
