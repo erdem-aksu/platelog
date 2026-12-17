@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowDown,
@@ -101,6 +101,17 @@ export default function ActiveWorkoutPage() {
   const [dismissedCycle, setDismissedCycle] = useState(0);
   const [progressionHints, setProgressionHints] = useState<Record<string, AuditItem>>({});
   const [activeExKey, setActiveExKey] = useState<string | null>(null);
+  const tapAnchorRef = useRef<{ el: HTMLElement; top: number } | null>(null);
+
+  // Ticking a set can collapse a skipped exercise above, so keep the tapped button where it was on screen.
+  // The page turns off native scroll anchoring (Safari has none) to avoid correcting twice.
+  useLayoutEffect(() => {
+    const anchor = tapAnchorRef.current;
+    if (!anchor) return;
+    tapAnchorRef.current = null;
+    const delta = anchor.el.getBoundingClientRect().top - anchor.top;
+    if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+  });
   const [notesOpenKeys, setNotesOpenKeys] = useState<Set<string>>(new Set());
   const [doneOpenKeys, setDoneOpenKeys] = useState<Set<string>>(new Set());
   const [updateRoutineOnSave, setUpdateRoutineOnSave] = useState(true);
@@ -488,8 +499,9 @@ export default function ActiveWorkoutPage() {
     });
   }
 
-  function toggleSetComplete(exIdx: number, setIdx: number) {
+  function toggleSetComplete(exIdx: number, setIdx: number, button: HTMLElement) {
     if (!draft) return;
+    tapAnchorRef.current = { el: button, top: button.getBoundingClientRect().top };
     const ex = draft.exercises[exIdx];
     const s = ex.sets[setIdx];
     const nextCompleted = !s.completed;
@@ -890,7 +902,7 @@ export default function ActiveWorkoutPage() {
   }
 
   return (
-    <div className="pb-32">
+    <div className="pb-32 [overflow-anchor:none]">
       <header className="sticky top-0 z-30 border-b border-line bg-nav px-4 py-3 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -1511,7 +1523,7 @@ export default function ActiveWorkoutPage() {
                           <div className="relative shrink-0">
                             <button
                               type="button"
-                              onClick={() => toggleSetComplete(exIdx, setIdx)}
+                              onClick={(e) => toggleSetComplete(exIdx, setIdx, e.currentTarget)}
                               title={isPr ? t('Tamamlandı · Yeni Kişisel Rekor (PR)!') : undefined}
                               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors active:scale-95 ${
                                 s.completed
