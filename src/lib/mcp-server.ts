@@ -53,6 +53,10 @@ import {
   lookupExternalBarcode,
   searchExternalFoods,
 } from './openfoodfacts';
+import { weekdaysSchema } from './validation';
+
+const WEEKDAYS_HELP =
+  'Rutinin planlı antrenman günleri: 0 = Pazar, 1 = Pazartesi … 6 = Cumartesi. Örn. [1, 3]. Boş dizi = sabit gün yok.';
 
 function jsonText(obj: unknown) {
   return {
@@ -220,6 +224,7 @@ export function createPlateLogMcpServer(): McpServer {
         id: r.id,
         profile_id: r.profile_id,
         title: r.title,
+        weekdays: r.weekdays,
         exercise_count: r.exercises.length,
         updated_at: r.updated_at,
       }));
@@ -252,15 +257,17 @@ export function createPlateLogMcpServer(): McpServer {
         profile_id: z.string().trim().min(1),
         title: z.string(),
         notes: z.string().nullable().optional(),
+        weekdays: weekdaysSchema.optional().describe(WEEKDAYS_HELP),
         exercises: z.array(RoutineExerciseSchema),
       },
     },
-    async ({ profile_id, title, notes, exercises }) => {
+    async ({ profile_id, title, notes, weekdays, exercises }) => {
       const pid = requireProfileId(profile_id);
       const routine = createRoutine({
         profile_id: pid,
         title,
         notes: notes ?? null,
+        weekdays,
         exercises,
       });
       return jsonText({ routine });
@@ -272,21 +279,22 @@ export function createPlateLogMcpServer(): McpServer {
     'update_routine',
     {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      description: 'Mevcut bir rutinin başlığını, notlarını veya egzersiz/set/ağırlık/plaka notu listesini günceller.',
+      description: 'Mevcut bir rutinin başlığını, notlarını, antrenman günlerini veya egzersiz/set/ağırlık/plaka notu listesini günceller.',
       inputSchema: {
         routine_id: z.string(),
         profile_id: z.string().trim().min(1),
         title: z.string().optional(),
         notes: z.string().nullable().optional(),
+        weekdays: weekdaysSchema.optional().describe(WEEKDAYS_HELP),
         exercises: z.array(RoutineExerciseSchema).optional(),
       },
     },
-    async ({ routine_id, profile_id, title, notes, exercises }) => {
+    async ({ routine_id, profile_id, title, notes, weekdays, exercises }) => {
       const pid = requireProfileId(profile_id);
       const existing = getRoutine(routine_id);
       if (!existing) return jsonText({ error: 'Rutin bulunamadı.' });
       if (existing.profile_id !== pid) return jsonText({ error: 'Rutin bu profile ait değil.' });
-      const routine = updateRoutine(routine_id, { title, notes, exercises });
+      const routine = updateRoutine(routine_id, { title, notes, weekdays, exercises });
       if (!routine) return jsonText({ error: 'Rutin bulunamadı.' });
       return jsonText({ routine });
     }

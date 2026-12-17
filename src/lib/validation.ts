@@ -80,11 +80,15 @@ export const updateWorkoutSchema = z.object({
   exercises: z.array(workoutExerciseSchema).optional(),
 });
 
+/** 0 = Sunday … 6 = Saturday, like Date.getDay(). */
+export const weekdaysSchema = z.array(z.number().int().min(0).max(6)).max(7);
+
 export const createRoutineSchema = z.object({
   id: z.string().optional(),
   profile_id: z.string().min(1),
   title: z.string().trim().min(1),
   notes: nullableText,
+  weekdays: weekdaysSchema.optional(),
   exercises: z.array(routineExerciseSchema).default([]),
 });
 
@@ -92,6 +96,7 @@ export const updateRoutineSchema = z.object({
   title: z.string().trim().min(1).optional(),
   notes: nullableText,
   sort_order: num.optional(),
+  weekdays: weekdaysSchema.optional(),
   exercises: z.array(routineExerciseSchema).optional(),
 });
 

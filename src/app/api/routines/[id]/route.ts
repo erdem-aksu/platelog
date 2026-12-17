@@ -32,6 +32,7 @@ async function handlePUT(
       title: body.title,
       notes: body.notes,
       sort_order: body.sort_order,
+      weekdays: body.weekdays,
       exercises: body.exercises,
     });
     if (!routine) {

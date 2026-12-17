@@ -32,6 +32,7 @@ const current: Routine = {
   title: 'Rutin güncel',
   notes: 'Yeni not',
   sort_order: 0,
+  weekdays: [],
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-02T00:00:00.000Z',
   exercises: [{

@@ -140,6 +140,7 @@ describe('backup round trip', () => {
     const routine = queries.createRoutine({
       profile_id: profileId,
       title: 'Backup routine',
+      weekdays: [4, 2],
       exercises: [
         {
           exercise_template_id: exerciseId,
@@ -169,6 +170,7 @@ describe('backup round trip', () => {
 
     const restoredRoutine = queries.getRoutine(routine.id);
     expect(restoredRoutine?.title).toBe('Backup routine');
+    expect(restoredRoutine?.weekdays).toEqual([2, 4]);
     expect(restoredRoutine?.exercises[0]).toMatchObject({ rest_seconds: 75 });
     expect(restoredRoutine?.exercises[0].sets[0]).toMatchObject({ weight_kg: 20, reps: 10 });
 

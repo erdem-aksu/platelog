@@ -87,4 +87,13 @@ export const common: Dictionary = {
   'Uygulandı': 'Applied',
   'Rutine Uygula': 'Apply to routine',
   '(+%{pct})': '(+{pct}%)',
+  'Bugün {day}: planlı antrenman yok, dinlenme günü.': 'Today is {day}: nothing planned, rest day.',
+  'Antrenman günleri': 'Training days',
+  'Pazar': 'Sunday',
+  'Pazartesi': 'Monday',
+  'Salı': 'Tuesday',
+  'Çarşamba': 'Wednesday',
+  'Perşembe': 'Thursday',
+  'Cuma': 'Friday',
+  'Cumartesi': 'Saturday',
 };

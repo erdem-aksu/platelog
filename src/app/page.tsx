@@ -29,6 +29,7 @@ import { alignPreviousSets, displayName, formatKg, getSetMetricsMode, safeUuid }
 import type { ActiveWorkoutDraft, Routine, WorkoutSet } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 import { t } from '@/lib/i18n';
+import { WEEKDAY_NAMES, todayFirst } from '@/lib/routine-day';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -56,6 +57,17 @@ export default function HomePage() {
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number>(40);
   const [plateCalcBarId, setPlateCalcBarId] = useState<string>('barbell');
+
+  const [weekday, setWeekday] = useState(() => new Date().getDay());
+
+  useEffect(() => {
+    // The app can stay open past midnight; re-read the day whenever it comes back to the foreground.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setWeekday(new Date().getDay());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   const loadRoutines = useCallback(async (pid: string) => {
     setLoading(true);
@@ -393,12 +405,24 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {routines.map((r, rIdx) => {
+            {!routines.some((r) => r.weekdays.includes(weekday)) && routines.some((r) => r.weekdays.length > 0) && (
+              <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3 text-xs text-fg-secondary shadow-xs">
+                <Moon className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span>
+                  {t('Bugün {day}: planlı antrenman yok, dinlenme günü.', { day: t(WEEKDAY_NAMES[weekday]) })}
+                </span>
+              </div>
+            )}
+            {(reordering ? routines : todayFirst(routines, weekday)).map((r) => {
+              const rIdx = routines.indexOf(r);
               const totalSets = r.exercises.reduce((acc, e) => acc + e.sets.length, 0);
+              const isToday = r.weekdays.includes(weekday);
               return (
                 <div
                   key={r.id}
-                  className="rounded-2xl border border-line bg-card p-4 space-y-3 shadow-xs"
+                  className={`rounded-2xl border bg-card p-4 space-y-3 shadow-xs ${
+                    isToday ? 'border-accent ring-2 ring-accent/25' : 'border-line'
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button
@@ -406,6 +430,11 @@ export default function HomePage() {
                       onClick={() => setSummaryRoutine(r)}
                       className="min-w-0 flex-1 text-left"
                     >
+                      {isToday && (
+                        <span className="mb-1 inline-block rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                          {t('Bugün')}
+                        </span>
+                      )}
                       <h3 className="text-base font-bold text-fg leading-snug hover:text-accent-text transition-colors">
                         {r.title}
                       </h3>

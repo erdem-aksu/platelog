@@ -225,6 +225,7 @@ export function createDemoBrowserState(): BrowserDbState {
       title: t('İtiş (Göğüs · Omuz · Triceps)'),
       notes: t('Kontrollü eksantrik tempo, 90-120 sn dinlenme.'),
       sort_order: 0,
+      weekdays: [1],
       created_at: isoDaysAgo(16, 10, 0),
       updated_at: isoDaysAgo(5, 19, 30),
       exercises: [
@@ -261,6 +262,7 @@ export function createDemoBrowserState(): BrowserDbState {
       title: t('Çekiş (Sırt · Arka Omuz · Biceps)'),
       notes: t('Kürek kemiklerini sıkarak tam kasılma.'),
       sort_order: 1,
+      weekdays: [3],
       created_at: isoDaysAgo(16, 10, 5),
       updated_at: isoDaysAgo(3, 19, 30),
       exercises: [
@@ -297,6 +299,7 @@ export function createDemoBrowserState(): BrowserDbState {
       title: t('Bacak & Core'),
       notes: t('Tam hareket açıklığı ve kontrollü nefes.'),
       sort_order: 2,
+      weekdays: [5],
       created_at: isoDaysAgo(16, 10, 10),
       updated_at: isoDaysAgo(1, 19, 30),
       exercises: [

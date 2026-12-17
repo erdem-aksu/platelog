@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { getDb, getDbPath, MAX_ROUTINE_VERSIONS, withTransaction } from './db';
+import { normalizeWeekdays, parseWeekdays, weekdaysFromTitle } from './routine-day';
 import {
   COMMERCIAL_BAR_INVENTORY,
   COMMERCIAL_PLATE_INVENTORY,
@@ -836,6 +837,7 @@ function hydrateRoutines(rows: Array<Record<string, unknown>>): Routine[] {
       title: String(r.title),
       notes: r.notes ? String(r.notes) : null,
       sort_order: Number(r.sort_order ?? 0),
+      weekdays: parseWeekdays(r.weekdays),
       created_at: String(r.created_at),
       updated_at: String(r.updated_at),
       exercises,
@@ -1013,6 +1015,7 @@ export function createRoutine(input: {
   profile_id: string;
   title: string;
   notes?: string | null;
+  weekdays?: number[];
   exercises: Parameters<typeof insertRoutineChildren>[1];
 }): Routine {
   const db = getDb();
@@ -1025,9 +1028,18 @@ export function createRoutine(input: {
 
   withTransaction(db, () => {
     db.prepare(
-      `INSERT INTO routines (id, profile_id, title, notes, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(id, input.profile_id, input.title.trim(), input.notes ?? null, sortOrder, now, now);
+      `INSERT INTO routines (id, profile_id, title, notes, sort_order, weekdays, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      input.profile_id,
+      input.title.trim(),
+      input.notes ?? null,
+      sortOrder,
+      JSON.stringify(normalizeWeekdays(input.weekdays ?? [])),
+      now,
+      now
+    );
     insertRoutineChildren(id, input.exercises || []);
   });
 
@@ -1040,6 +1052,7 @@ export function updateRoutine(
     title?: string;
     notes?: string | null;
     sort_order?: number;
+    weekdays?: number[];
     exercises?: Parameters<typeof insertRoutineChildren>[1];
   }
 ): Routine | null {
@@ -1051,11 +1064,12 @@ export function updateRoutine(
 
   withTransaction(db, () => {
     db.prepare(
-      `UPDATE routines SET title = ?, notes = ?, sort_order = ?, updated_at = ? WHERE id = ?`
+      `UPDATE routines SET title = ?, notes = ?, sort_order = ?, weekdays = ?, updated_at = ? WHERE id = ?`
     ).run(
       input.title !== undefined ? input.title.trim() : existing.title,
       input.notes !== undefined ? input.notes : existing.notes,
       input.sort_order !== undefined ? input.sort_order : existing.sort_order,
+      JSON.stringify(normalizeWeekdays(input.weekdays ?? existing.weekdays)),
       now,
       id
     );
@@ -2570,13 +2584,14 @@ export function importBackupData(payload: {
     }
 
     const upsertRoutine = db.prepare(
-      `INSERT INTO routines (id, profile_id, title, notes, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO routines (id, profile_id, title, notes, sort_order, weekdays, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          profile_id = excluded.profile_id,
          title = excluded.title,
          notes = excluded.notes,
          sort_order = excluded.sort_order,
+         weekdays = excluded.weekdays,
          updated_at = excluded.updated_at`
     );
     const deleteRoutineEx = db.prepare('DELETE FROM routine_exercises WHERE routine_id = ?');
@@ -2595,6 +2610,8 @@ export function importBackupData(payload: {
           title,
           typeof r.notes === 'string' ? r.notes : null,
           Number.isFinite(Number(r.sort_order)) ? Number(r.sort_order) : 0,
+          // Backups from before the weekdays field get the same title-based fill-in as the migration.
+          JSON.stringify(Array.isArray(r.weekdays) ? normalizeWeekdays(r.weekdays) : weekdaysFromTitle(title)),
           typeof r.created_at === 'string' && r.created_at ? r.created_at : now,
           typeof r.updated_at === 'string' && r.updated_at ? r.updated_at : now
         );

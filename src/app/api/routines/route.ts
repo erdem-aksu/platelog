@@ -22,6 +22,7 @@ async function handlePOST(req: Request) {
       profile_id: body.profile_id,
       title: body.title,
       notes: body.notes ?? null,
+      weekdays: body.weekdays,
       exercises: body.exercises,
     });
     return NextResponse.json({ routine }, { status: 201 });

@@ -27,6 +27,7 @@ import { getSetMetricsMode, getSupersetStyle, getWorkingSetNumbers } from '@/lib
 import type { ExerciseTemplate, Routine, SetType } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 import { t } from '@/lib/i18n';
+import { WEEKDAY_CHIPS, normalizeWeekdays, weekdaysFromTitle } from '@/lib/routine-day';
 
 interface EditableSet {
   key: string;
@@ -101,6 +102,9 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
 
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
+  // null until a chip is tapped or a saved routine loads: a new routine follows the day names in its title.
+  const [pickedWeekdays, setPickedWeekdays] = useState<number[] | null>(null);
+  const weekdays = pickedWeekdays ?? weekdaysFromTitle(title);
   const [exercises, setExercises] = useState<EditableExercise[]>([]);
   const [loading, setLoading] = useState(Boolean(routineId));
   const [saving, setSaving] = useState(false);
@@ -122,6 +126,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
         const r = data.routine;
         setTitle(r.title);
         setNotes(r.notes || '');
+        setPickedWeekdays(r.weekdays);
         setExercises(toEditableExercises(r));
       })
       .finally(() => setLoading(false));
@@ -301,6 +306,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
       const payload = {
         profile_id: activeProfileId,
         title: title.trim(),
+        weekdays,
         notes: notes.trim() || null,
         exercises: exercises.map((ex) => ({
           exercise_template_id: ex.exercise_template_id,
@@ -416,6 +422,29 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
             placeholder={t('Rutin genel notu (opsiyonel)')}
             className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
           />
+          <div className="space-y-1.5 pt-0.5">
+            <div className="text-[11px] font-semibold text-muted">{t('Antrenman günleri')}</div>
+            <div className="grid grid-cols-7 gap-1.5" role="group" aria-label={t('Antrenman günleri')}>
+              {WEEKDAY_CHIPS.map(({ day, label }) => {
+                const on = weekdays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setPickedWeekdays(normalizeWeekdays(on ? weekdays.filter((d) => d !== day) : [...weekdays, day]))
+                    }
+                    className={`rounded-lg py-2 text-xs font-bold transition-colors ${
+                      on ? 'bg-accent text-white' : 'bg-subtle text-fg-secondary'
+                    }`}
+                  >
+                    {t(label)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {/* Live Muscle Heatmap & Routine Summary */}
@@ -833,6 +862,7 @@ export function RoutineEditor({ routineId }: { routineId?: string }) {
           onRestored={(routine) => {
             setTitle(routine.title);
             setNotes(routine.notes || '');
+            setPickedWeekdays(routine.weekdays);
             setExercises(toEditableExercises(routine));
             setHistoryOpen(false);
           }}

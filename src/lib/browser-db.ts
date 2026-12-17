@@ -89,6 +89,7 @@ import {
   updateWorkoutSchema,
   ValidationError,
 } from './validation';
+import { normalizeWeekdays, weekdaysFromTitle } from './routine-day';
 
 const IDB_NAME = 'platelog_local_db';
 const IDB_STORE = 'kv';
@@ -143,6 +144,16 @@ async function idbPutState(state: BrowserDbState): Promise<void> {
   }
 }
 
+/** Fills in the weekdays of routines stored or backed up before the field existed. */
+function withWeekdays(routine: Routine): Routine {
+  return {
+    ...routine,
+    weekdays: Array.isArray(routine.weekdays)
+      ? normalizeWeekdays(routine.weekdays)
+      : weekdaysFromTitle(String(routine.title)),
+  };
+}
+
 async function getState(): Promise<BrowserDbState> {
   if (memoryState) return memoryState;
   if (!loadPromise) {
@@ -160,6 +171,7 @@ async function getState(): Promise<BrowserDbState> {
           stored.routineVersions = [];
         }
         ensureBrowserGyms(stored);
+        stored.routines = stored.routines.map(withWeekdays);
         memoryState = stored;
         return stored;
       }
@@ -2124,6 +2136,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           title,
           notes: typeof body.notes === 'string' ? body.notes : null,
           sort_order: maxSort + 1,
+          weekdays: normalizeWeekdays(body.weekdays),
           created_at: now,
           updated_at: now,
           exercises,
@@ -2271,6 +2284,7 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
           title: body.title !== undefined ? String(body.title).trim() || cur.title : cur.title,
           notes: body.notes !== undefined ? (typeof body.notes === 'string' ? body.notes : null) : cur.notes,
           sort_order: body.sort_order !== undefined ? Number(body.sort_order) : cur.sort_order,
+          weekdays: body.weekdays !== undefined ? normalizeWeekdays(body.weekdays) : cur.weekdays,
           updated_at: now,
           exercises: nextExercises,
         };
@@ -2744,8 +2758,8 @@ export async function handleBrowserApi(input: string, init?: RequestInit): Promi
         if (Array.isArray(body.routines)) {
           for (const raw of body.routines) {
             if (!raw || typeof raw !== 'object') continue;
-            const r = raw as Routine;
-            if (!r.id || !r.profile_id || !r.title) continue;
+            if (!(raw as Routine).id || !(raw as Routine).profile_id || !(raw as Routine).title) continue;
+            const r = withWeekdays(raw as Routine);
             const idx = state.routines.findIndex((x) => x.id === r.id);
             if (idx >= 0) state.routines[idx] = r;
             else state.routines.push(r);

@@ -4,6 +4,7 @@ import { backfillWorkoutCaloriesMigration } from './20261203_001_backfill_workou
 import { oauthMigration } from './20261206_001_oauth';
 import { gymsMigration } from './20261206_003_gyms';
 import { netWorkoutCaloriesMigration } from './20261209_001_backfill_net_workout_calories';
+import { routineWeekdaysMigration } from './20261217_001_routine_weekdays';
 
 export type { Migration } from './types';
 
@@ -12,6 +13,7 @@ export const MIGRATIONS: Migration[] = [
   oauthMigration,
   gymsMigration,
   netWorkoutCaloriesMigration,
+  routineWeekdaysMigration,
 ];
 
 export function runMigrations(db: SqliteDatabase): void {

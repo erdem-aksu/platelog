@@ -118,6 +118,8 @@ export interface Routine {
   title: string;
   notes: string | null;
   sort_order: number;
+  /** Planned training days, 0 = Sunday (Date.getDay()). Empty for routines without fixed days. */
+  weekdays: number[];
   created_at: string;
   updated_at: string;
   exercises: RoutineExercise[];
