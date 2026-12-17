@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDialog } from '@/components/DialogProvider';
 import { apiFetch } from '@/lib/api-client';
 import {
@@ -11,7 +11,7 @@ import {
   shiftDateKey,
 } from '@/lib/nutrition';
 import { msg, localeTag, t } from '@/lib/i18n';
-import type { NutritionWeekReport } from '@/lib/types';
+import type { NutritionReportDay, NutritionWeekReport } from '@/lib/types';
 
 const WEEKDAY_LABELS = [msg('Pzt'), msg('Sal'), msg('Çar'), msg('Per'), msg('Cum'), msg('Cmt'), msg('Paz')];
 
@@ -39,6 +39,13 @@ export function NutritionReportTab({
   const [selectedDate, setSelectedDate] = useState(today);
   const [report, setReport] = useState<NutritionWeekReport | null>(null);
   const [loading, setLoading] = useState(true);
+  // Both selections are tied to the profile and week they were made in.
+  const viewKey = `${profileId}|${selectedDate}`;
+  const [selectedDay, setSelectedDay] = useState<{ key: string; idx: number | null } | null>(null);
+  const [openRow, setOpenRow] = useState<{ key: string; dateKey: string | null } | null>(null);
+  const todayIdx = report ? report.days.findIndex((day) => day.date_key === today) : -1;
+  const selectedDayIdx = selectedDay?.key === viewKey ? selectedDay.idx : todayIdx >= 0 ? todayIdx : null;
+  const openDateKey = openRow?.key === viewKey ? openRow.dateKey : null;
 
   useEffect(() => {
     let active = true;
@@ -237,6 +244,11 @@ export function NutritionReportTab({
               {t('Çubuk yüksekliği kaloriyi, renkli bölümler makro kcal payını gösterir.')}
             </p>
 
+            <SelectedDayReadout
+              day={selectedDayIdx !== null ? report.days[selectedDayIdx] ?? null : null}
+              weekdayLabel={selectedDayIdx !== null ? t(WEEKDAY_LABELS[selectedDayIdx]) : ''}
+            />
+
             {(() => {
               const highestValue = Math.max(
                 report.goals.calorie_target,
@@ -272,15 +284,20 @@ export function NutritionReportTab({
                         const carbsShare = macroKcal > 0 ? (day.carbs_g * 4 * 100) / macroKcal : 0;
                         const fatShare = macroKcal > 0 ? (day.fat_g * 9 * 100) / macroKcal : 0;
                         const barHeight = (day.calories / chartMaximum) * 100;
-                        const macroText = t('P {p}g · K {c}g · Y {f}g', {
-                          p: formatNumber(day.protein_g),
-                          c: formatNumber(day.carbs_g),
-                          f: formatNumber(day.fat_g),
-                        });
-                        const tooltip = `${t(WEEKDAY_LABELS[index])} ${day.date_key}: ${formatNumber(day.calories)} kcal · ${macroText}${day.burned_calories > 0 ? ` · ${t('Harcama {kcal} kcal', { kcal: formatNumber(day.burned_calories) })}` : ''}`;
+                        const isSelected = index === selectedDayIdx;
+                        const dimmed = selectedDayIdx !== null && !isSelected;
 
                         return (
-                          <div key={day.date_key} className="relative h-full min-w-0" title={tooltip}>
+                          <button
+                            key={day.date_key}
+                            type="button"
+                            onClick={() => setSelectedDay({ key: viewKey, idx: isSelected ? null : index })}
+                            aria-pressed={isSelected}
+                            aria-label={`${t(WEEKDAY_LABELS[index])} ${formatShortDate(day.date_key)}`}
+                            className={`relative h-full min-w-0 rounded-md transition-opacity ${
+                              isSelected ? 'bg-accent-soft' : ''
+                            } ${dimmed ? 'opacity-50' : ''}`}
+                          >
                             <span
                               className="absolute left-1/2 z-30 -translate-x-1/2 whitespace-nowrap text-[9px] font-semibold text-fg"
                               style={{ bottom: `calc(${barHeight}% + 2px)` }}
@@ -303,14 +320,14 @@ export function NutritionReportTab({
                                 )}
                               </div>
                             )}
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
                   </div>
                   <div className="ml-8 mt-1 grid grid-cols-7 gap-1 text-center text-[10px] text-muted">
                     {report.days.map((day, index) => (
-                      <div key={day.date_key}>
+                      <div key={day.date_key} className={index === selectedDayIdx ? 'text-accent-text' : ''}>
                         <div className="font-semibold">{t(WEEKDAY_LABELS[index])}</div>
                         <div>{day.date_key.slice(-2)}</div>
                       </div>
@@ -335,50 +352,149 @@ export function NutritionReportTab({
               </span>
             </div>
 
-            <div className="mt-3 overflow-hidden rounded-xl border border-line">
-              <div className="grid grid-cols-[minmax(0,1.2fr)_repeat(6,minmax(0,1fr))] gap-1 bg-subtle px-2 py-2 text-[10px] font-semibold text-muted">
-                <span>{t('Gün')}</span>
-                <span className="text-right">kcal</span>
-                <span className="text-right text-blue-500">P (g)</span>
-                <span className="text-right text-amber-500">{t('K (g)')}</span>
-                <span className="text-right text-rose-500">{t('Y (g)')}</span>
-                <span className="text-right text-emerald-500">{t('Harcama')}</span>
-                <span className="text-right">{t('Net')}</span>
-              </div>
+            <div className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line">
               {report.days.map((day, index) => (
-                <div
+                <DayRow
                   key={day.date_key}
-                  className="grid grid-cols-[minmax(0,1.2fr)_repeat(6,minmax(0,1fr))] gap-1 border-t border-line px-2 py-2 text-[10px] text-fg"
-                >
-                  <span>{`${t(WEEKDAY_LABELS[index])} ${day.date_key.slice(-2)}`}</span>
-                  <span className="text-right">{day.has_logs ? formatNumber(day.calories) : '—'}</span>
-                  <span className="text-right">{day.has_logs ? formatNumber(day.protein_g) : '—'}</span>
-                  <span className="text-right">{day.has_logs ? formatNumber(day.carbs_g) : '—'}</span>
-                  <span className="text-right">{day.has_logs ? formatNumber(day.fat_g) : '—'}</span>
-                  <span className="text-right text-emerald-500">
-                    {day.burned_calories > 0 ? formatNumber(day.burned_calories) : '—'}
-                  </span>
-                  <span
-                    className={`text-right font-semibold ${
-                      day.net_calories === null || day.net_calories <= 0
-                        ? 'text-fg'
-                        : 'text-rose-500'
-                    }`}
-                    title={t('BMR: {bmr} kcal · Günlük hareket: {movement} kcal · Antrenman: {workout} kcal · Aktivite: {activity} kcal', {
-                      bmr: formatNumber(day.bmr_calories),
-                      movement: formatNumber(day.movement_calories),
-                      workout: formatNumber(day.workout_calories),
-                      activity: formatNumber(day.manual_burn_calories),
-                    })}
-                  >
-                    {day.net_calories === null ? '—' : formatNumber(day.net_calories)}
-                  </span>
-                </div>
+                  day={day}
+                  weekdayLabel={t(WEEKDAY_LABELS[index])}
+                  open={openDateKey === day.date_key}
+                  onToggle={() =>
+                    setOpenRow({ key: viewKey, dateKey: openDateKey === day.date_key ? null : day.date_key })
+                  }
+                />
               ))}
             </div>
           </section>
         </>
       ) : null}
+    </div>
+  );
+}
+
+function netClass(net: number | null): string {
+  return net === null || net <= 0 ? 'text-fg' : 'text-rose-500';
+}
+
+function SelectedDayReadout({
+  day,
+  weekdayLabel,
+}: {
+  day: NutritionReportDay | null;
+  weekdayLabel: string;
+}) {
+  return (
+    <div className="mt-3 flex min-h-[3.25rem] flex-col justify-center rounded-xl bg-subtle px-3 py-2">
+      {day ? (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold text-fg">
+              {weekdayLabel} · {formatShortDate(day.date_key)}
+            </span>
+            <span className="text-sm font-bold text-fg">
+              {day.has_logs ? `${formatNumber(day.calories)} kcal` : t('Kayıt yok')}
+            </span>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-semibold">
+            {day.has_logs && (
+              <>
+                <span className="text-blue-500">P {formatNumber(day.protein_g)}g</span>
+                <span className="text-amber-500">{t('K')} {formatNumber(day.carbs_g)}g</span>
+                <span className="text-rose-500">{t('Y')} {formatNumber(day.fat_g)}g</span>
+              </>
+            )}
+            <span className="text-emerald-500">
+              {t('Harcama')} {day.burned_calories > 0 ? formatNumber(day.burned_calories) : '—'}
+            </span>
+            <span className={netClass(day.net_calories)}>
+              {t('Net')} {day.net_calories === null ? '—' : formatNumber(day.net_calories)}
+            </span>
+          </div>
+        </>
+      ) : (
+        <p className="text-center text-[11px] text-muted">{t('Ayrıntılar için bir çubuğa dokunun.')}</p>
+      )}
+    </div>
+  );
+}
+
+function DayRow({
+  day,
+  weekdayLabel,
+  open,
+  onToggle,
+}: {
+  day: NutritionReportDay;
+  weekdayLabel: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const breakdown: Array<[string, number]> = [
+    ['BMR', day.bmr_calories],
+    [t('Günlük hareket'), day.movement_calories],
+    [t('Antrenman'), day.workout_calories],
+    [t('Aktivite'), day.manual_burn_calories],
+  ];
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs"
+      >
+        <span className="w-14 shrink-0 font-semibold text-fg">
+          {weekdayLabel} {day.date_key.slice(-2)}
+        </span>
+        <span className="flex-1 text-fg">{day.has_logs ? `${formatNumber(day.calories)} kcal` : '—'}</span>
+        <span className={`font-semibold ${netClass(day.net_calories)}`}>
+          {day.net_calories === null ? '' : `${t('Net')} ${formatNumber(day.net_calories)}`}
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="space-y-2 bg-subtle/60 px-3 pb-3 pt-2 text-xs">
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <div className="text-[10px] text-muted">Protein</div>
+              <div className="font-semibold text-blue-500">
+                {day.has_logs ? `${formatNumber(day.protein_g)} g` : '—'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-muted">{t('Karbonhidrat')}</div>
+              <div className="font-semibold text-amber-500">
+                {day.has_logs ? `${formatNumber(day.carbs_g)} g` : '—'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-muted">{t('Yağ')}</div>
+              <div className="font-semibold text-rose-500">
+                {day.has_logs ? `${formatNumber(day.fat_g)} g` : '—'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-muted">{t('Harcama')}</div>
+              <div className="font-semibold text-emerald-500">
+                {day.burned_calories > 0 ? `${formatNumber(day.burned_calories)} kcal` : '—'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-muted">{t('Net')}</div>
+              <div className={`font-semibold ${netClass(day.net_calories)}`}>
+                {day.net_calories === null ? '—' : `${formatNumber(day.net_calories)} kcal`}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-0.5 border-t border-line pt-2 text-[10px] text-muted">
+            {breakdown.map(([label, value]) => (
+              <span key={label}>
+                {label}: <span className="font-semibold text-fg-secondary">{formatNumber(value)} kcal</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
