@@ -504,6 +504,8 @@ export interface DailyNutritionResponse {
   meals: Record<MealType, NutritionLogEntry[]>;
   hydration_ml: number;
   hydration_entries: HydrationLogEntry[];
+  /** Any water logged in the last 30 days; the card stays hidden otherwise. */
+  hydration_recent: boolean;
   workouts: DailyWorkoutBadge[];
   burn_entries: CalorieBurnLogEntry[];
   energy_balance: DailyEnergyBalance;

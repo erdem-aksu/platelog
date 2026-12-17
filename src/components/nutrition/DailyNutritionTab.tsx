@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  Activity,
   Apple,
   Calendar,
   ChevronLeft,
@@ -11,7 +10,6 @@ import {
   Coffee,
   Copy,
   Droplets,
-  Dumbbell,
   Flame,
   Moon,
   Plus,
@@ -21,7 +19,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DAILY_MOVEMENT_LABELS,
   MEAL_LABELS,
   MEAL_ORDER,
   formatDateLabel,
@@ -33,6 +30,8 @@ import { useDialog } from '@/components/DialogProvider';
 import { ViewportPortal } from '@/components/ViewportPortal';
 import { DailyNutritionSkeleton } from '@/components/Skeleton';
 import { FoodPickerModal } from './FoodPickerModal';
+import { EnergyBalanceSheet, deficitLabel, deficitTextClass, getEnergyBalanceView } from './EnergyBalanceSheet';
+import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import type { DailyNutritionResponse, MealType, NutritionLogEntry, CalorieBurnLogEntry } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 import { msg, getLocale, localeTag, t } from '@/lib/i18n';
@@ -68,6 +67,9 @@ export function DailyNutritionTab({
   onDateKeyChange: setDateKey,
 }: DailyNutritionTabProps) {
   const { toast } = useDialog();
+  const router = useRouter();
+  const [balanceOpen, setBalanceOpen] = useState(false);
+  const [showWater, setShowWater] = useState(false);
   const [data, setData] = useState<DailyNutritionResponse | null>(null);
   const [loadedProfileId, setLoadedProfileId] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -347,6 +349,13 @@ export function DailyNutritionTab({
     }
   }
 
+  async function openWorkoutFromSheet(href: string) {
+    setBalanceOpen(false);
+    // The sheet's Back-button history entry must be popped before navigating, or the pop undoes the push.
+    await waitForModalHistoryToSettle();
+    router.push(href);
+  }
+
   const todayKey = getLocalDateKey();
 
   if (!data || loadedProfileId !== profileId) {
@@ -370,23 +379,9 @@ export function DailyNutritionTab({
 
   const totalEntriesCount = MEAL_ORDER.reduce((sum, m) => sum + (data.meals[m]?.length || 0), 0);
 
-  const eb = data.energy_balance ?? {
-    bmr: 1700,
-    sedentary_bmr: 2040,
-    movement_calories: 340,
-    base_burn_calories: 2040,
-    calorie_estimate_source: 'movement_level' as const,
-    weight_kg_used: 75,
-    has_weight_measurement: false,
-    workout_calories: 0,
-    manual_burn_calories: 0,
-    exercise_calories: 0,
-  };
-  const burnEntries = data.burn_entries ?? [];
-  const baseBurn = eb.base_burn_calories;
-  const totalBurned = baseBurn + eb.exercise_calories;
-  const deficit = Math.round(totalBurned - totals.calories);
-  const intakePctOfBurn = Math.min(100, Math.round((totals.calories / Math.max(1, totalBurned)) * 100));
+  const showHydration = showWater || data.hydration_recent || data.hydration_entries.length > 0;
+  const balanceView = getEnergyBalanceView(data);
+  const { eb, baseBurn, totalBurned, deficit } = balanceView;
 
   return (
     <div className={`space-y-4 transition-opacity duration-150 ${loading ? 'opacity-70' : 'opacity-100'}`}>
@@ -485,23 +480,48 @@ export function DailyNutritionTab({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">
-                {t('Lif')}: <strong className="text-fg">{totals.fiber_g}g</strong>
-              </span>
-              {data?.workouts.map((w) => (
-                <span
-                  key={w.id}
-                  className="inline-flex items-center gap-1 rounded-md bg-done px-2 py-0.5 font-medium text-emerald-500"
-                >
-                  <Dumbbell className="h-3 w-3" />
-                  {w.title} · {t('{m} dk', { m: w.duration_minutes })}
-                  {w.calories_burned && w.calories_burned > 0 ? ` · ${w.calories_burned} kcal` : ''}
-                </span>
-              ))}
+            <div className="text-[11px] text-muted">
+              {t('Lif')}: <strong className="text-fg">{totals.fiber_g}g</strong>
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setBalanceOpen(true)}
+          className="grid w-full grid-cols-3 gap-2.5 text-left"
+          aria-haspopup="dialog"
+          title={t('Harcama dökümü')}
+        >
+          <span className="rounded-xl border border-line bg-subtle/40 px-2.5 py-2">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-muted">
+              <Flame className="h-3 w-3 text-orange-500" />
+              {deficitLabel(deficit)}
+            </span>
+            <span className={`mt-0.5 block text-base font-bold ${deficitTextClass(deficit)}`}>
+              {Math.abs(deficit)}
+              <span className="ml-0.5 text-[11px] font-medium text-muted">kcal</span>
+            </span>
+          </span>
+          <span className="rounded-xl border border-line bg-subtle/40 px-2.5 py-2">
+            <span className="block text-[11px] font-medium text-muted">{t('Harcanan')}</span>
+            <span className="mt-0.5 block text-base font-bold text-fg">
+              {totalBurned}
+              <span className="ml-0.5 text-[11px] font-medium text-muted">kcal</span>
+            </span>
+          </span>
+          <span className="rounded-xl border border-line bg-subtle/40 px-2.5 py-2">
+            <span className="flex items-center justify-between text-[11px] font-medium text-muted">
+              {t('Temel + Egz.')}
+              <ChevronRight className="h-3 w-3" />
+            </span>
+            <span className="mt-0.5 block text-base font-bold text-fg">
+              {baseBurn}
+              <span className="text-[11px] font-medium text-muted"> + </span>
+              {eb.exercise_calories}
+            </span>
+          </span>
+        </button>
 
         {/* Macro Bars */}
         <div className="grid grid-cols-3 gap-2.5">
@@ -558,197 +578,6 @@ export function DailyNutritionTab({
             {t('Dünkü Tüm Öğünleri Bugüne Kopyala')}
           </button>
         )}
-      </div>
-
-      {/* Energy Balance (Calories In vs Out / Deficit) */}
-      <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Flame className="h-4 w-4 text-orange-500" />
-            <span className="text-xs font-semibold text-fg">{t('Kalori Dengesi (Alınan / Harcanan)')}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setBurnModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl bg-orange-500/15 px-2.5 py-1 text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-500/25"
-            >
-              <Plus className="h-3 w-3" />
-              {t('Aktivite')}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl border border-line bg-subtle/40 px-2 py-2">
-            <div className="text-[10px] font-medium text-muted">{t('Alınan')}</div>
-            <div className="mt-0.5 text-sm font-bold text-fg">{totals.calories} kcal</div>
-          </div>
-          <div className="rounded-xl border border-line bg-subtle/40 px-2 py-2">
-            <div className="text-[10px] font-medium text-muted">{t('Harcanan')}</div>
-            <div className="mt-0.5 text-sm font-bold text-orange-500">{totalBurned} kcal</div>
-          </div>
-          <div className="rounded-xl border border-line bg-subtle/40 px-2 py-2">
-            <div className="text-[10px] font-medium text-muted">
-              {deficit > 0 ? t('Kalori Açığı') : deficit < 0 ? t('Kalori Fazlası') : t('Dengede')}
-            </div>
-            <div
-              className={`mt-0.5 text-sm font-bold ${
-                deficit > 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : deficit < 0
-                    ? 'text-amber-500'
-                    : 'text-fg'
-              }`}
-            >
-              {deficit > 0 ? `-${deficit}` : deficit < 0 ? `+${Math.abs(deficit)}` : '0'} kcal
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
-            <div
-              className={`h-full rounded-full transition-all ${
-                deficit < 0 ? 'bg-amber-500' : 'bg-emerald-500'
-              }`}
-              style={{ width: `${intakePctOfBurn}%` }}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted">
-            <button
-              type="button"
-              onClick={onOpenGoals}
-              className="hover:text-fg text-left"
-              title={t('Boy, doğum yılı, cinsiyet ve günlük hareket düzeyini düzenle')}
-            >
-              {t('Bazal + günlük hareket:')}{' '}
-              <strong className="text-fg">{baseBurn} kcal</strong> (BMR {eb.bmr} +{' '}
-              {eb.movement_calories}) · {eb.weight_kg_used} kg
-              {!eb.has_weight_measurement && ` ${t('(varsayılan)')}`}
-            </button>
-            <span className="text-right">
-              {eb.calorie_estimate_source === 'weight_trend'
-                ? t('Kilo eğilimine göre kalibre')
-                : t(DAILY_MOVEMENT_LABELS[goals.daily_movement_level])}
-            </span>
-            <span>
-              {t('Egzersiz')}: <strong className="text-orange-500">+{eb.exercise_calories} kcal</strong>
-              {eb.exercise_calories > 0 && (
-                <> {t('(Antrenman {workout} + Manuel {manual})', { workout: eb.workout_calories, manual: eb.manual_burn_calories })}</>
-              )}
-            </span>
-          </div>
-        </div>
-
-        {(data.workouts.length > 0 || burnEntries.length > 0) && (
-          <div className="divide-y divide-line/60 rounded-xl border border-line bg-subtle/30 overflow-hidden">
-            {data.workouts.map((w) => (
-              <Link
-                key={`bal-w-${w.id}`}
-                href={`/history/detail?id=${encodeURIComponent(w.id)}`}
-                className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-subtle/60 transition-colors"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-fg">{w.title}</div>
-                    <div className="text-[11px] text-muted">{t('Antrenman · {m} dk', { m: w.duration_minutes })}</div>
-                  </div>
-                </div>
-                {w.calories_burned !== null && w.calories_burned !== undefined && w.calories_burned > 0 ? (
-                  <span className="shrink-0 text-xs font-semibold text-orange-500">
-                    {w.calories_burned} kcal
-                  </span>
-                ) : (
-                  <span className="shrink-0 text-[11px] font-medium text-accent-text">
-                    {t('Kalori gir →')}
-                  </span>
-                )}
-              </Link>
-            ))}
-
-            {burnEntries.map((entry) => (
-              <div
-                key={`bal-b-${entry.id}`}
-                className="flex items-center justify-between gap-2 px-3 py-2"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <Activity className="h-3.5 w-3.5 shrink-0 text-orange-500" />
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-fg">{entry.title}</div>
-                    {(entry.duration_minutes || entry.notes) && (
-                      <div className="truncate text-[11px] text-muted">
-                        {[
-                          entry.duration_minutes ? t('{m} dk', { m: entry.duration_minutes }) : null,
-                          entry.notes,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs font-semibold text-orange-500">
-                    {entry.calories} kcal
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteBurn(entry)}
-                    className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-rose-500"
-                    aria-label={t('Aktiviteyi sil')}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Hydration Card */}
-      <div className="rounded-2xl border border-line bg-card p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Droplets className="h-4 w-4 text-sky-500" />
-            <span className="text-xs font-semibold text-fg">{t('Günlük Su')}</span>
-          </div>
-          <div className="text-xs font-semibold text-fg">
-            {(waterMl / 1000).toFixed(2)}{' '}
-            <span className="font-normal text-muted">/ {(waterTarget / 1000).toFixed(2)} L</span>
-          </div>
-        </div>
-
-        <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
-          <div
-            className="h-full rounded-full bg-sky-500 transition-all"
-            style={{ width: `${waterPct}%` }}
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {[250, 500, 1000].map((ml) => (
-            <button
-              key={ml}
-              type="button"
-              onClick={() => handleAddWater(ml)}
-              className="flex-1 rounded-xl border border-line bg-subtle py-1.5 text-xs font-medium text-fg hover:border-sky-500/50"
-            >
-              +{ml} ml
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={!data?.hydration_entries?.length}
-            onClick={handleUndoWater}
-            className="inline-flex items-center gap-1 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs text-muted hover:text-fg disabled:opacity-40"
-            title={t('Son su kaydını geri al')}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-        </div>
       </div>
 
       {/* Meal Sections */}
@@ -845,6 +674,70 @@ export function DailyNutritionTab({
           );
         })}
       </div>
+
+      {showHydration ? (
+        <div className="rounded-2xl border border-line bg-card p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Droplets className="h-4 w-4 text-sky-500" />
+              <span className="text-xs font-semibold text-fg">{t('Günlük Su')}</span>
+            </div>
+            <div className="text-xs font-semibold text-fg">
+              {(waterMl / 1000).toFixed(2)}{' '}
+              <span className="font-normal text-muted">/ {(waterTarget / 1000).toFixed(2)} L</span>
+            </div>
+          </div>
+  
+          <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
+            <div
+              className="h-full rounded-full bg-sky-500 transition-all"
+              style={{ width: `${waterPct}%` }}
+            />
+          </div>
+  
+          <div className="flex items-center gap-1.5">
+            {[250, 500, 1000].map((ml) => (
+              <button
+                key={ml}
+                type="button"
+                onClick={() => handleAddWater(ml)}
+                className="flex-1 rounded-xl border border-line bg-subtle py-1.5 text-xs font-medium text-fg hover:border-sky-500/50"
+              >
+                +{ml} ml
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={!data?.hydration_entries?.length}
+              onClick={handleUndoWater}
+              className="inline-flex items-center gap-1 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs text-muted hover:text-fg disabled:opacity-40"
+              title={t('Son su kaydını geri al')}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setShowWater(true)} className="mx-auto block text-[11px] text-muted hover:text-fg">
+          {t('Su takibini göster')}
+        </button>
+      )}
+
+      {/* Rendered before the other modals so that they stack above the sheet. */}
+      {balanceOpen && (
+        <EnergyBalanceSheet
+          data={data}
+          view={balanceView}
+          onClose={() => setBalanceOpen(false)}
+          onOpenGoals={() => {
+            setBalanceOpen(false);
+            onOpenGoals();
+          }}
+          onAddActivity={() => setBurnModalOpen(true)}
+          onOpenWorkout={openWorkoutFromSheet}
+          onDeleteBurn={handleDeleteBurn}
+        />
+      )}
 
       {/* Food Picker Modal */}
       <FoodPickerModal

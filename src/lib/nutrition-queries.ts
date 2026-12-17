@@ -983,6 +983,10 @@ export function getDailyNutrition(profileId?: string, dateKey = getLocalDateKey(
   totals.fiber_g = roundTo(totals.fiber_g, 1);
 
   const hydration = getDailyHydration(pid, dateKey);
+  const hydrationRecent =
+    db
+      .prepare('SELECT 1 FROM hydration_logs WHERE profile_id = ? AND date_key >= ? LIMIT 1')
+      .get(pid, shiftDateKey(getLocalDateKey(), -30)) !== undefined;
 
   // Match workouts completed on that local date
   const prevDay = shiftDateKey(dateKey, -1);
@@ -1061,6 +1065,7 @@ export function getDailyNutrition(profileId?: string, dateKey = getLocalDateKey(
     meals,
     hydration_ml: hydration.total_ml,
     hydration_entries: hydration.entries,
+    hydration_recent: hydrationRecent,
     workouts,
     burn_entries: burnData.entries,
     energy_balance,

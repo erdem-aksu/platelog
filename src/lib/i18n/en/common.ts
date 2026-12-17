@@ -126,4 +126,8 @@ export const common: Dictionary = {
   'Y': 'F',
   'Ayrıntılar için bir çubuğa dokunun.': 'Tap a bar for details.',
   'Günlük hareket': 'Daily movement',
+  'Harcama dökümü': 'Burn breakdown',
+  'Temel + Egz.': 'Base + Ex.',
+  'Su takibini göster': 'Show water tracking',
+  'Aktivite Ekle': 'Add activity',
 };

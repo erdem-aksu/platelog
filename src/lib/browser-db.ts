@@ -1073,6 +1073,9 @@ function getDailyNutritionData(state: BrowserDbState, profileId: string, dateKey
     meals,
     hydration_ml: hydrationMl,
     hydration_entries: hydrationEntries,
+    hydration_recent: state.hydrationLogs.some(
+      (h) => h.profile_id === profileId && h.date_key >= shiftDateKey(getLocalDateKey(), -30)
+    ),
     workouts,
     burn_entries: burnEntries,
     energy_balance,
