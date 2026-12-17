@@ -205,6 +205,8 @@ export interface ActiveWorkoutDraft {
     notes: string;
     rest_seconds: number;
     superset_id: number | null;
+    /** The lifter's own collapse/expand choice; unset lets the card follow its status. */
+    collapsed?: boolean;
     previous_sets: WorkoutSet[];
     sets: Array<{
       draft_key: string;

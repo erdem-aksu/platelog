@@ -6,6 +6,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
   Disc,
   Dumbbell,
   Flame,
@@ -13,6 +15,7 @@ import {
   MoreVertical,
   Plus,
   RefreshCw,
+  SkipForward,
   Timer,
   Trash2,
   Trophy,
@@ -49,6 +52,7 @@ import type { ActiveWorkoutDraft, ExercisePR, ExerciseTemplate, SetType, Workout
 import { apiFetch, withBasePath } from '@/lib/api-client';
 import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import { t } from '@/lib/i18n';
+import { computeExerciseStatuses, summarizeCompletedSets } from '@/lib/workout-helpers';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -81,6 +85,9 @@ export default function ActiveWorkoutPage() {
   const [detailExId, setDetailExId] = useState<string | null>(null);
   const [menuOpenIdx, setMenuOpenIdx] = useState<number | null>(null);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
+  const [activeExKey, setActiveExKey] = useState<string | null>(null);
+  const [notesOpenKeys, setNotesOpenKeys] = useState<Set<string>>(new Set());
+  const [doneOpenKeys, setDoneOpenKeys] = useState<Set<string>>(new Set());
   const [updateRoutineOnSave, setUpdateRoutineOnSave] = useState(true);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -284,6 +291,27 @@ export default function ActiveWorkoutPage() {
     return { volume, completedSets, totalSets, prCount: prSetKeys.size };
   }, [draft, prSetKeys]);
 
+  const exerciseStatuses = useMemo(
+    () => computeExerciseStatuses(draft?.exercises ?? [], activeExKey ?? undefined),
+    [draft?.exercises, activeExKey]
+  );
+
+  function toggleKey(setKeys: typeof setNotesOpenKeys, key: string) {
+    setKeys((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  function setCollapsed(key: string, collapsed: boolean) {
+    setDraft((prev) =>
+      prev
+        ? { ...prev, exercises: prev.exercises.map((e) => (e.draft_key === key ? { ...e, collapsed } : e)) }
+        : prev
+    );
+  }
+
   function startRestTimer(seconds: number) {
     if (seconds <= 0) return;
     unlockTimerAudio();
@@ -409,6 +437,8 @@ export default function ActiveWorkoutPage() {
     setIdx: number,
     patch: Partial<ActiveWorkoutDraft['exercises'][number]['sets'][number]>
   ) {
+    const key = draft?.exercises[exIdx]?.draft_key;
+    if (key) setActiveExKey(key);
     setDraft((prev) => {
       if (!prev) return prev;
       return {
@@ -545,6 +575,7 @@ export default function ActiveWorkoutPage() {
       }
 
       if (nextScrollKey) {
+        setActiveExKey(nextScrollKey);
         const keyToScroll = nextScrollKey;
         window.setTimeout(() => {
           exerciseCardRefs.current[keyToScroll]?.scrollIntoView({
@@ -935,15 +966,75 @@ export default function ActiveWorkoutPage() {
                 : mode === 'distance_duration'
                   ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,0.95fr)_minmax(0,1.1fr)_72px]'
                   : 'grid-cols-[36px_minmax(0,1fr)_minmax(0,2fr)_72px]';
+            const status = exerciseStatuses[exIdx];
+            const doneCount = ex.sets.filter((st) => st.completed).length;
+            const notesOpen = notesOpenKeys.has(ex.draft_key);
+            const doneOpen = doneOpenKeys.has(ex.draft_key);
+            const setCardRef = (el: HTMLDivElement | null) => {
+              exerciseCardRefs.current[ex.draft_key] = el;
+            };
+
+            if (status === 'done' && !doneOpen) {
+              return (
+                <div key={ex.draft_key} ref={setCardRef} className="scroll-mt-32">
+                  <button
+                    type="button"
+                    onClick={() => toggleKey(setDoneOpenKeys, ex.draft_key)}
+                    className="flex w-full items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-done px-3.5 py-2.5 text-left"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                      <Check className="h-4 w-4" strokeWidth={3} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{ex.title}</span>
+                    <span className="shrink-0 text-xs font-semibold text-emerald-500">
+                      {summarizeCompletedSets(ex.sets, ex.type)}
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
+                  </button>
+                </div>
+              );
+            }
+
+            if (status !== 'done' && (ex.collapsed ?? status === 'skipped')) {
+              return (
+                <div key={ex.draft_key} ref={setCardRef} className="scroll-mt-32">
+                  <button
+                    type="button"
+                    onClick={() => setCollapsed(ex.draft_key, false)}
+                    className="flex w-full items-center gap-2.5 rounded-2xl border border-dashed border-strong bg-card px-3.5 py-2.5 text-left"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-subtle text-muted">
+                      <SkipForward className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-muted">{ex.title}</span>
+                    <span className="shrink-0 text-xs font-semibold text-muted">
+                      {doneCount === 0 ? t('Atlandı') : t('{done}/{total} set', { done: doneCount, total: ex.sets.length })}
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
+                  </button>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={ex.draft_key}
-                ref={(el) => {
-                  exerciseCardRefs.current[ex.draft_key] = el;
-                }}
+                ref={setCardRef}
                 style={ss ? { borderLeftColor: ss.border, borderLeftWidth: '4px' } : undefined}
-                className="relative scroll-mt-32 rounded-2xl border border-line bg-card p-3.5 space-y-3 shadow-xs"
+                className={`relative scroll-mt-32 rounded-2xl border bg-card p-3.5 space-y-3 shadow-xs ${
+                  status === 'current' ? 'border-accent ring-2 ring-accent/25' : 'border-line'
+                }`}
               >
+                {status === 'done' && (
+                  <button
+                    type="button"
+                    onClick={() => toggleKey(setDoneOpenKeys, ex.draft_key)}
+                    className="flex w-full items-center justify-center gap-1 rounded-lg py-1 text-[11px] font-semibold text-emerald-500"
+                  >
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} /> {t('Tamamlandı · Küçült')}
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 {ss && (
                   <div className="flex items-center justify-between">
                     <span
@@ -967,7 +1058,14 @@ export default function ActiveWorkoutPage() {
                         <Dumbbell className="h-4 w-4 text-slate-400" />
                       )}
                     </div>
-                    <span className="truncate text-sm font-bold text-accent-text">{ex.title}</span>
+                    <span className="min-w-0">
+                      {status === 'current' && (
+                        <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-accent-text">
+                          {t('Şimdi')} · {t('{done}/{total} set', { done: doneCount, total: ex.sets.length })}
+                        </span>
+                      )}
+                      <span className="block truncate text-sm font-bold text-accent-text">{ex.title}</span>
+                    </span>
                   </button>
 
                   <div className="flex shrink-0 items-center gap-1">
@@ -996,6 +1094,17 @@ export default function ActiveWorkoutPage() {
                         title={t('Bu hareket için plaka hesapla')}
                       >
                         <Disc className="h-4 w-4" />
+                      </button>
+                    )}
+                    {status !== 'done' && (
+                      <button
+                        type="button"
+                        onClick={() => setCollapsed(ex.draft_key, true)}
+                        className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-fg"
+                        title={t('Küçült')}
+                        aria-label={t('Hareketi küçült')}
+                      >
+                        <ChevronUp className="h-4 w-4" />
                       </button>
                     )}
                     <button
@@ -1054,23 +1163,45 @@ export default function ActiveWorkoutPage() {
                   </div>
                 )}
 
-                <AutoResizeTextarea
-                  value={ex.notes}
-                  onChange={(e) =>
-                    setDraft((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            exercises: prev.exercises.map((item, i) =>
-                              i === exIdx ? { ...item, notes: e.target.value } : item
-                            ),
-                          }
-                        : prev
-                    )
-                  }
-                  placeholder={t('Hareket notu...')}
-                  className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
-                />
+                {notesOpen ? (
+                  <div className="space-y-1">
+                    <AutoResizeTextarea
+                      value={ex.notes}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                exercises: prev.exercises.map((item, i) =>
+                                  i === exIdx ? { ...item, notes: e.target.value } : item
+                                ),
+                              }
+                            : prev
+                        )
+                      }
+                      placeholder={t('Hareket notu...')}
+                      className="w-full rounded-xl border border-line bg-input px-3 py-2 text-xs leading-relaxed text-fg-secondary outline-none focus:border-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => toggleKey(setNotesOpenKeys, ex.draft_key)}
+                      className="inline-flex items-center gap-1 px-1 text-[11px] font-semibold text-muted hover:text-fg"
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" /> {t('Notu gizle')}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleKey(setNotesOpenKeys, ex.draft_key)}
+                    className="flex w-full items-center gap-1.5 rounded-xl bg-subtle px-3 py-2 text-left text-xs text-fg-secondary"
+                  >
+                    <span className={`min-w-0 flex-1 truncate ${ex.notes.trim() ? '' : 'text-muted'}`}>
+                      {ex.notes.trim() ? ex.notes.trim().split('\n')[0] : t('Not ekle...')}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
+                  </button>
+                )}
 
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 text-accent-text">

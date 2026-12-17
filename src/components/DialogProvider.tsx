@@ -110,7 +110,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
       {/* Floating Toasts */}
       {toasts.length > 0 && (
         <div
-          className="pointer-events-none fixed left-3 right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[80] mx-auto flex max-w-lg flex-col gap-2"
+          className="pointer-events-none fixed left-3 right-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-[80] mx-auto flex max-w-lg flex-col gap-2"
           role="status"
           aria-live="polite"
         >

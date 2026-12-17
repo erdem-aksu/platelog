@@ -60,4 +60,12 @@ export const common: Dictionary = {
   'İstek gövdesi geçerli bir JSON değil.': 'Request body is not valid JSON.',
   'Set silindi.': 'Set removed.',
   'Geri Al': 'Undo',
+  'Atlandı': 'Skipped',
+  '{done}/{total} set': '{done}/{total} sets',
+  'Tamamlandı · Küçült': 'Done · Collapse',
+  'Şimdi': 'Now',
+  'Küçült': 'Collapse',
+  'Hareketi küçült': 'Collapse exercise',
+  'Notu gizle': 'Hide note',
+  'Not ekle...': 'Add a note...',
 };
