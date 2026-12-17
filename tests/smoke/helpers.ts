@@ -35,14 +35,13 @@ export async function startNewRoutine(page: Page, title: string, exercises: numb
   await page.getByRole('button', { name: 'Add Exercise' }).click();
   for (let i = 0; i < exercises; i++) await page.getByTestId('exercise-option').nth(i).click();
   await page.getByRole('button', { name: /^Add \d+ Exercises?$/ }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
   // Two sets each, so ticking one set does not move on to the next exercise.
-  await page.waitForURL('**/routines/edit**');
   const addSet = page.getByRole('button', { name: '+ Add Set' });
   await expect(addSet).toHaveCount(exercises);
   for (let i = 0; i < exercises; i++) await addSet.nth(i).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.waitForLoadState('networkidle');
+  // Leaving before the confirmation can cut the save short.
+  await expect(page.getByText('New routine created.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByText(title)).toBeVisible();
   await page.getByRole('button', { name: `Start ${title}` }).click();
