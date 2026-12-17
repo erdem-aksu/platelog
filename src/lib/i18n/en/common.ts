@@ -108,4 +108,11 @@ export const common: Dictionary = {
   'Tamamlandı': 'Done',
   '{title} rutinini başlat': 'Start {title}',
   'Başlat': 'Start',
+  'Geçen sefere göre:': 'Vs. last time:',
+  'hacim %{pct}': 'volume {pct}%',
+  'süre {min} dk': 'time {min} min',
+  'Geçen seferden iyi': 'Better than last time',
+  'Geçen seferden düşük': 'Lower than last time',
+  '{n} antrenman': '{n} workouts',
+  'Geçen hafta': 'Last week',
 };

@@ -80,6 +80,7 @@ export function formatWorkoutDuration(startIso: string, endIso: string): string 
 export function formatDateTime(iso: string): string {
   try {
     return new Intl.DateTimeFormat(localeTag(), {
+      weekday: 'short',
       day: 'numeric',
       month: 'short',
       year: 'numeric',

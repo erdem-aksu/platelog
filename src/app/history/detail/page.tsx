@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
@@ -23,7 +24,8 @@ import { ExerciseDetailModal } from '@/components/ExerciseDetailModal';
 import { RoutineHeatmapCard } from '@/components/RoutineHeatmapCard';
 import { apiFetch } from '@/lib/api-client';
 import { estimateWorkoutCalories } from '@/lib/nutrition';
-import { t } from '@/lib/i18n';
+import { localeTag, t } from '@/lib/i18n';
+import { compareWorkouts, findPreviousRoutineWorkout, workoutVolumeKg } from '@/lib/workout-compare';
 import {
   formatKg,
   formatDateTime,
@@ -38,6 +40,30 @@ function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+const PREVIOUS_PAGE_SIZE = 50;
+const PREVIOUS_MAX_PAGES = 4;
+
+async function loadPreviousRoutineWorkout(current: Workout): Promise<Workout | null> {
+  for (let page = 0; page < PREVIOUS_MAX_PAGES; page++) {
+    const res = await apiFetch(
+      `/api/workouts?profileId=${encodeURIComponent(current.profile_id)}&limit=${PREVIOUS_PAGE_SIZE}&offset=${page * PREVIOUS_PAGE_SIZE}`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list: Workout[] = Array.isArray(data?.workouts) ? data.workouts : [];
+    const match = findPreviousRoutineWorkout(current, list);
+    if (match) return match;
+    if (list.length < PREVIOUS_PAGE_SIZE) return null;
+  }
+  return null;
+}
+
+function formatSigned(value: number): string {
+  if (value === 0) return '0';
+  return `${value > 0 ? '+' : '−'}${Math.abs(value)}`;
+}
+
 function WorkoutDetailContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id') || '';
@@ -47,6 +73,7 @@ function WorkoutDetailContent() {
 
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
+  const [previous, setPrevious] = useState<{ forId: string; workout: Workout | null } | null>(null);
   const [detailExId, setDetailExId] = useState<string | null>(null);
   const [editingCalories, setEditingCalories] = useState(false);
   const [caloriesInput, setCaloriesInput] = useState('');
@@ -80,6 +107,22 @@ function WorkoutDetailContent() {
       })
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Keyed on the id so replacing the workout object (e.g. after a calorie edit) does not refetch.
+  const comparableId = workout?.id === id && workout.routine_id ? workout.id : null;
+  useEffect(() => {
+    if (!comparableId || !workout) return;
+    let cancelled = false;
+    loadPreviousRoutineWorkout(workout)
+      .then((prev) => {
+        if (!cancelled) setPrevious({ forId: comparableId, workout: prev });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comparableId]);
 
   async function handleDelete() {
     if (!workout) return;
@@ -212,11 +255,9 @@ function WorkoutDetailContent() {
     return <div className="p-8 text-center text-sm text-muted">{t('Antrenman bulunamadı.')}</div>;
   }
 
-  const volume = workout.exercises.reduce(
-    (sum, ex) =>
-      sum + ex.sets.reduce((sAcc, s) => sAcc + (s.weight_kg && s.reps ? s.weight_kg * s.reps : 0), 0),
-    0
-  );
+  const volume = workoutVolumeKg(workout);
+  const previousWorkout = previous?.forId === workout.id ? previous.workout : null;
+  const comparison = previousWorkout ? compareWorkouts(workout, previousWorkout) : null;
   const totalSets = workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
   const actualMinutes = Math.max(
     1,
@@ -313,6 +354,41 @@ function WorkoutDetailContent() {
               </div>
             </div>
           </div>
+
+          {comparison && previousWorkout && (
+            <Link
+              href={`/history/detail?id=${encodeURIComponent(previousWorkout.id)}`}
+              className="flex items-center justify-between gap-2 rounded-xl bg-subtle px-3 py-2 text-xs"
+            >
+              <span className="min-w-0 leading-relaxed">
+                <span className="text-muted">{t('Geçen sefere göre:')} </span>
+                {comparison.volumePct !== null && (
+                  <>
+                    <span
+                      className={`font-semibold ${
+                        comparison.volumePct > 0 ? 'text-emerald-500' : comparison.volumePct < 0 ? 'text-amber-500' : 'text-fg'
+                      }`}
+                    >
+                      {t('hacim %{pct}', { pct: formatSigned(comparison.volumePct) })}
+                    </span>
+                    {', '}
+                  </>
+                )}
+                <span className="font-semibold text-fg">
+                  {t('süre {min} dk', { min: formatSigned(comparison.durationDeltaMin) })}
+                </span>
+                {comparison.setsUp > 0 && (
+                  <span className="font-semibold text-emerald-500">, {t('{n} set', { n: comparison.setsUp })} ↑</span>
+                )}
+                {comparison.setsDown > 0 && (
+                  <span className="font-semibold text-red-500">, {t('{n} set', { n: comparison.setsDown })} ↓</span>
+                )}
+              </span>
+              <span className="shrink-0 text-[11px] text-muted">
+                {new Date(previousWorkout.start_time).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' })} ›
+              </span>
+            </Link>
+          )}
 
           {editingCalories && (
             <form
@@ -436,7 +512,9 @@ function WorkoutDetailContent() {
               <div className="space-y-1">
                 {(() => {
                   const workingNums = getWorkingSetNumbers(ex.sets);
-                  return ex.sets.map((s, sIdx) => (
+                  return ex.sets.map((s, sIdx) => {
+                    const delta = comparison?.setDeltas[i]?.[sIdx] ?? null;
+                    return (
                     <div
                       key={sIdx}
                       className="flex items-center justify-between rounded-lg bg-subtle/70 px-3 py-2 text-xs"
@@ -457,9 +535,18 @@ function WorkoutDetailContent() {
                         {s.duration_seconds !== null ? t('{n} sn', { n: s.duration_seconds }) : ''}
                         {s.distance_meters !== null ? ` • ${s.distance_meters} m` : ''}
                         {s.rpe !== null ? ` (RPE ${s.rpe})` : ''}
+                        {delta && (
+                          <span
+                            className={`ml-1 inline-block w-2.5 text-center font-bold ${delta === 'up' ? 'text-emerald-500' : 'text-red-500'}`}
+                            aria-label={delta === 'up' ? t('Geçen seferden iyi') : t('Geçen seferden düşük')}
+                          >
+                            {delta === 'up' ? '↑' : '↓'}
+                          </span>
+                        )}
                       </span>
                     </div>
-                  ));
+                    );
+                  });
                 })()}
               </div>
             </div>

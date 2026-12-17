@@ -8,19 +8,9 @@ import { HistoryListSkeleton, Skeleton } from '@/components/Skeleton';
 import { displayName, formatKg, formatDateTime, formatWorkoutDuration } from '@/lib/labels';
 import type { Workout } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
-import { t } from '@/lib/i18n';
-
-function computeWorkoutVolume(w: Workout): number {
-  let vol = 0;
-  for (const ex of w.exercises) {
-    for (const s of ex.sets) {
-      if (s.weight_kg && s.reps) {
-        vol += s.weight_kg * s.reps;
-      }
-    }
-  }
-  return vol;
-}
+import { localeTag, t } from '@/lib/i18n';
+import { groupWorkoutsByWeek } from '@/lib/history-weeks';
+import { workoutVolumeKg } from '@/lib/workout-compare';
 
 export default function HistoryPage() {
   const { activeProfileId, activeProfile, loadingProfiles } = useProfile();
@@ -119,8 +109,17 @@ export default function HistoryPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {workouts.map((w) => {
-            const volume = computeWorkoutVolume(w);
+          {groupWorkoutsByWeek(workouts).map((week) => (
+            <section key={week.weekStart} className="space-y-3">
+              <div className="sticky top-0 z-10 -mx-4 flex items-baseline justify-between gap-2 bg-app/95 px-4 py-2">
+                <h2 className="shrink-0 text-xs font-extrabold text-fg">{week.label}</h2>
+                <span className="truncate text-[11px] text-muted">
+                  {t('{n} antrenman', { n: week.workouts.length })}
+                  {week.volumeKg > 0 && ` • ${Math.round(week.volumeKg).toLocaleString(localeTag())} kg`}
+                </span>
+              </div>
+              {week.workouts.map((w) => {
+            const volume = workoutVolumeKg(w);
             const setCount = w.exercises.reduce((acc, e) => acc + e.sets.length, 0);
             return (
               <Link
@@ -175,6 +174,8 @@ export default function HistoryPage() {
               </Link>
             );
           })}
+            </section>
+          ))}
 
           {workouts.length < total && (
             <button
