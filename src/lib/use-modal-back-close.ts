@@ -14,18 +14,30 @@ let nextModalId = 1;
 export function useModalBackClose(onClose: () => void, enabled = true) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const pendingRemovalRef = useRef<{ modalId: number; timer: number } | null>(null);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
 
-    const modalId = nextModalId++;
-    const state = {
-      ...(window.history.state && typeof window.history.state === 'object'
-        ? window.history.state
-        : {}),
-      [MODAL_HISTORY_KEY]: modalId,
-    };
-    window.history.pushState(state, '', window.location.href);
+    // React Strict Mode (dev) runs the effect, its cleanup and the effect again
+    // in one go. Reuse the history entry then: `history.back()` is asynchronous,
+    // so calling it in between would close the freshly reopened modal.
+    const pending = pendingRemovalRef.current;
+    pendingRemovalRef.current = null;
+    let modalId: number;
+    if (pending) {
+      window.clearTimeout(pending.timer);
+      modalId = pending.modalId;
+    } else {
+      modalId = nextModalId++;
+      const state = {
+        ...(window.history.state && typeof window.history.state === 'object'
+          ? window.history.state
+          : {}),
+        [MODAL_HISTORY_KEY]: modalId,
+      };
+      window.history.pushState(state, '', window.location.href);
+    }
 
     let closed = false;
     const closeFromBack = () => {
@@ -51,12 +63,16 @@ export function useModalBackClose(onClose: () => void, enabled = true) {
       if (closed) return;
       closed = true;
 
-      const currentState = window.history.state as Record<string, unknown> | null;
-      if (currentState?.[MODAL_HISTORY_KEY] === modalId) {
-        // Closed programmatically (X/backdrop/button): remove its history
-        // entry so a later Back press does not land on a stale modal entry.
-        window.history.back();
-      }
+      const timer = window.setTimeout(() => {
+        pendingRemovalRef.current = null;
+        const currentState = window.history.state as Record<string, unknown> | null;
+        if (currentState?.[MODAL_HISTORY_KEY] === modalId) {
+          // Closed programmatically (X/backdrop/button): remove its history
+          // entry so a later Back press does not land on a stale modal entry.
+          window.history.back();
+        }
+      }, 0);
+      pendingRemovalRef.current = { modalId, timer };
     };
   }, [enabled]);
 }
