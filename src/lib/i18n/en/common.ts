@@ -86,4 +86,5 @@ export const common: Dictionary = {
   'Tüm setlerde tekrar tavanına ulaştın, bir adım artış öneriliyor.': 'You hit the top of the rep range on every set, so one step up is suggested.',
   'Uygulandı': 'Applied',
   'Rutine Uygula': 'Apply to routine',
+  '(+%{pct})': '(+{pct}%)',
 };

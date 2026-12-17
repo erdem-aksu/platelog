@@ -90,7 +90,7 @@ export function ProgressionSuggestions({
                 <div className="truncate text-sm font-semibold text-fg">{item.exercise_title}</div>
                 <div className="text-xs text-fg-secondary">
                   {item.workout_max_weight} kg → <span className="font-bold text-emerald-600 dark:text-emerald-400">{item.recommended_weight_kg} kg</span>
-                  {item.recommended_pct ? <span className="text-muted"> (+%{item.recommended_pct})</span> : null}
+                  {item.recommended_pct ? <span className="text-muted"> {t('(+%{pct})', { pct: item.recommended_pct })}</span> : null}
                 </div>
                 {item.recommended_plate_hint && (
                   <div className="truncate text-[11px] text-muted">{item.recommended_plate_hint}</div>

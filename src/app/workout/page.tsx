@@ -42,7 +42,6 @@ import { estimateWorkoutCalories } from '@/lib/nutrition';
 import {
   alignPreviousSets,
   calcEpley1RM,
-  formatDurationSeconds,
   formatKg,
   getPreviousSetDelta,
   getSetMetricsMode,
@@ -55,6 +54,7 @@ import { apiFetch, withBasePath } from '@/lib/api-client';
 import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import { t } from '@/lib/i18n';
 import { vibrate } from '@/lib/alert-prefs';
+import { ElapsedTime, useElapsed } from '@/components/ElapsedTime';
 import {
   applyWorkingWeight,
   computeExerciseStatuses,
@@ -80,6 +80,8 @@ function isSetBeatingPr(weightStr: string, repsStr: string, pr?: ExercisePR): bo
 
 const HYDRATION_INTERVAL_SEC = 15 * 60;
 const HYDRATION_KEY = 'platelog_hydration_reminder';
+const toRoundedMinutes = (seconds: number) => Math.round(seconds / 60);
+const toHydrationCycle = (seconds: number) => Math.floor(seconds / HYDRATION_INTERVAL_SEC);
 const REST_OPTIONS = [0, 30, 45, 60, 75, 90, 120, 180];
 
 export default function ActiveWorkoutPage() {
@@ -88,7 +90,6 @@ export default function ActiveWorkoutPage() {
   const { activeProfileId, activeProfile, activeDraft, saveDraft, loadingProfiles } = useProfile();
 
   const [draft, setDraft] = useState<ActiveWorkoutDraft | null>(null);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [restTotalSec, setRestTotalSec] = useState<number>(60);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -204,10 +205,12 @@ export default function ActiveWorkoutPage() {
       .catch(() => {});
   }, [draft?.profile_id, draft?.routine_id]);
 
+  const elapsedMin = useElapsed(draft?.start_time, toRoundedMinutes);
+
   const estimatedCalories = useMemo(() => {
     if (!draft) return 0;
     return estimateWorkoutCalories({
-      durationMinutes: Math.max(1, Math.round(elapsedSec / 60)),
+      durationMinutes: Math.max(1, elapsedMin),
       weightKg: latestWeightKg,
       exercises: draft.exercises.map((ex) => ({
         type: ex.type,
@@ -218,16 +221,7 @@ export default function ActiveWorkoutPage() {
         })),
       })),
     });
-  }, [draft, elapsedSec, latestWeightKg]);
-
-  useEffect(() => {
-    if (!draft?.start_time) return;
-    const startMs = new Date(draft.start_time).getTime();
-    const tick = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, [draft?.start_time]);
+  }, [draft, elapsedMin, latestWeightKg]);
 
   useEffect(() => {
     let lock: { release?: () => Promise<void> } | null = null;
@@ -335,7 +329,7 @@ export default function ActiveWorkoutPage() {
     );
   }
 
-  const hydrationCycle = Math.floor(elapsedSec / HYDRATION_INTERVAL_SEC);
+  const hydrationCycle = useElapsed(draft?.start_time, toHydrationCycle);
   const showHydration = hydrationOn && hydrationCycle >= 1 && dismissedCycle !== hydrationCycle;
 
   useEffect(() => {
@@ -952,7 +946,7 @@ export default function ActiveWorkoutPage() {
           <div>
             <div className="text-[10px] uppercase tracking-wider text-muted">{t('Süre')}</div>
             <div className="font-mono text-sm font-bold text-accent-text">
-              {formatDurationSeconds(elapsedSec)}
+              <ElapsedTime startTime={draft.start_time} />
             </div>
           </div>
           <div>
@@ -1664,7 +1658,7 @@ export default function ActiveWorkoutPage() {
               <div>
                 <div className="text-[10px] uppercase text-muted">{t('Süre')}</div>
                 <div className="text-sm font-bold text-accent-text">
-                  {formatDurationSeconds(elapsedSec)}
+                  <ElapsedTime startTime={draft.start_time} />
                 </div>
               </div>
               <div>
