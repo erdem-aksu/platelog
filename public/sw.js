@@ -1,4 +1,4 @@
-const CACHE_NAME = 'platelog-static-v3';
+const CACHE_NAME = 'platelog-static-v4';
 
 function getRootUrl() {
   return new URL('./', self.registration.scope).toString();

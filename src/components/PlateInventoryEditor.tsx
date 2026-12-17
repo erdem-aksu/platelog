@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Building2,
   Check,
+  ChevronDown,
   Disc,
   Dumbbell,
   Edit2,
@@ -139,6 +140,7 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
     setProfileStationPresets,
   } = useProfile();
 
+  const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'plates' | 'bars' | 'stations'>('plates');
   const [newWeight, setNewWeight] = useState('');
   const [newCount, setNewCount] = useState('2');
@@ -470,42 +472,56 @@ export function PlateInventoryEditor({ onOpenCalculator }: PlateInventoryEditorP
     if (deleted) flashSaved();
   }
 
+  const header = (
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+      >
+        {tab === 'plates' ? (
+          <Disc className="h-4 w-4 shrink-0 text-accent-text" />
+        ) : tab === 'bars' ? (
+          <Dumbbell className="h-4 w-4 shrink-0 text-accent-text" />
+        ) : (
+          <Layers className="h-4 w-4 shrink-0 text-accent-text" />
+        )}
+        <h2 className="truncate text-xs font-bold uppercase tracking-wider text-muted">
+          {t('Ekipman & Plaka ({name})', {
+            name: displayName(activeGym?.name || activeProfile?.name || 'Salon'),
+          })}
+        </h2>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      <div className="flex items-center gap-2 shrink-0">
+        {savedNotice && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+            <Check className="h-3 w-3" />
+            {t('Kaydedildi')}
+          </span>
+        )}
+        {open && onOpenCalculator && (
+          <button
+            type="button"
+            onClick={onOpenCalculator}
+            className="rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text hover:opacity-90"
+          >
+            {t('Hesaplayıcı')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  if (!open) {
+    return <section className="rounded-2xl border border-line bg-card p-4">{header}</section>;
+  }
+
   return (
     <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          {tab === 'plates' ? (
-            <Disc className="h-4 w-4 shrink-0 text-accent-text" />
-          ) : tab === 'bars' ? (
-            <Dumbbell className="h-4 w-4 shrink-0 text-accent-text" />
-          ) : (
-            <Layers className="h-4 w-4 shrink-0 text-accent-text" />
-          )}
-          <h2 className="truncate text-xs font-bold uppercase tracking-wider text-muted">
-            {t('Ekipman & Plaka ({name})', {
-              name: displayName(activeGym?.name || activeProfile?.name || 'Salon'),
-            })}
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {savedNotice && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
-              <Check className="h-3 w-3" />
-              {t('Kaydedildi')}
-            </span>
-          )}
-          {onOpenCalculator && (
-            <button
-              type="button"
-              onClick={onOpenCalculator}
-              className="rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-text hover:opacity-90"
-            >
-              {t('Hesaplayıcı')}
-            </button>
-          )}
-        </div>
-      </div>
+      {header}
 
       {/* Shared Gym Switcher & Settings */}
       <div className="rounded-xl border border-line bg-subtle/40 p-2.5 space-y-2">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   DEFAULT_BAR_INVENTORY,
@@ -90,6 +90,8 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const [activeProfileId, setActiveProfileIdState] = useState<string>('');
   const [activeDraft, setActiveDraft] = useState<ActiveWorkoutDraft | null>(null);
   const [loadingProfiles, setLoadingProfiles] = useState(true);
+  const profilesLoadedRef = useRef(false);
+  const pendingThemeRef = useRef<ThemeMode | null>(null);
 
   const loadDraftFromStorage = useCallback((pid: string) => {
     if (!pid) {
@@ -127,11 +129,24 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       ]);
       const data = await res.json();
       const gymData = gRes.ok ? await gRes.json() : { gyms: [] };
-      const list: Profile[] = data.profiles || [];
+      let list: Profile[] = data.profiles || [];
+      const validProfile = list.find((p) => p.id === storedId) || list[0];
+
+      // A theme tap made before the profiles arrived wins over the stored theme and is saved now.
+      const pendingTheme = pendingThemeRef.current;
+      pendingThemeRef.current = null;
+      if (pendingTheme && validProfile) {
+        list = list.map((p) => (p.id === validProfile.id ? { ...p, theme: pendingTheme } : p));
+        apiFetch(`/api/profiles/${encodeURIComponent(validProfile.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme: pendingTheme }),
+        }).catch((err) => console.error('Tema kaydedilemedi:', err));
+      }
+      profilesLoadedRef.current = true;
       setProfiles(list);
       setGyms(gymData.gyms || []);
 
-      const validProfile = list.find((p) => p.id === storedId) || list[0];
       const validId = validProfile?.id || storedId;
       if (validId !== storedId) {
         setActiveProfileIdState(validId);
@@ -145,7 +160,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (validProfile) {
-        applyThemeToDocument(validProfile.theme === 'dark' ? 'dark' : 'light');
+        applyThemeToDocument(pendingTheme ?? validProfile.theme === 'dark' ? 'dark' : 'light');
       }
     } catch (err) {
       console.error('Profiller yüklenemedi:', err);
@@ -190,6 +205,10 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const setProfileTheme = useCallback(
     async (nextTheme: ThemeMode) => {
       applyThemeToDocument(nextTheme);
+      if (!profilesLoadedRef.current) {
+        pendingThemeRef.current = nextTheme;
+        return;
+      }
       setProfiles((prev) =>
         prev.map((p) => (p.id === activeProfileId ? { ...p, theme: nextTheme } : p))
       );

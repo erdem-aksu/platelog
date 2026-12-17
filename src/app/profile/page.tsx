@@ -495,9 +495,9 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <PlateInventoryEditor onOpenCalculator={() => setPlateCalcOpen(true)} />
-
       <ProfileStatsSection profileId={activeProfileId} />
+
+      <PlateInventoryEditor onOpenCalculator={() => setPlateCalcOpen(true)} />
 
       {/* Progressive Overload Audit */}
       <section className="rounded-2xl border border-line bg-card p-4 space-y-3">
