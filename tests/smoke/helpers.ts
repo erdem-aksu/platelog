@@ -26,7 +26,9 @@ export async function expectNoOverflow(page: Page) {
 }
 
 /** Creates a routine through the editor and starts a workout from it. */
-export async function startNewRoutine(page: Page, title: string, exercises: number) {
+export async function startNewRoutine(page: Page, name: string, exercises: number) {
+  // The server project shares one database, so a repeated or retried test needs its own title.
+  const title = `${name} ${Date.now()}`;
   await page.goto('/');
   // Clicks before hydration do nothing.
   await page.waitForLoadState('networkidle');
@@ -47,4 +49,23 @@ export async function startNewRoutine(page: Page, title: string, exercises: numb
   await page.getByRole('button', { name: `Start ${title}` }).click();
   await page.waitForURL('**/workout**');
   await expect(setButtons(page).first()).toBeVisible();
+  return title;
 }
+
+/** Profile themes as saved in the browser mode database. */
+export const storedThemes = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('platelog_local_db');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db.transaction('kv', 'readonly').objectStore('kv').get('state_v1');
+          read.onsuccess = () => {
+            db.close();
+            resolve(read.result?.profiles?.map((p: { theme: string }) => p.theme) ?? []);
+          };
+        };
+      })
+  );

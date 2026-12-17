@@ -10,7 +10,7 @@ test('an empty workout can be started', async ({ page }) => {
 });
 
 test('a finished workout shows up in history', async ({ page }) => {
-  await startNewRoutine(page, 'Smoke finish', 1);
+  const title = await startNewRoutine(page, 'Smoke finish', 1);
   await expect(setButtons(page)).toHaveCount(2);
   await setButtons(page).nth(0).click();
   await setButtons(page).nth(1).click();
@@ -20,7 +20,7 @@ test('a finished workout shows up in history', async ({ page }) => {
   await page.getByRole('button', { name: 'Save Workout' }).click();
   await page.waitForURL((url) => !url.pathname.startsWith('/workout'));
   await page.goto('/history/');
-  await expect(page.getByText('Smoke finish').first()).toBeVisible();
+  await expect(page.getByText(title)).toBeVisible();
 });
 
 test('the tapped set stays put when a skipped exercise above collapses', async ({ page }) => {

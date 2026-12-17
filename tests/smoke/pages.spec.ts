@@ -1,4 +1,4 @@
-import { expect, expectNoOverflow, test } from './helpers';
+import { expect, expectNoOverflow, storedThemes, test } from './helpers';
 
 const PAGES = [
   { path: '/', heading: 'Workout' },
@@ -21,14 +21,15 @@ for (const { path, heading } of PAGES) {
 test('dark mode stays on across pages', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.waitForLoadState('networkidle');
-  // Browser mode saves to IndexedDB, so there is no request to wait for.
+  // Both modes save the theme in the background; leaving the page before that finishes loses it.
   const saved =
     testInfo.project.name === 'self-hosted'
       ? page.waitForResponse((r) => r.url().includes('/api/profiles') && r.request().method() !== 'GET')
       : null;
   await page.getByTitle('Switch to Dark Theme').click();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await saved;
+  if (saved) await saved;
+  else await expect.poll(() => storedThemes(page)).toContain('dark');
 
   for (const { path } of PAGES) {
     await page.goto(path);
