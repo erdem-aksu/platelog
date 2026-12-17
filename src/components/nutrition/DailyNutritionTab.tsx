@@ -33,7 +33,7 @@ import { useDialog } from '@/components/DialogProvider';
 import { ViewportPortal } from '@/components/ViewportPortal';
 import { DailyNutritionSkeleton } from '@/components/Skeleton';
 import { FoodPickerModal } from './FoodPickerModal';
-import type { DailyNutritionResponse, MealType, NutritionLogEntry } from '@/lib/types';
+import type { DailyNutritionResponse, MealType, NutritionLogEntry, CalorieBurnLogEntry } from '@/lib/types';
 import { apiFetch } from '@/lib/api-client';
 import { msg, getLocale, localeTag, t } from '@/lib/i18n';
 
@@ -41,6 +41,8 @@ interface DailyNutritionTabProps {
   profileId: string;
   goalsVersion: number;
   onOpenGoals: () => void;
+  dateKey: string;
+  onDateKeyChange: (dateKey: string) => void;
 }
 
 const MEAL_ICONS: Record<MealType, typeof Coffee> = {
@@ -62,9 +64,10 @@ export function DailyNutritionTab({
   profileId,
   goalsVersion,
   onOpenGoals,
+  dateKey,
+  onDateKeyChange: setDateKey,
 }: DailyNutritionTabProps) {
   const { toast } = useDialog();
-  const [dateKey, setDateKey] = useState(() => getLocalDateKey());
   const [data, setData] = useState<DailyNutritionResponse | null>(null);
   const [loadedProfileId, setLoadedProfileId] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -134,6 +137,12 @@ export function DailyNutritionTab({
     loadDaily();
   }, [loadDaily, goalsVersion]);
 
+  // Undo runs seconds later, possibly after the date changed; it must reload the day on screen then.
+  const loadDailyRef = useRef(loadDaily);
+  useEffect(() => {
+    loadDailyRef.current = loadDaily;
+  });
+
   async function handleAddWater(amountMl: number) {
     try {
       const res = await apiFetch('/api/hydration', {
@@ -163,15 +172,31 @@ export function DailyNutritionTab({
     }
   }
 
-  async function handleDeleteLog(entryId: number) {
+  async function restoreEntry(path: string, body: object) {
+    const res = await apiFetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    if (res?.ok) await loadDailyRef.current();
+    else toast(t('Kayıt geri alınamadı.'), 'error');
+  }
+
+  async function handleDeleteLog(entry: NutritionLogEntry) {
     try {
       const res = await apiFetch(
-        `/api/nutrition/logs/${entryId}?profileId=${encodeURIComponent(profileId)}`,
+        `/api/nutrition/logs/${entry.id}?profileId=${encodeURIComponent(profileId)}`,
         { method: 'DELETE' }
       );
-      if (res.ok) {
-        await loadDaily();
+      if (!res.ok) {
+        toast(t('Kayıt silinemedi.'), 'error');
+        return;
       }
+      await loadDaily();
+      toast(t('{name} silindi.', { name: entry.food_name }), 'info', {
+        actionLabel: t('Geri Al'),
+        onAction: () => void restoreEntry('/api/nutrition/logs', entry),
+      });
     } catch {
       toast(t('Kayıt silinemedi.'), 'error');
     }
@@ -302,17 +327,21 @@ export function DailyNutritionTab({
     }
   }
 
-  async function handleDeleteBurn(burnId: number) {
+  async function handleDeleteBurn(entry: CalorieBurnLogEntry) {
     try {
       const res = await apiFetch(
-        `/api/calorie-burns/${burnId}?profileId=${encodeURIComponent(profileId)}`,
+        `/api/calorie-burns/${entry.id}?profileId=${encodeURIComponent(profileId)}`,
         { method: 'DELETE' }
       );
-      if (res.ok) {
-        await loadDaily();
-      } else {
+      if (!res.ok) {
         toast(t('Aktivite silinemedi.'), 'error');
+        return;
       }
+      await loadDaily();
+      toast(t('{name} silindi.', { name: entry.title }), 'info', {
+        actionLabel: t('Geri Al'),
+        onAction: () => void restoreEntry('/api/calorie-burns', entry),
+      });
     } catch {
       toast(t('Aktivite silinemedi.'), 'error');
     }
@@ -365,7 +394,7 @@ export function DailyNutritionTab({
       <div className="flex items-center justify-between rounded-2xl border border-line bg-card px-2 py-2">
         <button
           type="button"
-          onClick={() => setDateKey((d) => shiftDateKey(d, -1))}
+          onClick={() => setDateKey(shiftDateKey(dateKey, -1))}
           className="rounded-xl p-2 text-muted hover:bg-subtle hover:text-fg"
           aria-label={t('Önceki gün')}
         >
@@ -391,7 +420,7 @@ export function DailyNutritionTab({
 
         <button
           type="button"
-          onClick={() => setDateKey((d) => shiftDateKey(d, 1))}
+          onClick={() => setDateKey(shiftDateKey(dateKey, 1))}
           className="rounded-xl p-2 text-muted hover:bg-subtle hover:text-fg"
           aria-label={t('Sonraki gün')}
         >
@@ -666,7 +695,7 @@ export function DailyNutritionTab({
                   </span>
                   <button
                     type="button"
-                    onClick={() => handleDeleteBurn(entry.id)}
+                    onClick={() => handleDeleteBurn(entry)}
                     className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-rose-500"
                     aria-label={t('Aktiviteyi sil')}
                   >
@@ -801,7 +830,7 @@ export function DailyNutritionTab({
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleDeleteLog(entry.id)}
+                          onClick={() => handleDeleteLog(entry)}
                           className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-rose-500"
                           aria-label={t('Sil')}
                         >

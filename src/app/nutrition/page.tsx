@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { BarChart3, BookOpen, Scale, SlidersHorizontal, Utensils } from 'lucide-react';
 import { useProfile } from '@/components/ProfileProvider';
 import { useDialog } from '@/components/DialogProvider';
-import { DEFAULT_NUTRITION_GOALS } from '@/lib/nutrition';
+import { DEFAULT_NUTRITION_GOALS, getLocalDateKey, parseLocalDateKey } from '@/lib/nutrition';
+import { waitForModalHistoryToSettle } from '@/lib/use-modal-back-close';
 import { t } from '@/lib/i18n';
 import { displayName } from '@/lib/labels';
 import { DailyNutritionTab } from '@/components/nutrition/DailyNutritionTab';
@@ -23,9 +25,34 @@ import {
 } from '@/components/Skeleton';
 import type { NutritionGoals } from '@/lib/types';
 
-type NutritionTabKey = 'daily' | 'weight' | 'report' | 'foods';
+const TAB_KEYS = ['daily', 'weight', 'report', 'foods'] as const;
+type NutritionTabKey = (typeof TAB_KEYS)[number];
+
+function parseTabParam(value: string | null): NutritionTabKey {
+  return TAB_KEYS.find((key) => key === value) ?? 'daily';
+}
+
+function parseDateParam(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  // Rejects impossible dates such as 2026-02-31, which Date would roll over.
+  return getLocalDateKey(parseLocalDateKey(value)) === value ? value : null;
+}
 
 export default function NutritionPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="px-4 pt-4 pb-6">
+          <DailyNutritionSkeleton />
+        </main>
+      }
+    >
+      <NutritionPageContent />
+    </Suspense>
+  );
+}
+
+function NutritionPageContent() {
   const {
     activeProfileId,
     activeProfile,
@@ -34,7 +61,37 @@ export default function NutritionPage() {
   } = useProfile();
   const { toast } = useDialog();
 
-  const [tab, setTab] = useState<NutritionTabKey>('daily');
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<NutritionTabKey>(() => parseTabParam(searchParams.get('tab')));
+  const [dateKey, setDateKey] = useState(() => parseDateParam(searchParams.get('date')) ?? getLocalDateKey());
+
+  // Tab and day live in the URL so Back from another page lands on the same view. router.replace would
+  // drop the history entry an open modal pushed for Back, hence the native replaceState.
+  useEffect(() => {
+    const pathname = window.location.pathname;
+    const params = new URLSearchParams(window.location.search);
+    if (tab === 'daily') params.delete('tab');
+    else params.set('tab', tab);
+    if (dateKey === getLocalDateKey()) params.delete('date');
+    else params.set('date', dateKey);
+    const query = params.toString();
+    const url = query ? `${pathname}?${query}` : pathname;
+    if (url === `${pathname}${window.location.search}`) return;
+
+    let cancelled = false;
+    // A modal closing in this same commit (e.g. the calendar) pops its history entry right after;
+    // writing before that pop would put the new URL on the entry that is about to be discarded.
+    void waitForModalHistoryToSettle().then(() => {
+      if (cancelled || window.location.pathname !== pathname) return;
+      // Without __NA, Next's patched replaceState re-adds its internals and updates useSearchParams.
+      const state = { ...((window.history.state ?? {}) as Record<string, unknown>) };
+      delete state.__NA;
+      window.history.replaceState(state, '', url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, dateKey]);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [goalsVersion, setGoalsVersion] = useState(0);
   const [latestWeightKg, setLatestWeightKg] = useState<number | null>(null);
@@ -148,6 +205,8 @@ export default function NutritionPage() {
               profileId={activeProfileId}
               goalsVersion={goalsVersion}
               onOpenGoals={() => setGoalsOpen(true)}
+              dateKey={dateKey}
+              onDateKeyChange={setDateKey}
             />
           )}
           {tab === 'weight' && (

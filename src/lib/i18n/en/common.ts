@@ -115,4 +115,9 @@ export const common: Dictionary = {
   'Geçen seferden düşük': 'Lower than last time',
   '{n} antrenman': '{n} workouts',
   'Geçen hafta': 'Last week',
+  'Kayıt geri alınamadı.': 'Could not restore the entry.',
+  '{name} silindi.': '{name} deleted.',
+  'Ölçüm silinemedi.': 'Could not delete the measurement.',
+  '{date} ölçümü silindi.': '{date} measurement deleted.',
+  'Ölçüm geri alınamadı.': 'Could not restore the measurement.',
 };

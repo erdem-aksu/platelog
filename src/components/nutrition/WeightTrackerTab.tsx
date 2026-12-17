@@ -58,7 +58,7 @@ export function WeightTrackerTab({
   onOpenGoals,
   onLatestWeightChange,
 }: WeightTrackerTabProps) {
-  const { confirm, toast } = useDialog();
+  const { toast } = useDialog();
   const [summary, setSummary] = useState<WeightSummary | null>(null);
   const [loadedProfileId, setLoadedProfileId] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -179,24 +179,28 @@ export function WeightTrackerTab({
   }
 
   async function handleDeleteMeasurement(point: WeightTrendPoint) {
-    const ok = await confirm({
-      title: t('Ölçümü Sil'),
-      message: t('{date} tarihli {kg} kg ölçümünü silmek istiyor musunuz?', {
-        date: formatShortDate(point.date_key),
-        kg: point.weight_kg,
-      }),
-      confirmLabel: t('Sil'),
-      tone: 'danger',
-    });
-    if (!ok) return;
     const res = await apiFetch(
       `/api/measurements/${point.id}?profileId=${encodeURIComponent(profileId)}`,
       { method: 'DELETE' }
-    );
-    if (res.ok) {
-      toast(t('Ölçüm silindi.'), 'info');
-      await loadData();
+    ).catch(() => null);
+    if (!res?.ok) {
+      toast(t('Ölçüm silinemedi.'), 'error');
+      return;
     }
+    await loadData();
+    toast(t('{date} ölçümü silindi.', { date: formatShortDate(point.date_key) }), 'info', {
+      actionLabel: t('Geri Al'),
+      // Measurements are unique per date, so re-saving the same values restores the row.
+      onAction: async () => {
+        const restored = await apiFetch('/api/measurements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...point, profile_id: profileId }),
+        }).catch(() => null);
+        if (restored?.ok) await loadData();
+        else toast(t('Ölçüm geri alınamadı.'), 'error');
+      },
+    });
   }
 
   function stepWeight(delta: number) {
