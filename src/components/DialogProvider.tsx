@@ -15,10 +15,18 @@ export interface ConfirmOptions {
   tone?: 'danger' | 'primary';
 }
 
+export interface ToastOptions {
+  /** A button on the toast, e.g. "Undo"; tapping it runs onAction and closes the toast. */
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface ToastItem {
   id: number;
   message: string;
   tone: ToastTone;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 interface ActiveConfirm extends ConfirmOptions {
@@ -27,7 +35,7 @@ interface ActiveConfirm extends ConfirmOptions {
 
 interface DialogContextValue {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
-  toast: (message: string, tone?: ToastTone) => void;
+  toast: (message: string, tone?: ToastTone, options?: ToastOptions) => void;
 }
 
 const DialogContext = createContext<DialogContextValue | null>(null);
@@ -48,13 +56,13 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toast = useCallback(
-    (message: string, tone: ToastTone = 'info') => {
+    (message: string, tone: ToastTone = 'info', options: ToastOptions = {}) => {
       const id = nextToastId.current++;
-      setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+      setToasts((prev) => [...prev.slice(-2), { id, message, tone, ...options }]);
       const timer = window.setTimeout(() => {
         timersRef.current.delete(id);
         setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4000);
+      }, options.actionLabel ? 6000 : 4000);
       timersRef.current.set(id, timer);
     },
     []
@@ -102,7 +110,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
       {/* Floating Toasts */}
       {toasts.length > 0 && (
         <div
-          className="pointer-events-none fixed left-3 right-3 top-3 z-[80] mx-auto flex max-w-lg flex-col gap-2"
+          className="pointer-events-none fixed left-3 right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[80] mx-auto flex max-w-lg flex-col gap-2"
           role="status"
           aria-live="polite"
         >
@@ -132,6 +140,18 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 <div className="min-w-0 flex-1 text-xs font-semibold leading-relaxed">
                   {item.message}
                 </div>
+                {item.actionLabel && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      item.onAction?.();
+                      dismissToast(item.id);
+                    }}
+                    className="shrink-0 rounded-lg bg-accent-soft px-3 py-1.5 text-xs font-extrabold text-accent-text active:scale-[0.97]"
+                  >
+                    {item.actionLabel}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => dismissToast(item.id)}

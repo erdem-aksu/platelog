@@ -147,6 +147,68 @@ export function alignPreviousSets<T extends { type?: string | null }>(
   });
 }
 
+export type PreviousSetDeltaDirection = 'up' | 'down';
+
+export interface PreviousSetDeltaInput {
+  mode: 'weight_reps' | 'reps_only' | 'duration' | 'distance_duration';
+  currentWeightKg: number | null;
+  currentReps: number | null;
+  currentDurationSeconds: number | null;
+  currentDistanceMeters: number | null;
+  previous:
+    | {
+        weight_kg: number | null;
+        reps: number | null;
+        duration_seconds: number | null;
+        distance_meters: number | null;
+      }
+    | undefined;
+}
+
+function compareNumbers(
+  current: number | null,
+  previous: number | null
+): PreviousSetDeltaDirection | null {
+  if (current === null || previous === null) return null;
+  if (current > previous) return 'up';
+  if (current < previous) return 'down';
+  return null;
+}
+
+/**
+ * Compares the values entered for the current set against its aligned
+ * previous set. Returns 'up'/'down' when the current performance differs,
+ * or null when equal or not comparable yet. Weight×reps sets compare by
+ * estimated 1RM so a heavier-but-fewer-reps set still reads as progress.
+ */
+export function getPreviousSetDelta(input: PreviousSetDeltaInput): PreviousSetDeltaDirection | null {
+  const prev = input.previous;
+  if (!prev) return null;
+
+  if (input.mode === 'duration') {
+    return compareNumbers(input.currentDurationSeconds, prev.duration_seconds);
+  }
+  if (input.mode === 'reps_only') {
+    return compareNumbers(input.currentReps, prev.reps);
+  }
+  if (input.mode === 'distance_duration') {
+    return (
+      compareNumbers(input.currentDistanceMeters, prev.distance_meters) ??
+      compareNumbers(input.currentDurationSeconds, prev.duration_seconds)
+    );
+  }
+
+  const curWeight = input.currentWeightKg;
+  const curReps = input.currentReps;
+  if (curWeight !== null && curWeight > 0 && curReps !== null && curReps > 0 && prev.weight_kg !== null && prev.weight_kg > 0 && prev.reps !== null && prev.reps > 0) {
+    const curE1rm = calcEpley1RM(curWeight, curReps);
+    const prevE1rm = calcEpley1RM(prev.weight_kg, prev.reps);
+    if (curE1rm !== prevE1rm) return curE1rm > prevE1rm ? 'up' : 'down';
+    return null;
+  }
+  return compareNumbers(curWeight, prev.weight_kg) ?? compareNumbers(curReps, prev.reps);
+}
+
 export function getSetMetricsMode(type?: string | null): 'weight_reps' | 'reps_only' | 'duration' | 'distance_duration' {
   if (type === 'duration') return 'duration';
   if (type === 'distance_duration') return 'distance_duration';

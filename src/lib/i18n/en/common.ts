@@ -58,4 +58,6 @@ export const common: Dictionary = {
   'gövde': 'body',
   'Geçersiz alan ({where}): {message}': 'Invalid field ({where}): {message}',
   'İstek gövdesi geçerli bir JSON değil.': 'Request body is not valid JSON.',
+  'Set silindi.': 'Set removed.',
+  'Geri Al': 'Undo',
 };

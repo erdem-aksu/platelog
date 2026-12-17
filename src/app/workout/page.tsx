@@ -39,6 +39,7 @@ import {
   calcEpley1RM,
   formatDurationSeconds,
   formatKg,
+  getPreviousSetDelta,
   getSetMetricsMode,
   getSupersetStyle,
   getWorkingSetNumbers,
@@ -604,14 +605,24 @@ export default function ActiveWorkoutPage() {
   }
 
   function removeSet(exIdx: number, setIdx: number) {
-    setDraft((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        exercises: prev.exercises.map((ex, i) =>
-          i === exIdx ? { ...ex, sets: ex.sets.filter((_, si) => si !== setIdx) } : ex
-        ),
-      };
+    const exKey = draft?.exercises[exIdx]?.draft_key;
+    const removed = draft?.exercises[exIdx]?.sets[setIdx];
+    if (!removed) return;
+    const patchSets = (change: (sets: NonNullable<typeof removed>[]) => NonNullable<typeof removed>[]) =>
+      setDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              exercises: prev.exercises.map((ex) =>
+                ex.draft_key === exKey ? { ...ex, sets: change(ex.sets) } : ex
+              ),
+            }
+          : prev
+      );
+    patchSets((sets) => sets.filter((s) => s.draft_key !== removed.draft_key));
+    toast(t('Set silindi.'), 'info', {
+      actionLabel: t('Geri Al'),
+      onAction: () => patchSets((sets) => [...sets.slice(0, setIdx), removed, ...sets.slice(setIdx)]),
     });
   }
 
@@ -636,9 +647,20 @@ export default function ActiveWorkoutPage() {
 
   function removeExercise(idx: number) {
     setMenuOpenIdx(null);
+    const removed = draft?.exercises[idx];
+    if (!removed) return;
     setDraft((prev) =>
-      prev ? { ...prev, exercises: prev.exercises.filter((_, i) => i !== idx) } : prev
+      prev ? { ...prev, exercises: prev.exercises.filter((e) => e.draft_key !== removed.draft_key) } : prev
     );
+    toast(t('Hareket kaldırıldı.'), 'info', {
+      actionLabel: t('Geri Al'),
+      onAction: () =>
+        setDraft((prev) =>
+          prev
+            ? { ...prev, exercises: [...prev.exercises.slice(0, idx), removed, ...prev.exercises.slice(idx)] }
+            : prev
+        ),
+    });
   }
 
   function toggleSuperset(exIdx: number) {
@@ -909,10 +931,10 @@ export default function ActiveWorkoutPage() {
             const exPr = prs[ex.exercise_template_id];
             const rowGridClass =
               mode === 'weight_reps'
-                ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.9fr)_64px]'
+                ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.9fr)_72px]'
                 : mode === 'distance_duration'
-                  ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,0.95fr)_minmax(0,1.1fr)_64px]'
-                  : 'grid-cols-[36px_minmax(0,1fr)_minmax(0,2fr)_64px]';
+                  ? 'grid-cols-[36px_minmax(0,1fr)_minmax(0,0.95fr)_minmax(0,1.1fr)_72px]'
+                  : 'grid-cols-[36px_minmax(0,1fr)_minmax(0,2fr)_72px]';
             return (
               <div
                 key={ex.draft_key}
@@ -1116,7 +1138,7 @@ export default function ActiveWorkoutPage() {
                   )}
                   <div className="flex items-center justify-end gap-1">
                     <span className="w-9 text-center">✓</span>
-                    <span className="w-5" />
+                    <span className="w-7" />
                   </div>
                 </div>
 
@@ -1133,6 +1155,18 @@ export default function ActiveWorkoutPage() {
                           ? `${prevSet.reps ?? '-'}`
                           : `${prevSet.weight_kg ?? '-'}×${prevSet.reps ?? '-'}`
                       : '-';
+                    const toNum = (value: string) => (value === '' ? null : Number(value));
+                    const prevDelta =
+                      s.type === 'warmup'
+                        ? null
+                        : getPreviousSetDelta({
+                            mode,
+                            currentWeightKg: toNum(s.weight_kg),
+                            currentReps: toNum(s.reps),
+                            currentDurationSeconds: toNum(s.duration_seconds),
+                            currentDistanceMeters: toNum(s.distance_meters),
+                            previous: prevSet,
+                          });
 
                     const badge =
                       s.type === 'warmup'
@@ -1182,6 +1216,13 @@ export default function ActiveWorkoutPage() {
                           title={t('Önceki değeri kopyala')}
                         >
                           {prevLabel}
+                          {prevDelta && (
+                            <span
+                              className={`ml-0.5 font-bold ${prevDelta === 'up' ? 'text-emerald-500' : 'text-red-500'}`}
+                            >
+                              {prevDelta === 'up' ? '↑' : '↓'}
+                            </span>
+                          )}
                         </button>
 
                         {mode === 'weight_reps' && (
@@ -1290,13 +1331,13 @@ export default function ActiveWorkoutPage() {
                             <button
                               type="button"
                               onClick={() => removeSet(exIdx, setIdx)}
-                              className="flex h-7 w-5 shrink-0 items-center justify-center text-muted hover:text-red-500"
+                              className="flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-muted hover:text-red-500 active:bg-subtle"
                               title={t('Seti Sil')}
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
                           ) : (
-                            <span className="w-5 shrink-0" />
+                            <span className="w-7 shrink-0" />
                           )}
                         </div>
                       </div>
